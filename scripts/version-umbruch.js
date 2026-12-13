@@ -1,5 +1,6 @@
 // Before deploying: gives public/umbruch a directory named after its content and points the page at it,
-// so that it can be cached for good (netlify.toml). Changes public/ in place; not for a working copy.
+// so Workers Static Assets can cache it immutably using public/_headers. Changes public/ in place;
+// not for a working copy.
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");

@@ -409,7 +409,7 @@ elements or attributes into the document.
 
 ### GitHub projects
 
-On deployments configured with a GitHub App, choose **Open from GitHub**, sign in, and select an installed
+When the GitHub App integration is enabled, choose **Open from GitHub**, sign in, and select an installed
 repository and branch. Use **Open project** to load that project on any device, or **Use current document**
 to start a project in an unused location. The project lives in the repository root or the folder you enter.
 The branch needs an initial commit, such as a README added when creating the repository.
@@ -423,13 +423,9 @@ opening the GitHub copy or saving the local draft over the version you reviewed.
 Projects saved by the earlier GitHub feature can still be opened from `workspace.json`. Use **Open an older JSON
 backup** for a custom path. The next Save writes the split files alongside the old backup when you select its folder.
 
-1. Register a GitHub App with **Contents: Read and write** repository permission, set the exact callback
-   URL (for example `https://helium-studio.netlify.app/auth/callback`), and install it on the repositories
-   you want to use.
-2. Set `GITHUB_CLIENT_ID` in `public/app.js` to the public client ID. Leaving it empty hides Storage.
-3. Set `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, and `GITHUB_CALLBACK_URL` in the Netlify site environment
-   for Functions, then redeploy. The callback URL must match the registration. The exchange function
-   receives the authorization code and PKCE verifier. The document goes directly from the browser to GitHub.
+GitHub project storage is currently disabled in the public deployment. The Cloudflare Static Assets deployment
+does not include an active OAuth exchange endpoint. Re-enabling it requires a separate Worker route and GitHub
+App configuration; it is not part of this hosting migration.
 
 ## Style templates
 
@@ -603,21 +599,25 @@ the model with the committed `.html` and `.model.json`.
 
 ## Deploying
 
-`.github/workflows/deploy.yml` runs on every push to `main` (or manually from the Actions tab): it fetches
-umbruch, runs the tests and deploys `public/` with the Netlify CLI. It also runs once a day to follow umbruch:
-when the newest release is newer than the one the live site was built with — the deploy message records it —
-the tests run and the site is deployed again, otherwise the run stops after fetching. To roll back to an older
-umbruch, set `UMBRUCH_VERSION` in the workflow. Set these repository secrets (Settings → Secrets and variables →
-Actions):
+`.github/workflows/deploy.yml` runs tests on pull requests without deploying. On pushes to `main` and manual
+runs, it resolves `umbruch.ref`, builds the WebAssembly renderer, tests the app, versions the renderer assets,
+and deploys `public/` with Wrangler to Cloudflare Workers Static Assets. The first deployment is available at
+`https://umbruch-studio.manuel-rhdt.workers.dev`; verify it there before attaching `app.umbruch.dev` in
+Cloudflare. The workflow does not change DNS or attach a custom domain. Its daily run checks the deployed
+renderer-version marker and only rebuilds when `umbruch.ref` has moved. To change the renderer revision, edit
+`umbruch.ref`.
+
+Set these repository secrets (Settings → Secrets and variables → Actions) before merging or manually running
+a deployment:
 
 | Secret | Value |
 | --- | --- |
-| `NETLIFY_AUTH_TOKEN` | Netlify personal access token |
-| `NETLIFY_SITE_ID` | the site's ID (Site configuration → Site ID) |
+| `CLOUDFLARE_API_TOKEN` | Token created from Cloudflare's **Edit Cloudflare Workers** template, scoped to the target account. Keep it in GitHub Actions secrets, not in the repository. |
+| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare account ID |
 
-Create the Netlify site without linking the repo (or turn off its automatic builds), since the workflow does
-the deploying. The site is purely static, so there are no function limits (timeout, response size) and no
-server cost per render; Netlify compresses the `.wasm` file with Brotli.
+`wrangler.toml` serves the static application from `public/`. PDF rendering remains in the browser through
+WebAssembly. GitHub project storage is disabled; the static deployment does not run the old Netlify OAuth function.
+
 
 ### Style groups
 
