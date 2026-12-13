@@ -1,13 +1,14 @@
 :root {
-  --toolbar-bg: #1e2530;
-  --toolbar-fg: #e6eaf0;
-  --toolbar-muted: #9aa5b5;
-  --toolbar-hover: #2f3a4a;
-  --green: #138a07;
-  --green-dark: #0f6f05;
-  --panel-bg: #f4f5f8;
-  --panel-border: #d9dde4;
-  --pane-header-bg: #e9ecf1;
+  --toolbar-bg: #3a202e;
+  --toolbar-fg: #fff6f8;
+  --toolbar-muted: #e4c5d2;
+  --toolbar-hover: #573247;
+  --accent: #aa1742;
+  --accent-rgb: 170, 23, 66;
+  --accent-warm: #ba682c;
+  --panel-bg: #faf5f2;
+  --panel-border: #e5d4ce;
+  --pane-header-bg: #f2e8e4;
   --text: #1b222c;
   --muted: #5f6b7c;
   --pdf-bg: #8a929e;
@@ -141,7 +142,7 @@ svg {
   width: 26px;
   height: 26px;
   border-radius: 50%;
-  background: var(--green);
+  background: var(--accent);
   color: #fff;
   font-size: 12px;
   letter-spacing: -0.02em;
@@ -234,7 +235,7 @@ svg {
   font-weight: 700;
   color: var(--muted);
 }
-.side-tabs button.active { color: var(--text); border-bottom-color: var(--green); }
+.side-tabs button.active { color: var(--text); border-bottom-color: var(--accent-warm); }
 
 .side-body {
   flex: 1;
@@ -328,8 +329,8 @@ svg {
 }
 .github-project-bar button[hidden] { display: none; }
 .github-project-bar [data-save]:enabled {
-  border-color: var(--green);
-  background: var(--green);
+  border-color: var(--accent);
+  background: var(--accent);
   color: white;
 }
 .github-status { min-width: 0; overflow-wrap: anywhere; }
@@ -426,6 +427,7 @@ svg {
   border-radius: 4px;
   font-weight: 700;
 }
+.tab.active { box-shadow: inset 0 -2px 0 var(--accent-warm); }
 .pane-hint {
   margin-left: auto;
   font-size: 12px;
@@ -458,8 +460,8 @@ svg {
 .cm-s-default .cm-math { color: #965026; }
 .CodeMirror-gutters { background: var(--panel-bg); border-right: 1px solid var(--panel-border); }
 .CodeMirror-linenumber { color: #8a94a3; }
-.CodeMirror-activeline-background { background: rgba(19, 138, 7, 0.06); }
-.CodeMirror-matchingtag { background: rgba(19, 138, 7, 0.16); }
+.CodeMirror-activeline-background { background: rgba(var(--accent-rgb), 0.06); }
+.CodeMirror-matchingtag { background: rgba(var(--accent-rgb), 0.16); }
 .cm-error-line { background: var(--error-bg); }
 
 .splitter {
@@ -470,7 +472,7 @@ svg {
   border-right: 1px solid var(--panel-border);
   cursor: col-resize;
 }
-.splitter:hover, .splitter.dragging, .splitter:focus-visible { background: var(--green); outline: none; }
+.splitter:hover, .splitter.dragging, .splitter:focus-visible { background: var(--accent); outline: none; }
 
 /* ---------- PDF pane ---------- */
 
@@ -728,7 +730,7 @@ svg {
   font-size: 13px;
   color: var(--muted);
 }
-.source-switch button.active { background: var(--green); color: #fff; font-weight: 700; }
+.source-switch button.active { background: var(--accent); color: #fff; font-weight: 700; }
 .editor-host .CodeMirror-readonly .CodeMirror-code { opacity: 0.85; }
 @media (max-width: 760px) {
   #source-tab { display: none; }
