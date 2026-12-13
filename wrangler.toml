@@ -1,0 +1,9 @@
+# The app is static; deploy and test it on workers.dev before attaching app.umbruch.dev.
+name = "umbruch-studio"
+compatibility_date = "2026-12-13"
+workers_dev = true
+
+[assets]
+# Includes the browser-side WebAssembly renderer fetched during CI.
+directory = "./public"
+html_handling = "auto-trailing-slash"

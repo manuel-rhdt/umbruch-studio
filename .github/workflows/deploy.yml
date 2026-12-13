@@ -4,8 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
-  # pick up new umbruch releases without a commit here: the daily run fetches the newest release and
-  # deploys only when the live site still runs an older one
+  # pick up new umbruch commits on the configured ref without a commit here: the daily run fetches the ref and
+  # deploys only when the live site runs an older one
   schedule:
     - cron: "23 4 * * *"
   workflow_dispatch:
@@ -49,15 +49,13 @@ jobs:
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "version=${sha::12}" >> "$GITHUB_OUTPUT"
 
-      # A schedule run is only there to follow umbruch releases, so it is skipped when the live site
-      # already runs the version that was just fetched. The version in the deploy message is how
-      # the site reports what it was built with.
+      # The schedule only follows changes to the configured umbruch ref. Read a small marker from the current Worker deployment;
+      # a missing Worker or marker triggers the first deployment.
       - name: Decide whether to deploy
         id: deploy
         env:
-          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
-          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
           EVENT: ${{ github.event_name }}
+          SITE_URL: https://umbruch-studio.manuel-rhdt.workers.dev
         run: |
           set -euo pipefail
           version="${{ steps.umbruch.outputs.version }}"
@@ -70,25 +68,19 @@ jobs:
               ;;
             schedule) ;;
             *)
-              # a pull request or any other event checks the build but never deploys it
+              # A pull request or any other event checks the build but never deploys it.
               echo "run=true" >> "$GITHUB_OUTPUT"
               echo "deploy=false" >> "$GITHUB_OUTPUT"
               exit 0
               ;;
           esac
-          live="$(
-            curl -fsS "https://api.netlify.com/api/v1/sites/$NETLIFY_SITE_ID/deploys?per_page=1" \
-              -H "Authorization: Bearer $NETLIFY_AUTH_TOKEN" |
-              node -e 'let s = ""; process.stdin.on("data", (c) => (s += c)).on("end", () => {
-                try { const [deploy] = JSON.parse(s); console.log(deploy?.title ?? ""); } catch { console.log(""); }
-              })'
-          )" || live=""
-          echo "live deploy message: ${live:-<unknown>}"
-          if [[ "$live" == *"umbruch $version"* ]]; then
+          live_version="$(curl -fsS --max-time 10 "$SITE_URL/deploy-version.json" | node -e 'let s = ""; process.stdin.on("data", c => s += c).on("end", () => { try { console.log(JSON.parse(s).umbruch ?? ""); } catch { console.log(""); } });')" || live_version=""
+          echo "live umbruch version: ${live_version:-<unknown>}"
+          if [[ "$live_version" == "$version" ]]; then
             echo "the live site already runs umbruch $version"
             echo "run=false" >> "$GITHUB_OUTPUT"
           else
-            echo "the live site runs an older umbruch, deploying $version"
+            echo "the live site runs an older or unknown version, deploying $version"
             echo "run=true" >> "$GITHUB_OUTPUT"
             echo "deploy=true" >> "$GITHUB_OUTPUT"
           fi
@@ -148,13 +140,19 @@ jobs:
         if: steps.deploy.outputs.deploy == 'true'
         run: node scripts/version-umbruch.js
 
-      - name: Deploy to Netlify
+      - name: Record the deployed renderer version
         if: steps.deploy.outputs.deploy == 'true'
         env:
-          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
-          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+          UMBRUCH: ${{ steps.umbruch.outputs.version }}
+        run: printf '{"umbruch":"%s"}\n' "$UMBRUCH" > public/deploy-version.json
+
+      - name: Deploy to Cloudflare Workers Static Assets
+        if: steps.deploy.outputs.deploy == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           UMBRUCH: ${{ steps.umbruch.outputs.version }}
         run: >
-          npx --yes netlify-cli@27.14.0 deploy --prod
-          --dir=public
+          npx --yes wrangler@4.173.1 deploy
+          --config wrangler.toml
           --message "umbruch $UMBRUCH ${GITHUB_SHA::7} ${GITHUB_REF_NAME}"
