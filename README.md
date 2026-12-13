@@ -601,11 +601,11 @@ the model with the committed `.html` and `.model.json`.
 
 `.github/workflows/deploy.yml` runs tests on pull requests without deploying. On pushes to `main` and manual
 runs, it resolves `umbruch.ref`, builds the WebAssembly renderer, tests the app, versions the renderer assets,
-and deploys `public/` with Wrangler to Cloudflare Workers Static Assets. The first deployment is available at
-`https://umbruch-studio.manuel-rhdt.workers.dev`; verify it there before attaching `app.umbruch.dev` in
-Cloudflare. The workflow does not change DNS or attach a custom domain. Its daily run checks the deployed
-renderer-version marker and only rebuilds when `umbruch.ref` has moved. To change the renderer revision, edit
-`umbruch.ref`.
+and deploys `public/` with Wrangler to Cloudflare Workers Static Assets. The deployment serves the app at
+`https://app.umbruch.dev`; the custom domain is declared in `wrangler.toml`, so the first deploy creates its
+DNS record and certificate, and later deploys keep them. The Worker's `workers.dev` URL stays available
+alongside it. Its daily run checks the deployed renderer-version marker and only rebuilds when `umbruch.ref`
+has moved. To change the renderer revision, edit `umbruch.ref`.
 
 Set these repository secrets (Settings → Secrets and variables → Actions) before merging or manually running
 a deployment:

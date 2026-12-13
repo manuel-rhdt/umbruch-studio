@@ -1,7 +1,12 @@
-# The app is static; deploy and test it on workers.dev before attaching app.umbruch.dev.
+# The app is static; the custom domain is attached by the deploy workflow.
 name = "umbruch-studio"
 compatibility_date = "2026-12-13"
 workers_dev = true
+
+# Deploying creates the DNS record and the certificate for the custom domain.
+routes = [
+  { pattern = "app.umbruch.dev", custom_domain = true }
+]
 
 [assets]
 # Includes the browser-side WebAssembly renderer fetched during CI.
