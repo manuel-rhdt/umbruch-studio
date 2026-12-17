@@ -1,0 +1,95 @@
+name: Deploy PDF worker
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - worker/**
+      - .github/workflows/worker.yml
+      - umbruch.ref
+  workflow_dispatch:
+
+# never run two deploys at once
+concurrency:
+  group: worker
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      # umbruch is built from source (umbruch.ref: a branch, a tag or a commit), like the site
+      - name: Resolve umbruch
+        id: umbruch
+        run: |
+          set -euo pipefail
+          ref="$(tr -d '[:space:]' < umbruch.ref)"
+          if [[ "$ref" =~ ^[0-9a-f]{40}$ ]]; then
+            sha="$ref"
+          else
+            # an annotated tag lists the commit it points to on the `^{}` line
+            sha="$(git ls-remote https://github.com/manuel-rhdt/umbruch "$ref" "$ref^{}" | sort -k2 | tail -n1 | cut -f1)"
+          fi
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "could not resolve umbruch ref \"$ref\"" >&2; exit 1; }
+          echo "umbruch $ref is $sha"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "version=${sha::12}" >> "$GITHUB_OUTPUT"
+
+      - name: Check out umbruch
+        uses: actions/checkout@v5
+        with:
+          repository: manuel-rhdt/umbruch
+          ref: ${{ steps.umbruch.outputs.sha }}
+          path: umbruch-src
+
+      - name: Install the Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: umbruch-src/umbruch_wasm
+
+      # the CLI must be the version of the wasm-bindgen crate that umbruch_wasm pins
+      - name: Read the wasm-bindgen version
+        id: bindgen
+        run: echo "version=$(sed -n 's/^wasm-bindgen = "=\(.*\)"/\1/p' umbruch-src/umbruch_wasm/Cargo.toml)" >> "$GITHUB_OUTPUT"
+
+      - name: Install wasm-bindgen
+        uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen@${{ steps.bindgen.outputs.version }}
+
+      # the browser features (png-output, gpu-output) are not needed here
+      - name: Build umbruch
+        run: |
+          umbruch-src/umbruch_wasm/build.sh
+          mkdir -p worker/src/pkg
+          cp umbruch-src/umbruch_wasm/pkg/umbruch_wasm.js umbruch-src/umbruch_wasm/pkg/umbruch_wasm_bg.wasm worker/src/pkg/
+
+      - name: Deploy to Cloudflare Workers
+        working-directory: worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          UMBRUCH: ${{ steps.umbruch.outputs.version }}
+        run: >
+          npx --yes wrangler@4.173.1 deploy
+          --config wrangler.toml
+          --message "umbruch $UMBRUCH ${GITHUB_SHA::7} ${GITHUB_REF_NAME}"
+
+      - name: Smoke test
+        run: |
+          set -euo pipefail
+          curl -fsS --retry 5 --retry-delay 3 --retry-all-errors -X POST \
+            --data-binary '<!doctype html><html><body><p>Smoke test</p></body></html>' \
+            "https://umbruch-pdf.manuel-rhdt.workers.dev/" -o smoke.pdf
+          head -c 5 smoke.pdf | grep -q '%PDF-' && echo "PDF rendered ($(wc -c < smoke.pdf) bytes)"

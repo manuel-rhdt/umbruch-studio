@@ -1,3 +1,5 @@
 node_modules/
 .netlify/
 public/umbruch/
+worker/src/pkg/
+.wrangler/
