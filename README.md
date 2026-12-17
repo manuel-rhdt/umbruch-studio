@@ -618,6 +618,14 @@ a deployment:
 `wrangler.toml` serves the static application from `public/`. PDF rendering remains in the browser through
 WebAssembly. GitHub project storage is disabled; the static deployment does not run the old Netlify OAuth function.
 
+`worker/` is a second Worker, the PDF API at `https://pdf.umbruch.dev`: `POST` an HTML document, get
+`application/pdf` back (or 422 with the engine's error as JSON). A plain Worker has only 10 ms of CPU per
+request on the Workers Free plan, so the front door in `worker/src/worker.js` forwards every request to a
+Durable Object that holds the WebAssembly engine and gets 30 s of CPU. `.github/workflows/worker.yml` builds
+`umbruch_wasm` from `umbruch.ref` and deploys `worker/` with Wrangler on pushes to `main` that touch
+`worker/`, `umbruch.ref` or the workflow, and on manual runs; it uses the same repository secrets as the site
+deployment. The custom domain is declared in `worker/wrangler.toml`.
+
 
 ### Style groups
 

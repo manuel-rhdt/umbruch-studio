@@ -1,0 +1,23 @@
+# The PDF API: POST an HTML document, get a PDF back. The Worker itself only forwards the
+# request; the wasm engine lives in a Durable Object (see src/worker.js).
+name = "umbruch-pdf"
+main = "src/worker.js"
+compatibility_date = "2026-12-13"
+workers_dev = true
+
+# Deploying creates the DNS record and the certificate for the custom domain.
+routes = [
+  { pattern = "pdf.umbruch.dev", custom_domain = true }
+]
+
+# A plain Worker fetch handler gets 10 ms of CPU on the free plan; a Durable Object gets 30 s.
+[[durable_objects.bindings]]
+name = "RENDER"
+class_name = "RenderDO"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RenderDO"]
+
+[observability]
+enabled = true
