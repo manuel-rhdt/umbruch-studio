@@ -21,8 +21,3 @@ new_sqlite_classes = ["RenderDO"]
 
 [observability]
 enabled = true
-
-# At most one second of CPU per invocation (the render runs in the Durable Object); a document
-# that needs more is aborted with error 1102 instead of consuming the day's budget.
-[limits]
-cpu_ms = 1000
