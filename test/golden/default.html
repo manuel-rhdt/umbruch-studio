@@ -9,7 +9,7 @@ panel, or pick another template there.</p>
 </div>
 </header>
 <main>
-<h2 id="sec-intro">Introduction</h2>
+<h2>Introduction</h2>
 <p>The integral of <math display="inline"><mrow><mi>f</mi><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>x</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>=</mo><msup><mi>e</mi><mrow class="tml-sml-pad"><mo form="prefix" stretchy="false" lspace="0em" rspace="0em">−</mo><msup><mi>x</mi><mn class="tml-sml-pad">2</mn></msup></mrow></msup></mrow></math> over the real line is one of the most frequently encountered
 integrals in analysis, probability and mathematical physics.<span class="footnote" id="fn1" role="doc-footnote" data-footnote-number="1">It is named after Gauss, though Laplace computed it first.</span> Its value is famously</p>
 <div class="equation" id="eq-gauss"><math display="block" class="tml-display"><mrow><msubsup><mo movablelimits="false">∫</mo><mrow><mo form="prefix" stretchy="false" lspace="0em" rspace="0em">−</mo><mi>∞</mi></mrow><mi>∞</mi></msubsup><msup><mi>e</mi><mrow class="tml-sml-pad"><mo form="prefix" stretchy="false" lspace="0em" rspace="0em">−</mo><msup><mi>x</mi><mn class="tml-sml-pad">2</mn></msup></mrow></msup><mspace width="0.1667em"></mspace><mi>d</mi><mi>x</mi><mo>=</mo><msqrt><mrow><mi>π</mi><mspace width="0pt" height="0.5em"></mspace></mrow></msqrt></mrow></math></div>
@@ -20,23 +20,20 @@ integrals in analysis, probability and mathematical physics.<span class="footnot
 <div class="proof">
 <p><span class="head"></span>Substitute <math display="inline"><mrow><mi>y</mi><mo>=</mo><msqrt><mrow><mi>a</mi><mspace width="0pt" height="0.5em"></mspace></mrow></msqrt><mspace width="0.1667em"></mspace><mi>x</mi></mrow></math> in <a class="xref xref-eq" href="#eq-gauss"><span class="xref-id">eq-gauss</span></a>.</p>
 </div>
-<p><a class="xref xref-thm" href="#thm-scaled"><span class="xref-id">thm-scaled</span></a> is the reason the normal distribution is normalised as it is; see <a class="xref xref-sec xref-level-2" href="#sec-intro"><span class="xref-id">sec-intro</span></a>.</p>
+<p><a class="xref xref-thm" href="#thm-scaled"><span class="xref-id">thm-scaled</span></a> is the reason the normal distribution is normalised as it is.</p>
 <h2>HTML and print CSS</h2>
-<p>Raw HTML works alongside Markdown:</p>
 <p class="print-example" style="border-left: 2pt solid #4d7451; padding-left: 1em">
-  This paragraph is written in HTML. Its border and padding come from CSS.
+  This paragraph is HTML inside the Markdown, and its border comes from CSS.
 </p>
-<p>Change the page margins in the <strong>Style</strong> panel to see how the text fits on each page.</p>
 <h2>Things to try</h2>
 <div class="tip">
-<p><span class="head"></span>The lines between <code>---</code> at the top are the <em>front matter</em>: the title, the authors, the date and the
-abstract. Templates place them (the Report template makes a title page of them).</p>
+<p><span class="head"></span>The lines between <code>---</code> at the top are the <em>front matter</em>. Templates place its fields.</p>
 </div>
 <ul>
 <li>Number an equation with <code>$$ ... $$ {#eq-name}</code> and refer to it as <code>@eq-name</code>.</li>
 <li>Write theorems, lemmas, definitions and proofs as <code>::: theorem</code> blocks.</li>
 <li>Mark text as <span class="smallcaps">small caps</span> or <span class="mark">highlighted</span>.</li>
-<li>Switch to <strong>Generated HTML</strong> to see the read-only output, or <strong>Custom CSS</strong> to add your own styles.</li>
+<li>See the result under <strong>Generated HTML</strong>, and add rules of your own under <strong>Custom CSS</strong>.</li>
 <li>Add code:</li>
 </ul>
 <div class="codeblock language-python"><div><span class="syntax-keyword">def</span> <span class="syntax-def">gaussian</span>(<span class="syntax-variable">x</span>):</div><div>&#160;&#160;&#160;&#160;<span class="syntax-keyword">return</span> <span class="syntax-variable">math</span>.<span class="syntax-property">exp</span>(<span class="syntax-operator">-</span><span class="syntax-variable">x</span> <span class="syntax-operator">*</span><span class="syntax-operator">*</span> <span class="syntax-number">2</span>)</div></div>

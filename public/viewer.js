@@ -66,11 +66,14 @@
       loaded ? request(method, args) : Promise.reject(new Error("no document is loaded"));
 
     return {
-      get started() {
-        return worker !== null;
-      },
       get loaded() {
         return loaded;
+      },
+      // starts the download of the module ahead of the first document
+      start() {
+        if (worker) return;
+        worker = start();
+        worker.postMessage({ method: "start" });
       },
       async load(html) {
         worker ??= start();

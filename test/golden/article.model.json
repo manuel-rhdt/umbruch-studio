@@ -1,27 +1,25 @@
 {
   "meta": {
-    "title": "On the Gaussian Integral and Its Generalisations",
+    "title": "How This Page Was Typeset",
     "author": [
       {
-        "name": "Ada Example",
-        "affiliation": "University of Examples"
-      },
-      {
-        "name": "Bert Sample",
-        "affiliation": "Institute of Samples"
+        "name": "Your Name",
+        "affiliation": "Your Institute"
       }
     ],
-    "abstract": "We revisit the Gaussian integral and its multivariate form. The front matter (title, authors,\nabstract) spans the page; the rest of the article is set in columns. Change the number of\ncolumns, the fonts and the numbering of the sections in the **Style** panel.\n"
+    "abstract": "This page was laid out in your browser. Its source is Markdown with TeX math, which becomes HTML and CSS. *Umbruch*, a layout engine written in Rust and compiled to WebAssembly, then breaks it into lines, columns and pages. Edit the text and the page follows.\n",
+    "bibliography": "assets/example.bib"
   },
   "ids": {
     "sec-intro": "h2",
-    "eq-gauss": "div",
-    "sec-results": "h2",
-    "lem-scaling": "div",
-    "eq-scaled": "div",
-    "sec-many": "h3",
-    "thm-multi": "div",
-    "tbl-spheres": "div"
+    "sec-pipeline": "h2",
+    "fig-pipeline": "div",
+    "sec-lines": "h2",
+    "eq-badness": "div",
+    "eq-demerits": "div",
+    "thm-cost": "div",
+    "sec-writing": "h2",
+    "tbl-syntax": "div"
   },
   "errors": []
 }

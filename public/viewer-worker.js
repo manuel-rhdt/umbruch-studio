@@ -1,6 +1,7 @@
 // The worker that holds the document: umbruch lays it out and paints its pages here (CpuViewer, see viewer/),
 // so that neither blocks the page. Used through viewer.js. Requests are answered in order:
 //
+//   { method: "start" }                                      loads the module ahead of the first document
 //   { id, method: "load", html }                             ->  { pages, sizes, blocks, log, ms }
 //   { id, method: "paint", index, scale, x, y, width, height }  ->  { bitmap, ms }
 //   { id, method: "pdf" }                                    ->  { pdf }
@@ -18,6 +19,7 @@ async function start() {
 }
 
 const methods = {
+  start: () => ({}), // the module is loaded before any request is answered
   load({ html }) {
     const started = performance.now();
     const pages = viewer.load(html);

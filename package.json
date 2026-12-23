@@ -1,6 +1,7 @@
 {
   "name": "umbruch-studio",
   "private": true,
+  "license": "MIT",
   "description": "Tests for the browser-side Markdown and style code and the WebAssembly renderer; the site itself has no build step.",
   "scripts": {
     "test": "node --test \"test/*.test.js\""

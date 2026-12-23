@@ -1,71 +1,70 @@
 ---
-title: On the Gaussian Integral and Its Generalisations
+title: How This Page Was Typeset
 author:
-  - name: Ada Example
-    affiliation: University of Examples
-  - name: Bert Sample
-    affiliation: Institute of Samples
+  - name: Your Name
+    affiliation: Your Institute
 abstract: |
-  We revisit the Gaussian integral and its multivariate form. The front matter (title, authors,
-  abstract) spans the page; the rest of the article is set in columns. Change the number of
-  columns, the fonts and the numbering of the sections in the **Style** panel.
+  This page was laid out in your browser. Its source is Markdown with TeX math, which becomes HTML and CSS. *Umbruch*, a layout engine written in Rust and compiled to WebAssembly, then breaks it into lines, columns and pages. Edit the text and the page follows.
+bibliography: assets/example.bib
 ---
 
 ## Introduction {#sec-intro}
 
-The integral of $f(x) = e^{-x^2}$ over the real line is one of the most frequently encountered
-integrals in analysis, probability and mathematical physics.[^laplace] Its value is famously
+LaTeX sets beautiful pages, but it is hard to turn its source into a good web page. HTML works everywhere, but browsers were not made for print: they normally fill a paragraph line by line, and have neither footnotes nor figures that float to the top of a page.
 
-$$\int_{-\infty}^{\infty} e^{-x^2}\,dx = \sqrt{\pi}.$$ {#eq-gauss}
+Umbruch takes HTML and CSS as the format of the document and sets it with the methods of TeX. A document class is then a style sheet: pick the Report template in the **Style** panel, and this article becomes a report without a change to its text.
 
-It appears as the normalisation of the normal distribution, in the heat kernel and in the path
-integral of the free particle. In this note we collect a few of its generalisations.
+## From text to page {#sec-pipeline}
 
-## Results {#sec-results}
+::: {.figure #fig-pipeline style="float: top"}
+![The steps from Markdown to PDF](assets/example-pipeline.svg)
 
-### One dimension
+From the source to the PDF, all in the browser.
+:::
 
-::: {.lemma #lem-scaling}
-For every $a > 0$,
-$$\int_{-\infty}^{\infty} e^{-a x^2}\,dx = \sqrt{\frac{\pi}{a}}.$$ {#eq-scaled}
+As @fig-pipeline shows, the Markdown is turned into HTML, with equations as MathML and citations in a CSL style. **Generated HTML** above the editor shows the result. Umbruch lays it out, and both the preview and the PDF are made from that layout. Your text is not sent to a server.[^requests]
+
+## Breaking lines {#sec-lines}
+
+Umbruch chooses all line breaks of a paragraph together, as TeX does [@knuth1981]. Let $r$ be the ratio by which the spaces of a line have to stretch or shrink to fill it. The *badness* of the line is
+
+$$
+b = \min\bigl(100\,|r|^3,\; 10^4\bigr),
+$$ {#eq-badness}
+
+and among all possible breaks those with the smallest sum of *demerits* are taken,
+
+$$
+D = \sum_{\text{lines}} (10 + b + p)^2 .
+$$ {#eq-demerits}
+
+Here $p = 50$ if the line ends with a hyphen and $p = 0$ otherwise; the hyphens come from the patterns of @liang1983. Two hyphens in a row and a tight line next to a loose one cost extra. Because @eq-badness grows so fast, one very loose line costs more than several slightly loose ones, and the lines before it are set differently to avoid it.
+
+::: {.theorem #thm-cost}
+If a paragraph has $n$ possible breaks and a line can start at no more than $m$ of them, the best breaks are found in $O(nm)$ steps.
 :::
 
 ::: proof
-Substitute $y = \sqrt{a}\,x$ in @eq-gauss.
+The best way to reach a break depends only on the best ways to reach the breaks at which its line can start. Going through the breaks in order visits each such pair once.
 :::
 
-Completing the square extends @lem-scaling to a linear term in the exponent, and differentiating
-@eq-scaled with respect to $a$ yields all even moments of the Gaussian.
+Page breaks are also chosen for the whole document at once, so that single lines are not left alone at the top or bottom of a page.
 
-### Many dimensions {#sec-many}
+## Writing {#sec-writing}
 
-::: {.theorem #thm-multi title="Multivariate Gaussian"}
-For a symmetric positive definite matrix $A \in \mathbb{R}^{n\times n}$,
-$$\int_{\mathbb{R}^n} e^{-x^\top A x}\,d^n x = \frac{\pi^{n/2}}{\sqrt{\det A}}.$$
-:::
+@tbl-syntax lists what the syntax adds to ordinary Markdown. The **Files** panel holds the figure and the bibliography of this article, and **About** says what does not work yet.
 
-::: proof
-Diagonalise $A$ and apply @lem-scaling to each eigenvalue.
-:::
+::: {.table #tbl-syntax}
+What to write and what it gives.
 
-## Discussion
-
-The proof of @eq-gauss squares the integral and switches to polar coordinates. The same idea in $n$
-dimensions gives the surface area of the unit sphere, listed in @tbl-spheres.
-
-::: {.table #tbl-spheres}
-Surface area of the unit sphere $S^{n-1}$.
-
-| $n$ | $\lvert S^{n-1}\rvert$ |
+| Source | Result |
 |----|----|
-| 2 | $2\pi$ |
-| 3 | $4\pi$ |
-| 4 | $2\pi^2$ |
+| `$e^{-x^2}$` | $e^{-x^2}$ |
+| `$$ … $$ {#eq-a}` | a numbered equation |
+| `@eq-badness` | @eq-badness |
+| `@sec-lines` | @sec-lines |
+| `[@knuth1981]` | [@knuth1981] |
+| `::: theorem` | a theorem, as above |
 :::
 
-## Conclusion
-
-Gaussian integrals are the rare integrals that can be done in closed form in any number of
-dimensions (@thm-multi, @sec-many), which is why so much of physics is built on them.
-
-[^laplace]: Laplace computed it first, in 1774; it is named after Gauss.
+[^requests]: The page itself loads fonts and program libraries from public servers.

@@ -6,7 +6,6 @@
     "abstract": "This document is written in Markdown with TeX math and typeset by *Umbruch*, an HTML and CSS\nlayout engine written in Rust. Edit the text on the left, change the look in the **Style**\npanel, or pick another template there.\n"
   },
   "ids": {
-    "sec-intro": "h2",
     "eq-gauss": "div",
     "thm-scaled": "div"
   },

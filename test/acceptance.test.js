@@ -1,4 +1,4 @@
-// The acceptance test of the README ("Tests"): whole workspaces, built by the command line to HTML and PDF.
+// The acceptance test of docs/pipeline.md ("Tests"): whole workspaces, built by the command line to HTML and PDF.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
