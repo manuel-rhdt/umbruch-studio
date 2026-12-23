@@ -61,11 +61,13 @@ impl CpuViewer {
     /// loaded before is still there.
     pub fn load(&mut self, html: &str) -> Result<usize, JsError> {
         let document = Document::new(html, DocumentKind::Html);
-        let (warnings, result) = umbruch::engine::capture_warnings(|| {
+        let (mut warnings, result) = umbruch::engine::capture_warnings(|| {
             let mut layout = self.engine.layout(&document, &LayoutOptions::default())?;
             layout.print_pages();
             Ok(layout)
         });
+        // the characters without a font are not among the warnings, umbruch reports them on their own
+        warnings.extend(result.as_ref().ok().and_then(LayoutResult::missing_glyphs_report));
         self.log = warnings.join("\n");
         let layout: LayoutResult = result.map_err(|e: umbruch::Error| error(e))?;
         let count = layout.pages().map_or(0, |pages| pages.pages.len());
@@ -73,7 +75,7 @@ impl CpuViewer {
         Ok(count)
     }
 
-    /// The warnings of the last `load`, one per line.
+    /// The warnings of the last `load`, and the characters that no font had.
     #[wasm_bindgen(getter)]
     pub fn log(&self) -> String {
         self.log.clone()

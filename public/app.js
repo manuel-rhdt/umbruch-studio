@@ -687,7 +687,7 @@
     const fonts = await HeliumFonts.embed(html);
     const result = await layOut(fonts.html);
     if (markdownErrors.length || fonts.warnings.length) {
-      result.log = [...markdownErrors.map((e) => `[WARN markdown] ${e}`), ...fonts.warnings, result.log]
+      result.log = [...markdownErrors.map((e) => `[WARN markdown] ${e}`), ...fonts.warnings.map((e) => `[WARN fonts] ${e}`), result.log]
         .filter(Boolean)
         .join("\n");
     }
@@ -709,7 +709,7 @@
     showLogs(result);
     if (!result.ok) {
       setStatus("Compile failed");
-      openLogs();
+      toggleLogs(true);
       paintPages(); // what was scrolled into view during the layout, from the document that is still there
     }
 
@@ -1083,29 +1083,30 @@
       container.appendChild(el);
     };
 
-    if (!entries.length) add("info", "No errors or warnings.");
     for (const e of entries) add(e.level, e.title ?? (e.level === "error" ? "Error" : "Warning"), e.text);
 
     $("raw-log").textContent = result.log || "(empty)";
 
     const errors = entries.filter((e) => e.level === "error").length;
     const warnings = entries.length - errors;
-    const badge = $("logs-badge");
-    badge.hidden = !(errors || warnings);
-    badge.textContent = errors || warnings;
-    badge.classList.toggle("warning", !errors);
+    const count = (n, word) => (n ? [`${n} ${word}${n > 1 ? "s" : ""}`] : []);
+    $("logs-count").textContent = [...count(errors, "error"), ...count(warnings, "warning")].join(", ");
+    $("logs-btn").classList.toggle("error", errors > 0);
+    $("logs-btn").hidden = !entries.length;
+    if (!entries.length) toggleLogs(false); // the last problem is fixed
   }
 
-  function openLogs() {
-    $("logs").hidden = false;
+  function toggleLogs(open) {
+    $("logs").hidden = !open;
+    $("logs-btn").setAttribute("aria-expanded", open);
   }
-  $("logs-btn").onclick = () => ($("logs").hidden = !$("logs").hidden);
+  $("logs-btn").onclick = () => toggleLogs($("logs").hidden);
   $("font-notice").onclick = () => {
     $("font-notice").hidden = true;
-    if (narrow.matches) setLayout("pdf");
-    openLogs();
+    setLayout(narrow.matches ? "pdf" : "split");
+    toggleLogs(true);
   };
-  $("logs-close").onclick = () => ($("logs").hidden = true);
+  $("logs-close").onclick = () => toggleLogs(false);
 
   // ---------- toolbar actions ----------
 

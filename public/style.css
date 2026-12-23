@@ -16,7 +16,6 @@
   --error-bg: #fbeceb;
   --warning: #8a5a00;
   --warning-bg: #fdf4e3;
-  --info-bg: #eef2f7;
   --mono: "DM Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --editor-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
@@ -33,7 +32,6 @@
     --error: #f08a83;
     --warning-bg: #3a3020;
     --warning: #f0c060;
-    --info-bg: #2a323f;
   }
 }
 :root[data-theme="dark"] {
@@ -47,7 +45,6 @@
   --error: #f08a83;
   --warning-bg: #3a3020;
   --warning: #f0c060;
-  --info-bg: #2a323f;
 }
 
 * { box-sizing: border-box; }
@@ -479,22 +476,26 @@ svg {
 .pdf-toolbar { gap: 4px; }
 .pdf-toolbar .icon-btn:hover:not(:disabled) { background: var(--panel-border); }
 
-.logs-btn { position: relative; }
-.badge {
-  position: absolute;
-  top: 1px;
-  right: 0;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
-  border-radius: 8px;
-  background: var(--error);
-  color: #fff;
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 16px;
+/* only there if the document has warnings or errors */
+.problems-btn {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--warning);
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
 }
-.badge.warning { background: #c98a00; }
+.problems-btn[hidden] { display: none; }
+.problems-btn.error { color: var(--error); }
+.problems-btn:hover, .problems-btn[aria-expanded="true"] { background: var(--panel-border); }
+.problems-btn svg { width: 15px; height: 15px; }
 
 .compile-status {
   min-width: 0;
@@ -562,7 +563,12 @@ svg {
 }
 .notice[hidden] { display: none; }
 .notice button { padding: 4px 8px; cursor: pointer; }
-.font-notice { bottom: auto; top: 54px; background: #7a5a00; cursor: pointer; }
+/* for the editor on its own; next to the preview, the button in its toolbar says it */
+.font-notice { display: none; bottom: auto; top: 100px; background: #7a5a00; cursor: pointer; }
+.workspace[data-layout="editor"] ~ .font-notice:not([hidden]) { display: flex; }
+@media (max-width: 760px) {
+  .workspace[data-layout="split"] ~ .font-notice:not([hidden]) { display: flex; }
+}
 .pdf-page {
   position: relative; /* a box per page, holding a tile canvas that covers the part of the page in view */
   overflow: hidden;
@@ -621,7 +627,6 @@ svg {
 }
 .log-entry.error header { background: var(--error-bg); color: var(--error); }
 .log-entry.warning header { background: var(--warning-bg); color: var(--warning); }
-.log-entry.info header { background: var(--info-bg); }
 
 .raw-log summary { cursor: pointer; color: var(--muted); padding: 6px 0; }
 .raw-log pre {

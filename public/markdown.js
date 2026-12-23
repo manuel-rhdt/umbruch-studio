@@ -324,6 +324,24 @@
     state.env.ids = ids;
   }
 
+  // the ids that cross-references of the text or the abstract point to and that do not exist
+  function missingTargets(tokens, env, abstract) {
+    const missing = new Set();
+    const visit = (list, ids) => {
+      for (const token of list) {
+        if (token.type === "xref" && !ids?.has(token.meta.id)) missing.add(token.meta.id);
+        if (token.children) visit(token.children, ids);
+      }
+    };
+    if (abstract != null) {
+      const abstractEnv = { citations: env.citations, knownIds: env.ids };
+      visit(md.parse(abstract, abstractEnv), abstractEnv.ids);
+    }
+    visit(tokens, env.ids);
+    for (const note of env.nativeFootnotes?.values() ?? []) visit(note, env.ids);
+    return [...missing];
+  }
+
   // A fenced div starts with an empty <span class="head"> in its first paragraph (with the div's title),
   // which style sheets use for run-in labels: `.theorem .head::before { content: "Theorem " counter(...) }`.
   // (attr() only reads the element's own attributes, so the label cannot be made from the div.)
@@ -611,7 +629,8 @@
   //                meta  the front matter as parsed (title, author, abstract, ...), unrendered
   //                ids   the target index: every id of the text with the tag of its element,
   //                      for cross-references and, later, tables of contents
-  //   errors     problems to show in the log (front matter that is not valid YAML, unknown citation keys)
+  //   errors     problems to show in the log (front matter that is not valid YAML, unknown citation keys,
+  //              cross-references to nothing)
   // `options.frontMatter` is a splitFrontMatter() result made earlier (the page needs the front matter to
   // prepare the citations, see citations.js), and `options.citations` the prepared citations.
   // The bibliography is the last element of body_html.
@@ -631,6 +650,7 @@
       abstractTokens = md.parse(scalar(meta.abstract), abstractEnv);
       if (!hasCitation(abstractTokens)) abstractTokens = undefined;
     }
+    const missing = missingTargets(tokens, env, scalar(meta.abstract)).map((id) => `cross-reference: no element has the id ${id}`);
     const references = env.citations && formatCitations(abstractTokens ? [...abstractTokens, ...tokens] : tokens, env);
     const main = md.renderer.render(tokens, md.options, env);
     // the bibliography is part of the text: the last thing in <main>
@@ -640,7 +660,7 @@
       : "";
     const model = { meta: plainData(meta), ids: Object.fromEntries(env.ids ?? []) };
     if (abstractTokens) model.rendered = { abstract: md.renderer.render(abstractTokens, md.options, abstractEnv) };
-    return { body_html: main + bibliography, model, errors: [...errors, ...(references?.errors ?? [])] };
+    return { body_html: main + bibliography, model, errors: [...errors, ...missing, ...(references?.errors ?? [])] };
   }
 
   const hasCitation = (tokens) => tokens.some((token) => token.type === "citation" || (token.children && hasCitation(token.children)));
