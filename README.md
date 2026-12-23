@@ -23,6 +23,7 @@ By default, no document leaves the machine.
     `scripts/build-viewer.sh` puts it there
 - `viewer/` – the Rust crate of that package: umbruch's own browser module plus `CpuViewer`, which paints the preview
 - `scripts/helium.js` – the command line, see below
+- `scripts/template-previews.js` – paints the pictures of the template chooser
 - `umbruch.ref` – the branch, tag or commit of umbruch that the deployed site is built from
 - `scripts/build-viewer.sh` – builds `viewer/` against a checkout of umbruch, as the deploy workflow does
 - `scripts/fetch-umbruch.sh` – the newest umbruch release instead: enough for the tests and the command line, but
@@ -32,12 +33,11 @@ The page turns the Markdown and the style settings into one HTML document and ha
 **Generated HTML** switch above the editor shows that generated document (read-only). Raw HTML inside the
 Markdown passes through.
 
-The **Markdown preprocessing** checkbox in the Style sidebar can be turned off at any time. An HTML fragment
-is then placed in the selected template. The template supplies the sidebar's initial style settings; **Add
-style** creates controls for another style. Write extra rules by hand in **Custom CSS**, applied after the
-template's styles. Importing a CSS file fills the Custom CSS editor. Select
-**Complete HTML document** to send the source directly to Umbruch, including its own CSS. The choices and
-source are saved with the project.
+**Input** at the top of the Style sidebar says what the source is: Markdown, HTML that is placed in the template, or
+a complete HTML document that is sent to Umbruch as it is, with its own CSS. The sidebar holds only what belongs to
+the document: the template and its options. The settings of the editor itself (its font) are in the
+**Aa** menu above the editor and stay in the browser.
+
 
 ## Proposed document pipeline
 
@@ -332,13 +332,16 @@ covered. A build with those fonts is 32 MB (`scripts/build-viewer.sh /path/to/um
 ## Saving, export and import
 
 The document is saved in the browser's `localStorage`. A tab does not overwrite a newer version that another
-tab saved: it says so and offers to download its copy, reload or overwrite. **Export** and **Import** below the
-sidebar save and read `main.md`, `style.css`, `settings.json` or everything in one `.json` file.
+tab saved: it says so and offers to download its copy, reload or overwrite. Below the sidebar, **Export** offers:
 
-The **HTML** tab shows the generated document with a link to its stylesheet. Choose **HTML (.html)**
-and **HTML stylesheet (.css)** from **Export** and keep both downloads in the same folder. The
-HTML stylesheet includes the selected style settings and the colors for language-tagged code fences,
-and is separate from the editable `style.css`.
+- **Project (.zip)**: everything, as the folder that the command line reads: `main.md`, `style.css` (the template),
+  `custom.css`, `settings.json` (the options) and `assets/`. **Import** opens it again and replaces the document.
+- **HTML and CSS (.zip)**: the document as umbruch gets it: `index.html`, `style.css` (with the values of the options
+  and embedded Google Fonts) and the images it uses. Browsers do not show the numbers of cross-references (see above).
+- **Markdown (.md)**: the source alone.
+
+**Import** also reads a single `.md` or `.css` file (into the custom CSS) and the `.json` files of older versions.
+The **Generated HTML** switch shows the `index.html` of the export.
 
 ### Workspace files
 
@@ -351,8 +354,8 @@ Choose **Download web images** to save external Markdown images under `assets/` 
 references in the editor. It supports PNG, JPEG, and SVG images from hosts that allow the browser
 to read them. Umbruch Studio leaves the original references in place for failed downloads.
 
-Workspace files are cached in the browser alongside the local draft. **Export → Everything** includes
-them in the JSON backup. In a linked GitHub project, **Save** commits the files as ordinary binaries
+Workspace files are cached in the browser alongside the local draft. **Export → Project** includes
+them. In a linked GitHub project, **Save** commits the files as ordinary binaries
 under its `assets/` directory, and **Open project** restores them from the same commit as the document.
 A file you remove from the workspace is removed from the GitHub project on the next Save.
 
@@ -443,10 +446,15 @@ App configuration; it is not part of this hosting migration.
 
 ## Style templates
 
-The look of a document comes from one style sheet, which the **CSS** switch above the editor shows and edits.
-Its `/* @settings ... */` comments declare the settings that the **Style** sidebar shows, in the format of
-Obsidian's [Style Settings](https://github.com/mgmeyers/obsidian-style-settings) plugin: each comment is a YAML
-document with a `name`, an `id`, optionally `collapsed: true`, and a list of `settings`.
+A template sets the look of the whole document and brings its options, as a LaTeX document class does. It is one style
+sheet, which the Studio does not edit: what you add goes into the **Custom CSS**, which is applied after it and stays
+when you change the template. Its `/* @settings ... */` comments declare the options that the **Style** sidebar shows,
+in the format of Obsidian's [Style Settings](https://github.com/mgmeyers/obsidian-style-settings) plugin: each comment
+is a YAML document with a `name`, an `id`, optionally `collapsed: true`, and a list of `settings`.
+
+CSS covers the page, the fonts, numbering, running headers, floats and columns. What it cannot do is change the HTML: the
+order and grouping of the title block, or text that is computed from the content. That is the part of a document class
+that the shell template (`template:` in the front matter, see above) covers, and a template cannot bring its own yet.
 
 ```css
 /* @settings
@@ -484,9 +492,9 @@ the page numbers: `body.page-numbers-right { page: numbered-right; }` with `@pag
 
 ### The templates
 
-The **Template** menu in the Style sidebar replaces the style sheet with one of the built-in templates (it asks
-first if the style sheet was edited), and the document too while it is still the example of a template; the
-**Example** button loads the example of the current template.
+**Change…** in the Style sidebar shows the templates with the first page of their examples. Choosing one replaces the
+style sheet and leaves the text and the custom CSS as they are; the **Example** button in the toolbar loads
+the example of the current template.
 
 - **Default**: the plain style the studio started with.
 - **Letter (DIN 5008)**: the sender (name, address, contact) is set in the sidebar; the front matter holds the
@@ -496,15 +504,15 @@ first if the style sheet was edited), and the document too while it is still the
 - **Report**: the front matter becomes a title page (the abstract as the summary), the sections are numbered
   (optionally each on a new page), with a running header from the sidebar.
 
-To write one, add a file to `public/templates/` that pushes `{ id, name, css, example }` onto
-`HELIUM_TEMPLATES`, and a `<script>` for it to `index.html`. Append `root.HELIUM_BLOCKS_CSS` to the CSS to get
+To write one, add a file to `public/templates/` that pushes `{ id, name, description, css, example }`
+onto `HELIUM_TEMPLATES`, and a `<script>` for it to `index.html`; then run `node scripts/template-previews.js`, which
+paints the pictures of the chooser (a test fails when they are out of date). Append `root.HELIUM_BLOCKS_CSS` to the CSS to get
 the shared blocks; its rules use `:where()`, so any rule of the template overrides them.
 
 ### Document structure
 
 A document may begin with YAML front matter between two lines `---`. It becomes `<header>`, the text
-`<main>`, so that a template can treat the title block on its own (a title page, a title above the columns;
-umbruch does not support `column-span: all`, which is why the article needs `<main>` for its columns):
+`<main>`, so that a template can treat the title block on its own (a title page, a title above the columns):
 
 ```yaml
 ---
@@ -589,8 +597,8 @@ node scripts/helium.js my-paper -o my-paper.pdf
 node scripts/helium.js my-paper -o my-paper.html
 ```
 
-The folder is what **Export → Everything** unpacks to, or any folder laid out the same way: `main.md`
-(required), `style.css` and `settings.json` (without them the built-in default style, or the template that
+The folder is what **Export → Project (.zip)** unpacks to, or any folder laid out the same way: `main.md`
+(required), `style.css`, `custom.css` and `settings.json` (without them the built-in default style, or the template that
 `settings.json` names), and the files under `assets/` (images, the bibliography, a `.csl` style). It runs the same
 `build` as the page (`public/pipeline.js`), so the HTML is the same; the PDF is made from it by the umbruch
 package in `public/umbruch`. Problems of the document and the umbruch log go to standard error. citeproc-js and
@@ -678,18 +686,15 @@ theorem-like environments; `use` is an extension of the Style Settings format.
 
 ### Your own styles
 
-The **Add style** form at the bottom of the Style sidebar makes a style: a CSS class that you apply as
-`::: {.note-style}` (a block) or `[text]{.note-style}` (a span). A new style overrides nothing; **+ Add a property…**
-picks the properties it sets (font, size, colour, spacing, hyphenation, ...), and everything else is inherited
-from where the text is, so from the document defaults. The class is made from the name; if the style sheet
-already uses it (the built-in `note`, `theorem`, ...) the class gets a `-style` suffix, and the sidebar shows the
-one to use. The properties of a style are `em`-sized, so it follows the document's size.
+A style of your own is a CSS class. Write its rule by hand in **Custom CSS**, above the editor, and use it in the text
+as `::: {.remark}` (a block) or `[text]{.remark}` (a span):
 
-A style is a `use: text-style` block marked `custom: true` that is appended to the style sheet
-(`public/custom-styles.js`), with `only:` the list of its properties. That is also how a
-template declares an environment of its own: write the block by hand without `custom: true`, and the sidebar
-shows its controls but never rewrites it. Styles live in the style sheet, so choosing another template
-replaces them (after a confirmation, as for any edit of the style sheet).
+```css
+.remark { font-size: 0.9em; color: #336699; }
+```
+
+Older versions could make such styles in the sidebar. They become rules of the custom CSS when a document that has
+them is opened (`public/legacy-styles.js`).
 
 ## Google Fonts
 

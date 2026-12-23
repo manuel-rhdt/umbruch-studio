@@ -233,3 +233,14 @@ test("the document defaults of the default template scale the rest of the docume
   assert.match(css, /--h1-scale: 2;/);
   assert.match(css, /code, \.codeblock \{\n  font-family: "TeX Gyre Cursor", monospace;\n  font-size: 0\.86em;/);
 });
+
+test("every template has a description and an up-to-date picture", () => {
+  const { sources, dir } = require("../scripts/template-previews.js");
+  const fs = require("node:fs");
+  const path = require("node:path");
+  for (const { id, description } of globalThis.HELIUM_TEMPLATES) {
+    assert.ok(description, id);
+    assert.ok(fs.existsSync(path.join(dir, `${id}.png`)), id);
+  }
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, "sources.json"), "utf8")), sources(), "run node scripts/template-previews.js");
+});

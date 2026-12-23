@@ -3,8 +3,8 @@
 //
 //   node scripts/helium.js <folder> [-o <file.html|file.pdf>]
 //
-// The folder is what the Studio exports: main.md (required), style.css and settings.json (optional; the
-// built-in default style without them) and the files under assets/ (images, the bibliography, a .csl style).
+// The folder is what the Studio exports: main.md (required), style.css, custom.css and settings.json
+// (optional; the built-in default style without them) and the files under assets/ (images, the bibliography, a .csl style).
 // The PDF needs the umbruch package in public/umbruch (scripts/fetch-umbruch.sh); the citations need
 // `npm ci` (citeproc and citation-js) and, for a language other than English, the network (CSL locales).
 "use strict";
@@ -57,7 +57,7 @@ async function readWorkspace(folder) {
   require(pub("default-template.js"));
   for (const file of ["letter", "article", "report"]) require(pub(`templates/${file}.js`));
 
-  const list = ["main.md", "style.css", "settings.json"]
+  const list = ["main.md", "style.css", "settings.json", "custom.css"]
     .filter((name) => fs.existsSync(path.join(folder, name)))
     .map((name) => ({ name, text: fs.readFileSync(path.join(folder, name), "utf8") }));
   if (!list.some(({ name }) => name === "main.md")) throw new Error(`${folder} has no main.md`);

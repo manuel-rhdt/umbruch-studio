@@ -40,6 +40,10 @@
     ...(saved.githubProject && { githubProject: saved.githubProject }),
     ...(Array.isArray(saved.assetEntries) && { assetEntries: saved.assetEntries }),
   };
+  // styles that were made in the sidebar of older versions become custom CSS
+  const convertStyles = (doc) => HeliumLegacyStyles.convert(doc, window.HELIUM_TEMPLATES.map((t) => t.css));
+  Object.assign(state, convertStyles(state));
+  state.template = HeliumStorage.upgradeTemplate(state, window.HELIUM_TEMPLATES);
   store.adopt(state);
   const assetStorage = HeliumAssets.create(window.indexedDB);
   let workspaceAssets = new Map();
@@ -88,26 +92,30 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   const fileStem = () => (state.name || "document").replace(/[^\w.-]+/g, "_");
-  const stylesheetName = () => `${fileStem()}-document.css`;
-  async function exportFile(name) {
+  // Project: everything, as the folder that Import and the command line read. HTML and CSS: what umbruch gets,
+  // with the images as files.
+  async function exportAs(kind) {
     try {
-      if (name === "document.html" || name === "document.css") {
-        await assetReady;
-        const href = stylesheetName();
-        const { html, css } = await buildOutput(href);
-        if (name === "document.html") download(`${fileStem()}-${name}`, html, "text/html;charset=utf-8");
-        else download(href, (await HeliumFonts.embedStylesheet(css)).css, "text/css;charset=utf-8");
-        return;
+      if (kind === "markdown") return download(`${fileStem()}.md`, state.source);
+      await assetReady;
+      if (kind === "project") {
+        const files = await assetStorage.get(state.assetEntries ?? []);
+        const assets = files.map(({ path, contents }) => ({ path, data: HeliumAssets.decode(contents) }));
+        return download(`${fileStem()}.zip`, HeliumZip.create(HeliumWorkspace.projectFiles(state, assets)), "application/zip");
       }
-      const contents = name === "custom.css" ? state.customCss : name === "workspace.json"
-        ? HeliumWorkspace.serialize(state, await assetStorage.get(state.assetEntries ?? []))
-        : HeliumWorkspace.files(state)[name];
-      download(`${fileStem()}-${name}`, contents);
+      const { html, css } = await buildOutput({ stylesheetHref: "style.css", linkFiles: true });
+      const files = [{ name: "index.html", data: html }];
+      if (css) files.push({ name: "style.css", data: (await HeliumFonts.embedStylesheet(css)).css });
+      for (const [path, { contents }] of workspaceAssets) {
+        const used = [path, HeliumAssets.href(path)].some((name) => html.includes(name) || css.includes(name));
+        if (used) files.push({ name: path, data: HeliumAssets.decode(contents) });
+      }
+      download(`${fileStem()}-html.zip`, HeliumZip.create(files), "application/zip");
     } catch (error) {
       alert(`Export failed. ${error.message}`);
     }
   }
-  $("save-download").onclick = () => exportFile("workspace.json");
+  $("save-download").onclick = () => exportAs("project");
   $("save-reload").onclick = () => {
     leaving = true;
     location.reload();
@@ -188,10 +196,10 @@
 
   // The shared HTML for export and layout, with diagnostics for the compile log (public/pipeline.js, which the
   // command line uses too). It takes a snapshot, so that an edit during the await cannot change it.
-  function buildOutput(stylesheetHref) {
+  function buildOutput(options = { sourceLines: true }) {
     return HeliumPipeline.build(
       { source: markdownDoc.getValue(), name: state.name, template: state.template, styleValues: state.styleValues, markdownPreprocessing: state.markdownPreprocessing, completeHtml: state.completeHtml, customCss: state.customCss, files: new Map(workspaceAssets) },
-      { stylesheetHref, sourceLines: true },
+      options,
     );
   }
 
@@ -211,7 +219,7 @@
   async function refreshHtmlView() {
     if (sourceView !== "html") return;
     const revision = ++htmlRevision;
-    const { html } = await buildOutput(stylesheetName());
+    const { html } = await buildOutput({ stylesheetHref: "style.css", linkFiles: true });
     if (sourceView !== "html" || revision !== htmlRevision) return;
     const scroll = editor.getScrollInfo();
     htmlDoc.setValue(html);
@@ -245,33 +253,36 @@
     contentChanged();
   });
 
-  const markdownPreprocessing = $("markdown-preprocessing");
-  const completeHtml = $("complete-html");
+  // Markdown, or HTML that is placed in the template or sent as it is
+  const inputFormat = $("input-format");
   function updateInputControls() {
-    markdownPreprocessing.checked = state.markdownPreprocessing;
-    completeHtml.checked = state.completeHtml;
-    completeHtml.disabled = state.markdownPreprocessing;
-    if (sourceView === "markdown") editor.setOption("mode", state.markdownPreprocessing ? "helium-markdown" : "htmlmixed");
     const direct = !state.markdownPreprocessing && state.completeHtml;
-    $("template-controls").disabled = direct;
+    inputFormat.value = state.markdownPreprocessing ? "markdown" : direct ? "complete" : "fragment";
+    if (sourceView === "markdown") editor.setOption("mode", state.markdownPreprocessing ? "helium-markdown" : "htmlmixed");
+    $("template-controls").hidden = direct;
     document.querySelector('[data-source="custom-css"]').disabled = direct;
     if (direct && sourceView === "custom-css") setSourceView("markdown");
-    $("input-description").textContent = direct
-      ? "The HTML is sent directly to Umbruch. Include styles in the document."
-      : "Content is placed in the selected template.";
+    $("input-description").hidden = !direct;
   }
   updateInputControls();
-  markdownPreprocessing.onchange = () => {
-    state.markdownPreprocessing = markdownPreprocessing.checked;
+  inputFormat.onchange = () => {
+    state.markdownPreprocessing = inputFormat.value === "markdown";
+    state.completeHtml = inputFormat.value === "complete";
     updateInputControls();
     updateOutline();
     contentChanged();
   };
-  completeHtml.onchange = () => {
-    state.completeHtml = completeHtml.checked;
-    updateInputControls();
-    contentChanged();
-  };
+
+  // the editor's own settings close like a menu
+  const editorSettings = $("editor-settings");
+  document.addEventListener("pointerdown", (event) => {
+    if (!editorSettings.contains(event.target)) editorSettings.open = false;
+  });
+  editorSettings.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    editorSettings.open = false;
+    editorSettings.querySelector("summary").focus();
+  });
 
   function setSourceView(view) {
     sourceView = view;
@@ -281,9 +292,9 @@
     const isHtml = view === "html";
     $("source-tab").textContent = { markdown: "main.md", "custom-css": "Custom CSS", html: "document.html" }[view];
     $("source-hint").textContent = isHtml
-      ? "Read-only · export HTML and CSS from the sidebar"
+      ? "Read-only"
       : view === "custom-css"
-          ? "Write additional CSS, applied after the template styles"
+          ? "Applied after the template"
         : GITHUB_CLIENT_ID && state.githubProject ? "Ctrl/⌘ + S to save" : "";
     editor.setOption("readOnly", isHtml);
     editor.swapDoc({ markdown: markdownDoc, "custom-css": customCssDoc, html: htmlDoc }[view]);
@@ -334,12 +345,12 @@
   }
   for (const b of document.querySelectorAll("[data-side-tab]")) b.onclick = () => setSideTab(b.dataset.sideTab);
 
-  // The style panel is generated from the @settings comments of the template (see styles.js). It is
-  // rebuilt only when those change, so that editing the rest of the CSS keeps the focus and the open
-  // sections.
+  // The options are generated from the @settings comments of the template (see styles.js). They are rebuilt only
+  // when those change.
   let panelKey = null;
   const openSections = new Map(); // section id -> open, as the user left it
   function buildStylePanel() {
+    showTemplate();
     const { sections, errors } = HeliumStyles.parseTemplate(state.template);
     const key = JSON.stringify([sections, errors]);
     if (key === panelKey) return;
@@ -355,10 +366,11 @@
       p.textContent = message;
       panel.appendChild(p);
     }
+
     if (!sections.length) {
       const p = document.createElement("p");
       p.className = "side-note";
-      p.textContent = "This template has no settings. You can add a style below or write rules in Custom CSS.";
+      p.textContent = "This template has no options.";
       panel.appendChild(p);
     }
 
@@ -369,8 +381,6 @@
       const summary = document.createElement("summary");
       summary.textContent = section.name;
       details.appendChild(summary);
-      const custom = section.custom ? HeliumCustomStyles.list(state.template).find((style) => style.id === section.id) : null;
-      if (custom) addStyleTools(summary, details, section, custom);
 
       for (const setting of section.settings) {
         if (setting.type === "heading") {
@@ -387,105 +397,10 @@
           details.appendChild(p);
           continue;
         }
-        const row = settingControl(setting, values[setting.id]);
-        if (custom) {
-          // a property of a style of the user can be taken out of it again
-          const key = setting.id.slice(section.id.length + 1);
-          const remove = document.createElement("button");
-          remove.type = "button";
-          remove.className = "unset-button";
-          remove.textContent = "−";
-          remove.title = `Stop overriding ${setting.title.toLowerCase()} in this style`;
-          remove.onclick = (event) => {
-            event.preventDefault();
-            delete state.styleValues[setting.id];
-            editStyleSheet(HeliumCustomStyles.setKeys(state.template, custom.id, custom.keys.filter((k) => k !== key)));
-          };
-          row.appendChild(remove);
-        }
-        details.appendChild(row);
+        details.appendChild(settingControl(setting, values[setting.id]));
       }
-      if (custom) addPropertyPicker(details, custom);
       panel.appendChild(details);
     }
-    panel.appendChild(newStyleForm());
-  }
-
-  // ---------- styles of the user (public/custom-styles.js) ----------
-
-  // the style sheet is the source of the styles, so changing one means changing its text
-  function editStyleSheet(css) {
-    if (css !== state.template) cssDoc.setValue(css); // updates state.template and the sidebar through the change handler
-  }
-
-  function iconButton(text, title, onclick) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "unset-button";
-    button.textContent = text;
-    button.title = title;
-    button.onclick = (event) => {
-      event.preventDefault(); // the summary would toggle its section
-      event.stopPropagation();
-      onclick();
-    };
-    return button;
-  }
-
-  function addStyleTools(summary, details, section, custom) {
-    summary.append(
-      iconButton("✎", "Rename", () => {
-        const name = prompt("Name of the style", section.name);
-        if (name) editStyleSheet(HeliumCustomStyles.rename(state.template, custom.id, name));
-      }),
-      iconButton("🗑", "Delete this style", () => {
-        if (!confirm(`Delete the style “${section.name}”? Text that uses .${custom.cls} keeps the class but loses its look.`)) return;
-        for (const id of Object.keys(state.styleValues)) if (id.startsWith(`${custom.id}-`)) delete state.styleValues[id];
-        editStyleSheet(HeliumCustomStyles.remove(state.template, custom.id));
-      }),
-    );
-    const hint = document.createElement("p");
-    hint.className = "control-info";
-    hint.textContent = `Use it as ::: {.${custom.cls}} for a block, or [text]{.${custom.cls}} for a span. What is not set here is inherited.`;
-    details.appendChild(hint);
-  }
-
-  function addPropertyPicker(details, custom) {
-    const rest = HeliumCustomStyles.KEYS.filter((key) => !custom.keys.includes(key));
-    if (!rest.length) return;
-    const select = document.createElement("select");
-    select.className = "add-property";
-    select.add(new Option("+ Add a property…", ""));
-    for (const key of rest) select.add(new Option(HeliumCustomStyles.TITLES[key], key));
-    select.onchange = () => {
-      if (!select.value) return;
-      openSections.set(custom.id, true);
-      editStyleSheet(HeliumCustomStyles.setKeys(state.template, custom.id, [...custom.keys, select.value]));
-    };
-    details.appendChild(select);
-  }
-
-  function newStyleForm() {
-    const form = document.createElement("form");
-    form.className = "new-style";
-    const input = Object.assign(document.createElement("input"), { type: "text", placeholder: "New style, e.g. Note", maxLength: 60 });
-    const button = Object.assign(document.createElement("button"), { type: "submit", textContent: "Add style" });
-    const message = document.createElement("p");
-    message.className = "template-error";
-    message.hidden = true;
-    form.append(input, button, message);
-    form.onsubmit = (event) => {
-      event.preventDefault();
-      const result = HeliumCustomStyles.add(state.template, input.value);
-      if (result.error) {
-        message.textContent = result.error;
-        message.hidden = false;
-        return;
-      }
-      openSections.set(result.id, true);
-      editStyleSheet(result.css);
-    };
-    return form;
   }
 
   function settingControl(setting, value) {
@@ -599,30 +514,59 @@
     return row;
   }
 
-  $("reset-style").onclick = () => {
-    state.styleValues = {};
+  function rebuildStylePanel() {
     panelKey = null;
     buildStylePanel();
+  }
+
+  $("reset-style").onclick = () => {
+    state.styleValues = {};
+    rebuildStylePanel();
     contentChanged();
   };
 
-  // Templates (public/default-template.js and public/templates/*.js): choosing one replaces the style
-  // sheet, and the document too while it is still the example of a template.
+  // ---------- templates (public/default-template.js and public/templates/*.js) ----------
+
+  // Choosing one replaces the style sheet; the text and the custom CSS stay.
   const templates = window.HELIUM_TEMPLATES;
   const exampleOf = (id) => templates.find((t) => t.id === id)?.example ?? window.HELIUM_EXAMPLE;
-  const templateSelect = $("template-select");
-  for (const t of templates) templateSelect.add(new Option(t.name, t.id));
-  templateSelect.value = state.templateId;
-  templateSelect.onchange = () => {
-    const next = templates.find((t) => t.id === templateSelect.value);
-    const edited = !templates.some((t) => t.css === state.template);
-    if (edited && !confirm(`Switch to “${next.name}”? This replaces the current template, including any styles you added to it.`)) {
-      templateSelect.value = state.templateId;
-      return;
-    }
+  const previewOf = (id) => `templates/previews/${id}.png`; // the first page of its example, see scripts/template-previews.js
+  // a project from outside can have a template that was changed by hand
+  const templateIsEdited = () => !templates.some((t) => t.css === state.template);
+
+  function showTemplate() {
+    const { id, name, description } = templates.find((t) => t.id === state.templateId);
+    $("template-name").textContent = templateIsEdited() ? `${name}, modified` : name;
+    $("template-description").textContent = description;
+    if ($("template-image").getAttribute("src") !== previewOf(id)) $("template-image").src = previewOf(id);
+  }
+
+  function chooseTemplate(next) {
+    $("template-dialog").close();
+    if (next.css === state.template) return;
+    if (templateIsEdited() && !confirm(`Switch to “${next.name}”? The template of this document was modified, and the modified version is replaced.`)) return;
     state.templateId = next.id;
     cssDoc.setValue(next.css); // updates state.template and the sidebar through the change handler
     persist();
+  }
+
+  $("template-button").onclick = () => {
+    $("template-grid").replaceChildren(...templates.map((t) => {
+      const card = Object.assign(document.createElement("button"), { type: "button", className: "template-card" });
+      if (t.id === state.templateId) card.setAttribute("aria-current", "true");
+      card.append(
+        Object.assign(document.createElement("img"), { src: previewOf(t.id), alt: "", width: 150, height: 212 }),
+        Object.assign(document.createElement("strong"), { textContent: t.name }),
+        Object.assign(document.createElement("small"), { textContent: t.description }),
+      );
+      card.onclick = () => chooseTemplate(t);
+      return card;
+    }));
+    $("template-dialog").showModal();
+    $("template-grid").querySelector("[aria-current]")?.focus();
+  };
+  $("template-dialog").onclick = (event) => {
+    if (event.target === event.currentTarget) event.currentTarget.close(); // the backdrop
   };
 
   // ---------- compile ----------
@@ -1122,7 +1066,7 @@
   };
 
   $("export-select").onchange = (event) => {
-    if (event.target.value) exportFile(event.target.value);
+    if (event.target.value) exportAs(event.target.value);
     event.target.value = "";
   };
   function applyWorkspace(changes) {
@@ -1130,18 +1074,22 @@
       $("project-name").value = state.name = changes.name;
       document.title = `${state.name} - Umbruch Studio`;
     }
-    if (templates.some((t) => t.id === changes.templateId)) templateSelect.value = state.templateId = changes.templateId;
+    if (templates.some((t) => t.id === changes.templateId)) state.templateId = changes.templateId;
     if (changes.styleValues) state.styleValues = { ...changes.styleValues };
     if (typeof changes.markdownPreprocessing === "boolean" || changes.source !== undefined) {
       state.markdownPreprocessing = changes.markdownPreprocessing ?? true;
       state.completeHtml = changes.completeHtml ?? (changes.markdownPreprocessing === false);
       updateInputControls();
     }
-    if (changes.template !== undefined) cssDoc.setValue(changes.template);
+    if (changes.template !== undefined) {
+      const converted = convertStyles({ template: changes.template, customCss: changes.customCss ?? state.customCss, styleValues: state.styleValues });
+      changes = { ...changes, ...converted };
+      state.styleValues = converted.styleValues;
+      cssDoc.setValue(converted.template);
+    }
     if (changes.customCss !== undefined) customCssDoc.setValue(changes.customCss);
     if (changes.source !== undefined) markdownDoc.setValue(changes.source);
-    panelKey = null;
-    buildStylePanel();
+    rebuildStylePanel();
     contentChanged();
   }
 
@@ -1282,6 +1230,17 @@
     event.target.value = "";
     if (!list.length) return;
     try {
+      if (list.some((file) => /\.zip$/i.test(file.name))) {
+        if (list.length > 1) throw new Error("choose a .zip file on its own");
+        const { changes, assets } = HeliumWorkspace.openProject(await HeliumZip.read(new Uint8Array(await list[0].arrayBuffer())));
+        const files = await Promise.all(assets.map(({ path, data }) => HeliumAssets.asset(path, data)));
+        if (!confirm(`Replace the current document and its files with the project in ${list[0].name}?`)) return;
+        await assetReady;
+        await setWorkspaceFiles(files, true);
+        const templateId = templates.some((t) => t.id === changes.templateId) ? changes.templateId : "default";
+        applyWorkspace({ customCss: "", styleValues: {}, template: templates.find((t) => t.id === templateId).css, ...changes, templateId });
+        return;
+      }
       const changes = HeliumWorkspace.parse(await Promise.all(list.map(async (f) => ({ name: f.name, text: await f.text() }))), { cssAsCustom: true });
       if (!confirm(`Replace parts of the current document with ${list.map((f) => f.name).join(", ")}?`)) return;
       if (changes.assets) {

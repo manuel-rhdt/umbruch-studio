@@ -5,6 +5,7 @@
   (root.HELIUM_TEMPLATES ??= []).push({
     id: "report",
     name: "Report",
+    description: "A longer text with a title page, numbered sections and a running header.",
     css: String.raw`/* @settings
 name: Title page
 id: title

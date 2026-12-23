@@ -128,7 +128,6 @@
         id: String(data.id ?? `section-${sections.length + 1}`),
         name: String(data.name ?? data.id ?? "Settings"),
         collapsed: Boolean(data.collapsed),
-        custom: data.custom === true,
         settings: [],
       };
       let raws = Array.isArray(data.settings) ? data.settings : [];
