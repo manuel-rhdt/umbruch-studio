@@ -448,7 +448,21 @@ remembered). The attributes are `data-` attributes, so they make no PDF destinat
 
 The links of the PDF work in the preview too: a cross-reference, citation or footnote call scrolls to its target, and a
 web, mail or phone address opens in a new tab. `CpuViewer.links` returns the rectangles that go into the PDF, and
-the page puts a transparent element over each (`page-links.js`). With `?gpu` the preview has no links.
+the page puts a transparent element over each (`page-links.js`).
+
+Its text can be selected, copied, found with the browser's search and read out. The pages are pictures, so this is done
+as in pdf.js: `CpuViewer.text` returns every word of a page with its place, and `text-layer.js` puts transparent text
+over the picture, spaced to the painted width of each word. What is copied is put together again: a paragraph without
+its line breaks and hyphens (also over columns and pages), the cells of a table with tabs between them, code with its
+lines, figure captions and footnotes after the text of the page, page numbers not at all. Ctrl+A (⌘A) after a click in
+the preview selects the whole document. What does not work:
+
+- a formula is copied as its characters in a row, not as its TeX source (*x*² gives `𝑥2`)
+- the text in images, SVG included, and rotated text cannot be selected
+- the browser's search finds only the text of the pages near the view, and that of a page comes half a second after
+  the last change
+
+With `?gpu` the preview has neither links nor text.
 
 ## Phones and other narrow screens
 
@@ -480,6 +494,7 @@ preview with the PDF on the template examples.
   - `app.js`, `index.html`, `style.css` – CodeMirror editor, **Style**/**Outline** sidebar, the preview
   - `viewer.js`, `viewer-worker.js` – the worker that lays the document out and paints its pages
   - `page-links.js` – which links go over the pages of the preview, and where
+  - `text-layer.js` – the transparent text over the pages, and what is copied from it
   - `gpu-viewer.js` – the same on the GPU, for `?gpu` (off by default)
   - `pipeline.js` – `build(workspace)`, the whole way from `main.md`, the style sheet and the files to the HTML
     document, the same in the page and in the command line

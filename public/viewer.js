@@ -1,6 +1,6 @@
-// The page's side of viewer-worker.js: `load`, `paint` and `pdf` return promises. A worker that crashed, or that
-// takes longer than `timeout` for a request (not counting the download of the module), is thrown away; the next `load` starts a new one. `paint` and `pdf`
-// need the document that was loaded last, so they fail until then.
+// The page's side of viewer-worker.js: `load`, `paint`, `text` and `pdf` return promises. A worker that crashed, or
+// that takes longer than `timeout` for a request (not counting the download of the module), is thrown away; the next
+// `load` starts a new one. `paint`, `text` and `pdf` need the document that was loaded last, so they fail until then.
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
   else root.HeliumViewer = factory();
@@ -82,6 +82,7 @@
         return result;
       },
       paint: (region) => withDocument("paint", region),
+      text: (index) => withDocument("text", { index }),
       pdf: () => withDocument("pdf", {}),
     };
   }

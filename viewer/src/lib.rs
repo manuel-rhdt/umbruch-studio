@@ -10,6 +10,8 @@ use umbruch::layout::query::QueryOptions;
 use umbruch::{Document, DocumentKind, Engine, EngineConfig, LayoutOptions};
 use wasm_bindgen::prelude::*;
 
+mod text;
+
 // links the exports of umbruch_wasm into this module
 pub use umbruch_wasm::*;
 
@@ -117,6 +119,19 @@ impl CpuViewer {
             found
         }).collect();
         to_js(&links)
+    }
+
+    /// The text of a page in the order in which it is painted, a run of glyphs after the other:
+    /// `{block, formula, y, size, words: [[text, x, width], ...], node, role, slot}`, in CSS pixels from the top
+    /// left of the page, `y` being the baseline. A word has the space after it. `block` tells the paragraphs of the
+    /// page apart. The rest is from the structure tree of the PDF, and is not there for text without a tag: the `node`
+    /// of the paragraph, cell or heading (the same for the parts of a paragraph on two pages) and its `role`, and the
+    /// `slot`, which counts the pieces of text in the order of the document.
+    /// Page numbers and running heads are left out, and so is text that is not horizontal or in an image.
+    pub fn text(&self, index: usize) -> Result<JsValue, JsError> {
+        let pages = self.loaded()?.pages().ok_or_else(|| error("no document is loaded"))?;
+        let page = pages.pages.get(index).ok_or_else(|| error("no such page"))?;
+        to_js(&text::runs(page, pages))
     }
 
     /// The loaded document as a PDF, made from the layout that is already there.

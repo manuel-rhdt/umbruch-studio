@@ -217,6 +217,7 @@ The goal for now is a complete prototype; performance work comes last.
    - [ ] citeproc-js vendored into `public/` instead of loaded from jsDelivr (see "Citations and bibliographies")
    - [ ] a virtual file map in umbruch's `render` (a change in the umbruch repository), replacing the `data:` URI adapter
    - [ ] performance: cache each stage by input hash (citations first); a worker only if the measured main-thread time needs it
+   - [ ] math copied from the preview as its TeX source (the text layer has the characters only)
    - [ ] template packages, then plugins (hast document transforms, run in a sandboxed iframe)
 
 ## Backlog beyond the three core needs

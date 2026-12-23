@@ -610,6 +610,8 @@
       lastHtml = html;
       pageSizes = result.sizes;
       docNumber++;
+      loadedAt = performance.now();
+      for (const slot of pageSlots) clearText(slot);
       syncPoints = HeliumScrollMap.syncPoints(result.blocks);
       pageLinks = HeliumPageLinks.byPage(result.links, result.sizes);
       return { ok: true, pages: result.pages, log: result.log, ms: result.ms };
@@ -707,8 +709,9 @@
   // phone, whose screen is at 3 pixels per CSS pixel, half a screen around the view would be tens of MB each.
   const MAX_TILE_AREA = window.matchMedia("(pointer: coarse)").matches ? 4e6 : MAX_TILE * MAX_TILE;
   let tiledSlots = new Set(); // the slots that have a tile, so that the others need not be looked at
-  let pageSlots = []; // per page: { box, canvas, links, width, height (CSS pixels at 100%), scale, tile }
+  let pageSlots = []; // per page: { box, canvas, text, links, width, height (CSS pixels at 100%), scale, tile }
   let docNumber = 0; // bumped for every document that is loaded
+  let loadedAt = 0; // when that was
   let zooming = false; // a zoom gesture is under way: the tiles are not repainted until it pauses
   let zoomTimer = 0;
   let pagesBox = null; // the box that holds the page boxes
@@ -778,10 +781,12 @@
         box.className = "pdf-page";
         const canvas = document.createElement("canvas");
         canvas.className = "pdf-tile";
+        const text = document.createElement("div");
+        text.className = "pdf-text";
         const links = document.createElement("div");
         links.className = "pdf-links";
-        box.append(canvas, links);
-        slot = { box, canvas, links, tile: null };
+        box.append(canvas, text, links);
+        slot = { box, canvas, text, links, tile: null, textOf: null };
       }
       Object.assign(slot, { width, height, scale: pageScale(width, height, available) });
       const w = `${width * slot.scale}px`;
@@ -790,6 +795,7 @@
         slot.box.style.width = slot.cssWidth = w;
         slot.box.style.height = slot.cssHeight = h;
       }
+      HeliumTextLayer.setZoom(slot.text, slot.scale);
       placeTile(slot);
       slots.push(slot);
     }
@@ -818,6 +824,14 @@
     slot.canvas.height = 1;
     slot.canvas.style.width = slot.canvas.style.height = "0px";
     slot.links.replaceChildren();
+    // the text stays while some of it is selected, so that a selection over many pages can be copied
+    if (!HeliumTextLayer.selected(slot.text)) clearText(slot);
+  }
+
+  function clearText(slot) {
+    if (slot.textOf === null) return;
+    HeliumTextLayer.clear(slot.text);
+    slot.textOf = null;
   }
 
   // Puts the links of a page over it, when it is painted: like the tile, they are there for the pages near the view.
@@ -830,6 +844,40 @@
       Object.assign(el.style, place);
       return el;
     }));
+  }
+
+  // Puts the text of the painted pages over them, and that of the pages that a selection reaches over. That can wait
+  // for a pause in the typing.
+  const TEXT_DELAY_MS = 500;
+  let addingText = false;
+  async function addText() {
+    if (addingText) return;
+    addingText = true;
+    try {
+      while (!loading && !zooming && viewer.loaded) {
+        const doc = docNumber;
+        const wait = loadedAt + TEXT_DELAY_MS - performance.now();
+        if (wait > 0) {
+          await new Promise((resolve) => setTimeout(resolve, wait));
+          continue;
+        }
+        const wanted = (slot) => slot.tile?.doc === doc || HeliumTextLayer.selected(slot.text);
+        const index = pageSlots.findIndex((slot) => slot.textOf !== doc && wanted(slot));
+        if (index < 0) {
+          for (const slot of pageSlots) if (slot.textOf !== null && !wanted(slot)) clearText(slot);
+          break;
+        }
+        const slot = pageSlots[index];
+        const { runs, code } = await viewer.text(index);
+        if (doc !== docNumber || pageSlots[index] !== slot) continue;
+        slot.textOf = doc;
+        HeliumTextLayer.fill(slot.text, HeliumTextLayer.lines(runs, code), index, pageSizes[index]);
+      }
+    } catch (err) {
+      console.warn("The text of a page is not available:", err); // the page can still be read
+    } finally {
+      addingText = false;
+    }
   }
 
   // Scrolls the preview to a place on a page, sideways only if that is out of view.
@@ -968,8 +1016,23 @@
     } finally {
       painting = null;
       run.resolve(run.ms);
+      addText();
     }
   }
+
+  HeliumTextLayer.watchSelection();
+  document.addEventListener("selectionchange", () => {
+    if (pagesBox && !document.getSelection().isCollapsed && HeliumTextLayer.selected(pagesBox)) addText();
+  });
+  // "select all" after a click in the preview is about the document
+  let clickedPreview = false;
+  document.addEventListener("pointerdown", (event) => (clickedPreview = $("pdf-viewer").contains(event.target)), true);
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "a" || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+    if (!clickedPreview || !pagesBox || document.activeElement !== document.body) return;
+    event.preventDefault();
+    document.getSelection().selectAllChildren(pagesBox);
+  });
 
   let scrollFrame = 0;
   $("pdf-viewer").addEventListener("scroll", () => {

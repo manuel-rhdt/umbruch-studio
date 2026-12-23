@@ -4,15 +4,17 @@
 //   { method: "start" }                                      loads the module ahead of the first document
 //   { id, method: "load", html }                             ->  { pages, sizes, blocks, links, log, ms }
 //   { id, method: "paint", index, scale, x, y, width, height }  ->  { bitmap, ms }
+//   { id, method: "text", index }                            ->  { runs, code }  (for text-layer.js)
 //   { id, method: "pdf" }                                    ->  { pdf }
 //
 // { ready: true } comes once, when the module is there. A reply is { id, result } or { id, error, crashed }. After a crash the module cannot be used again.
 let viewer;
+let codeBlocks = null; // of the loaded document, once the text of a page was asked for
 
 async function start() {
   const mod = await import("./umbruch/umbruch_wasm.js");
   await mod.default();
-  if (!mod.CpuViewer?.prototype.links) throw new Error("public/umbruch is not a current build (make one with scripts/build-viewer.sh)");
+  if (!mod.CpuViewer?.prototype.text) throw new Error("public/umbruch is not a current build (make one with scripts/build-viewer.sh)");
   const created = new mod.CpuViewer();
   self.postMessage({ ready: true });
   return created;
@@ -22,6 +24,7 @@ const methods = {
   start: () => ({}), // the module is loaded before any request is answered
   load({ html }) {
     const started = performance.now();
+    codeBlocks = null;
     const pages = viewer.load(html);
     const sizes = Array.from({ length: pages }, (_, i) => [...viewer.page_size(i)]);
     // where the blocks of the Markdown were put, for the scroll sync
@@ -34,6 +37,13 @@ const methods = {
     const image = new ImageData(new Uint8ClampedArray(pixels.buffer, pixels.byteOffset, pixels.length), width, height);
     const bitmap = await createImageBitmap(image);
     return { result: { bitmap, ms: performance.now() - started }, transfer: [bitmap] };
+  },
+  text({ index }) {
+    codeBlocks ??= viewer.query("pre, .codeblock", ["class"], false).flatMap(({ attributes, fragments }, id) => {
+      const oneText = !/(^|\s)codeblock(\s|$)/.test(attributes.class ?? ""); // a .codeblock has an element for each line
+      return fragments.map((place) => ({ ...place, id, oneText }));
+    });
+    return { result: { runs: viewer.text(index), code: codeBlocks.filter(({ page }) => page === index) } };
   },
   pdf() {
     const pdf = viewer.pdf();
