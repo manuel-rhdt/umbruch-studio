@@ -204,6 +204,10 @@ Markdown footnotes. A bracketed citation with a key that is not in the bibliogra
 named in the log; a narrative `@word` that is not a key is ordinary text, and so are citations inside code,
 links and `\[`. A key of the bibliography wins over a cross-reference such as `@thm:doe`.
 
+Each work in a citation links to its entry, `<a class="xref xref-cite" href="#ref-doe2024">`, and looks like the
+text around it, as cross-references do; `a.xref-cite { color: #1a4d8f; }` in the custom CSS colours the citations.
+In a note style only the note call is a link. DOIs and web addresses that the style prints are links as well.
+
 The bibliography is added at the end of the document, headed "References" (in the language of `lang`;
 `reference-section-title` changes it). The default is a simple author–date style (`public/csl/author-date.csl`).
 For a journal's or publisher's style, add an independent `.csl` file from the
@@ -221,7 +225,7 @@ style need, so those requests tell jsDelivr which languages are used. `public/cs
 [CSL locales](https://github.com/citation-style-language/locales/tree/1d8cae8dcf374f0afc637d4b2085ccba99efde97)
 are by the [Citation Style Language project](https://citationstyles.org/) and its contributors and are
 distributed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Text that the style
-produces is filtered: only formatting elements and `https` links are kept, so a reference cannot bring other
+produces is filtered: only formatting elements and links to the bibliography and the web are kept, so a reference cannot bring other
 elements or attributes into the document.
 
 ### GitHub projects
@@ -442,6 +446,10 @@ is found in the preview by interpolating between the blocks around it. Scrolling
 following until the editor scrolls again. The link button in the preview toolbar turns the sync off and on (it is
 remembered). The attributes are `data-` attributes, so they make no PDF destinations the way ids would.
 
+The links of the PDF work in the preview too: a cross-reference, citation or footnote call scrolls to its target, and a
+web, mail or phone address opens in a new tab. `CpuViewer.links` returns the rectangles that go into the PDF, and
+the page puts a transparent element over each (`page-links.js`). With `?gpu` the preview has no links.
+
 ## Phones and other narrow screens
 
 Below 760 px one pane is shown at a time (the Split layout shows the editor), and the Style/Outline sidebar is a
@@ -471,6 +479,7 @@ preview with the PDF on the template examples.
     report), each with an example document
   - `app.js`, `index.html`, `style.css` – CodeMirror editor, **Style**/**Outline** sidebar, the preview
   - `viewer.js`, `viewer-worker.js` – the worker that lays the document out and paints its pages
+  - `page-links.js` – which links go over the pages of the preview, and where
   - `gpu-viewer.js` – the same on the GPU, for `?gpu` (off by default)
   - `pipeline.js` – `build(workspace)`, the whole way from `main.md`, the style sheet and the files to the HTML
     document, the same in the page and in the command line

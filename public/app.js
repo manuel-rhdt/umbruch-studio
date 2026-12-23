@@ -596,6 +596,7 @@
   let pageSizes = []; // [width, height] of every page of the loaded document, in CSS pixels at 100%
   let lastHtml = null; // what the viewer has loaded: to load it again if a later document crashes the renderer
   let loading = false; // a layout is under way: what is painted meanwhile would be of the old document
+  let pageLinks = []; // the links of each page, see page-links.js
   let syncPoints = []; // [{ line, page, y }] by line, and by position in the document (y in CSS pixels on the page)
   let syncFollows = true; // false once the preview has been scrolled by hand, until the editor scrolls again
 
@@ -610,6 +611,7 @@
       pageSizes = result.sizes;
       docNumber++;
       syncPoints = HeliumScrollMap.syncPoints(result.blocks);
+      pageLinks = HeliumPageLinks.byPage(result.links, result.sizes);
       return { ok: true, pages: result.pages, log: result.log, ms: result.ms };
     } catch (err) {
       // the pages on screen can be painted again (scrolling, zooming) once their document is back
@@ -705,7 +707,7 @@
   // phone, whose screen is at 3 pixels per CSS pixel, half a screen around the view would be tens of MB each.
   const MAX_TILE_AREA = window.matchMedia("(pointer: coarse)").matches ? 4e6 : MAX_TILE * MAX_TILE;
   let tiledSlots = new Set(); // the slots that have a tile, so that the others need not be looked at
-  let pageSlots = []; // per page: { box, canvas, width, height (CSS pixels at 100%), scale, tile }
+  let pageSlots = []; // per page: { box, canvas, links, width, height (CSS pixels at 100%), scale, tile }
   let docNumber = 0; // bumped for every document that is loaded
   let zooming = false; // a zoom gesture is under way: the tiles are not repainted until it pauses
   let zoomTimer = 0;
@@ -776,8 +778,10 @@
         box.className = "pdf-page";
         const canvas = document.createElement("canvas");
         canvas.className = "pdf-tile";
-        box.append(canvas);
-        slot = { box, canvas, tile: null };
+        const links = document.createElement("div");
+        links.className = "pdf-links";
+        box.append(canvas, links);
+        slot = { box, canvas, links, tile: null };
       }
       Object.assign(slot, { width, height, scale: pageScale(width, height, available) });
       const w = `${width * slot.scale}px`;
@@ -813,6 +817,31 @@
     slot.canvas.width = 1; // frees the bitmap
     slot.canvas.height = 1;
     slot.canvas.style.width = slot.canvas.style.height = "0px";
+    slot.links.replaceChildren();
+  }
+
+  // Puts the links of a page over it, when it is painted: like the tile, they are there for the pages near the view.
+  function showLinks(slot, links) {
+    slot.links.replaceChildren(...links.map(({ place, url, target, label }) => {
+      const el = document.createElement(url ? "a" : "button");
+      if (url) Object.assign(el, { href: url, title: url, target: "_blank", rel: "noopener noreferrer", draggable: false });
+      else Object.assign(el, { type: "button", ariaLabel: label, onclick: () => scrollToPlace(target) });
+      el.className = "pdf-link";
+      Object.assign(el.style, place);
+      return el;
+    }));
+  }
+
+  // Scrolls the preview to a place on a page, sideways only if that is out of view.
+  function scrollToPlace({ page, x, y }) {
+    const slot = pageSlots[page];
+    if (!slot) return;
+    const container = $("pdf-viewer");
+    const view = container.getBoundingClientRect();
+    const box = slot.box.getBoundingClientRect();
+    const left = box.left + x * slot.scale - view.left;
+    container.scrollTop += box.top + y * slot.scale - view.top - 24;
+    if (left < 0 || left > view.width / 2) container.scrollLeft += left - 16;
   }
 
   // Puts the page boxes in place, keeping the reading position, and paints those in view.
@@ -929,7 +958,8 @@
           slot.canvas.width = region.width;
           slot.canvas.height = region.height;
           slot.canvas.getContext("2d").drawImage(bitmap, 0, 0);
-          slot.tile = tile;
+          if (slot.tile?.doc !== doc) showLinks(slot, pageLinks[region.index]);
+          slot.tile = { ...tile, doc };
           tiledSlots.add(slot);
           placeTile(slot);
         }

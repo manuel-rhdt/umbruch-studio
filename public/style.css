@@ -663,6 +663,15 @@ svg {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
 }
 .pdf-tile { position: absolute; display: block; }
+/* over the links of the painted page (page-links.js) */
+.pdf-links { position: absolute; inset: 0; isolation: isolate; }
+.pdf-link { position: absolute; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 2px; background: none; cursor: pointer; }
+/* a footnote call is a few pixels wide: some room around it takes clicks too, but below the other links */
+.pdf-link::after { content: ""; position: absolute; z-index: -1; inset: -2px -6px; }
+.pdf-link:focus-visible { outline: 2px solid var(--accent); }
+@media (hover: hover) {
+  .pdf-link:hover { background: rgba(26, 77, 143, 0.14); }
+}
 /* dimmed only if the recompile has not arrived after a moment, so fast recompiles don't flicker */
 .pdf-viewer.stale .pdf-page { opacity: 0.55; transition: opacity 0.2s 0.5s; }
 

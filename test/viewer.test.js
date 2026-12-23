@@ -106,6 +106,18 @@ test("CpuViewer: lays out, paints opaque regions, finds blocks, and writes the P
   assert.equal(Buffer.from(viewer.pdf()).subarray(0, 5).toString(), "%PDF-");
   assert.ok(viewer.render_region(1, 1, 0, 0, 10, 10).length, "still there after the PDF");
 
+  // a link that is broken over two lines has a part on each; its target is on the second page
+  viewer.load(`<!DOCTYPE html><style>@page { size: 200px 100px; margin: 10px } body, p { margin: 0; font-size: 16px }</style>
+    <p>See <a href="#ref-m\u00fcller/a:1">a link of several words that is too long for one line</a>
+    <a href="https://a.test/?a=1&amp;b=2">out</a> <a href="#nowhere">x</a></p><p id="ref-m\u00fcller/a:1" style="break-before: page">y</p>`);
+  const links = viewer.links();
+  const inside = links.filter(({ href }) => href === "#ref-m\u00fcller/a:1");
+  assert.ok(inside.length > 1, "a rectangle for each line");
+  assert.ok(inside[1].y >= inside[0].y + inside[0].height / 2);
+  for (const { page, target } of inside) assert.deepEqual([page, target.page, target.x, target.y], [0, 1, 10, 10]);
+  for (const { x, width } of links) assert.ok(x >= 10 && x + width <= 190.5);
+  assert.deepEqual(links.filter(({ target }) => !target).map(({ href }) => href), ["https://a.test/?a=1&b=2", "#nowhere"]);
+
   viewer.load("<p>\u4e2d</p>");
   assert.deepEqual(missingCharacters(viewer.log), ["U+4E2D '\u4e2d'"]);
   viewer.free();
