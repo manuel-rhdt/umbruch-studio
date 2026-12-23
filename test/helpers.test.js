@@ -68,10 +68,10 @@ test("the renderer's directory is named after its content", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "helium-"));
   fs.mkdirSync(path.join(dir, "umbruch"));
   for (const name of ["umbruch_wasm.js", "umbruch_wasm_bg.wasm", "version.json"]) fs.writeFileSync(path.join(dir, "umbruch", name), name);
-  for (const name of ["app.js", "compare.js"]) fs.copyFileSync(path.join(__dirname, "../public", name), path.join(dir, name));
+  for (const name of ["app.js", "viewer-worker.js", "compare.js"]) fs.copyFileSync(path.join(__dirname, "../public", name), path.join(dir, name));
   const to = version(dir);
   assert.ok(fs.existsSync(path.join(dir, to, "umbruch_wasm_bg.wasm")));
   assert.ok(fs.readFileSync(path.join(dir, "app.js"), "utf8").includes(`./${to}/version.json`));
-  assert.ok(fs.readFileSync(path.join(dir, "app.js"), "utf8").includes(`./${to}/umbruch_wasm.js`));
+  assert.ok(fs.readFileSync(path.join(dir, "viewer-worker.js"), "utf8").includes(`./${to}/umbruch_wasm.js`));
   fs.rmSync(dir, { recursive: true });
 });

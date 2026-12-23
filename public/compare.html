@@ -11,10 +11,10 @@
   </style>
 </head>
 <body>
-  <h1>GPU preview against the PDF</h1>
-  <p>Every page of every template example: pdf.js (left) and the GPU painter (middle). The number is the share of
-  inked blocks that differ. The last row of each template repeats the comparison with the GPU painting moved by one
-  device pixel, which the budget has to flag. Needs an umbruch build with <code>gpu-output</code>.</p>
+  <h1>Preview against the PDF</h1>
+  <p>Every page of every template example: pdf.js (left) and the painter of the preview (middle). The number is the share of
+  inked blocks that differ. The last row of each template repeats the comparison with that painting moved by one
+  device pixel, which the budget has to flag. Needs the build of <code>scripts/build-viewer.sh</code>.</p>
   <button id="run">Run</button> <span id="status"></span>
   <div id="results"></div>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>

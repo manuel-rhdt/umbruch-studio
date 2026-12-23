@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Downloads the WebAssembly build of umbruch into public/umbruch, which the page loads in a worker
-# (public/app.js). Everything then runs in the browser: there is no server-side renderer.
+# Downloads the WebAssembly build of umbruch into public/umbruch. It is enough for the tests and the command
+# line; the preview of the page needs the build of scripts/build-viewer.sh, which adds `CpuViewer`.
 #
 # The newest release is installed by default; set UMBRUCH_VERSION
 # (`UMBRUCH_VERSION=v0.5.4 scripts/fetch-umbruch.sh`) to pin one. To use a build of your own,
@@ -24,10 +24,11 @@ if [[ -n "${UMBRUCH_PKG:-}" ]]; then
   cp "$UMBRUCH_PKG"/umbruch_wasm.js "$UMBRUCH_PKG"/umbruch_wasm.d.ts "$UMBRUCH_PKG"/umbruch_wasm_bg.wasm "$OUT/"
   # the first word is what the deploy workflow reports as the umbruch version
   echo "${UMBRUCH_LABEL:-local} build $UMBRUCH_PKG" > "$OUT/.version"
+  src="${UMBRUCH_SRC:-$UMBRUCH_PKG}"
   # a pkg/ inside a checkout of umbruch is described by git: v0.8.2, v0.8.2+3 (1a2b3c4) after a
   # release, or only the commit when the checkout has no tags
-  if commit="$(git -C "$UMBRUCH_PKG" rev-parse HEAD 2>/dev/null)"; then
-    label="$(git -C "$UMBRUCH_PKG" describe --tags --match 'v*' --always --abbrev=7)"
+  if commit="$(git -C "$src" rev-parse HEAD 2>/dev/null)"; then
+    label="$(git -C "$src" describe --tags --match 'v*' --always --abbrev=7)"
     if [[ "$label" =~ ^(.+)-([0-9]+)-g([0-9a-f]+)$ ]]; then
       label="${BASH_REMATCH[1]}+${BASH_REMATCH[2]} (${BASH_REMATCH[3]})"
     fi

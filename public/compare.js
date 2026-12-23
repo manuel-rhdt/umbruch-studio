@@ -1,4 +1,4 @@
-// compare.html: renders the template examples through pdf.js and through GpuViewer.
+// compare.html: renders the template examples through pdf.js and through CpuViewer, which paints the preview.
 (() => {
   "use strict";
   const SCALE = 2; // device pixels per CSS pixel
@@ -14,10 +14,8 @@
     $("results").textContent = "";
     const mod = await import("./umbruch/umbruch_wasm.js");
     await mod.default();
-    if (!mod.GpuViewer) throw new Error("this umbruch build has no GpuViewer");
-    const gl = document.createElement("canvas");
-    const viewer = new mod.GpuViewer(gl);
-    while (!viewer.ready()) await new Promise(requestAnimationFrame);
+    if (!mod.CpuViewer) throw new Error("this umbruch build has no CpuViewer (scripts/build-viewer.sh)");
+    const viewer = new mod.CpuViewer();
 
     for (const template of window.HELIUM_TEMPLATES) {
       $("status").textContent = template.name;
@@ -28,7 +26,7 @@
       const fonts = await HeliumFonts.embed(HeliumStyles.buildDocument(html, template.css, {}, template.name, meta.lang || "en"));
       const count = viewer.load(fonts.html);
       const pdf = await pdfjsLib.getDocument({ data: viewer.pdf() }).promise;
-      if (pdf.numPages !== count) throw new Error(`${template.name}: ${count} pages on the GPU, ${pdf.numPages} in the PDF`);
+      if (pdf.numPages !== count) throw new Error(`${template.name}: ${count} pages in the preview, ${pdf.numPages} in the PDF`);
       let shifted = null;
       for (let i = 0; i < count; i++) {
         const [w, h] = viewer.page_size(i);
@@ -38,9 +36,9 @@
         const page = await pdf.getPage(i + 1);
         const viewport = page.getViewport({ scale: (SCALE * 96) / 72 });
         await page.render({ canvasContext: left.getContext("2d"), viewport }).promise;
-        viewer.render_region(i, SCALE, 0, 0, width, height);
+        const painted = viewer.render_region(i, SCALE, 0, 0, width, height);
         const middle = canvas(width, height);
-        middle.getContext("2d").drawImage(gl, 0, 0);
+        middle.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(painted), width, height), 0, 0);
         const row = document.createElement("div");
         row.className = "page";
         const share = HeliumPixelDiff.compare(pixels(left), pixels(middle));

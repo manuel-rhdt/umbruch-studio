@@ -1,0 +1,138 @@
+//! The renderer of Umbruch Studio: everything `umbruch_wasm` exports, and `CpuViewer`.
+
+use anyrender::{ImageRenderer, PaintScene};
+use anyrender_vello_cpu::VelloCpuImageRenderer;
+use kurbo::{Affine, Rect};
+use peniko::{Color, Fill};
+use umbruch::engine::LayoutResult;
+use umbruch::layout::query::QueryOptions;
+use umbruch::{Document, DocumentKind, Engine, EngineConfig, LayoutOptions};
+use wasm_bindgen::prelude::*;
+
+// links the exports of umbruch_wasm into this module
+pub use umbruch_wasm::*;
+
+/// Hands what is logged at `warn` or above to the engine call that is capturing warnings.
+struct Warnings;
+
+impl log::Log for Warnings {
+    fn enabled(&self, metadata: &log::Metadata) -> bool {
+        metadata.level() <= log::Level::Warn
+    }
+    fn log(&self, record: &log::Record) {
+        if self.enabled(record.metadata()) {
+            umbruch::engine::note_warning(format!("[{} {}] {}", record.level(), record.target(), record.args()));
+        }
+    }
+    fn flush(&self) {}
+}
+
+fn error(message: impl ToString) -> JsError {
+    JsError::new(&message.to_string())
+}
+
+/// Lays out a document and paints its pages with Vello CPU. It needs no canvas and no GPU, so it runs in
+/// a worker.
+#[wasm_bindgen]
+pub struct CpuViewer {
+    engine: Engine,
+    renderer: VelloCpuImageRenderer,
+    /// The laid out document, with its pages collected.
+    layout: Option<LayoutResult>,
+    log: String,
+}
+
+#[wasm_bindgen]
+impl CpuViewer {
+    #[wasm_bindgen(constructor)]
+    pub fn new() -> Result<CpuViewer, JsError> {
+        // (umbruch_wasm sets a logger that does the same when one of its functions is called first)
+        let _ = log::set_logger(&Warnings).map(|()| log::set_max_level(log::LevelFilter::Warn));
+        let config = EngineConfig { system_fonts: false, font_dirs: Vec::new(), resource_root: None };
+        Ok(CpuViewer {
+            engine: Engine::new(config).map_err(error)?,
+            renderer: VelloCpuImageRenderer::new(1, 1),
+            layout: None,
+            log: String::new(),
+        })
+    }
+
+    /// Lays out an HTML document and returns the number of pages. If it throws, the document that was
+    /// loaded before is still there.
+    pub fn load(&mut self, html: &str) -> Result<usize, JsError> {
+        let document = Document::new(html, DocumentKind::Html);
+        let (warnings, result) = umbruch::engine::capture_warnings(|| {
+            let mut layout = self.engine.layout(&document, &LayoutOptions::default())?;
+            layout.print_pages();
+            Ok(layout)
+        });
+        self.log = warnings.join("\n");
+        let layout: LayoutResult = result.map_err(|e: umbruch::Error| error(e))?;
+        let count = layout.pages().map_or(0, |pages| pages.pages.len());
+        self.layout = Some(layout);
+        Ok(count)
+    }
+
+    /// The warnings of the last `load`, one per line.
+    #[wasm_bindgen(getter)]
+    pub fn log(&self) -> String {
+        self.log.clone()
+    }
+
+    /// `[width, height]` of a page in CSS pixels (96 per inch).
+    pub fn page_size(&self, index: usize) -> Result<Vec<f32>, JsError> {
+        let page = self.loaded()?.pages().and_then(|pages| pages.pages.get(index)).ok_or_else(|| error("no such page"))?;
+        Ok(vec![page.width.to_px(), page.height.to_px()])
+    }
+
+    /// The elements that match the CSS `selector` and where they were put, with the values of `attributes`
+    /// (the same as `Server.layout` with `query.select`).
+    pub fn query(&self, selector: &str, attributes: Vec<String>, lines: bool) -> Result<JsValue, JsError> {
+        let found = self.loaded()?.query(selector, &QueryOptions { attributes, lines }).map_err(error)?;
+        let json = serde_json::to_string(&found).map_err(error)?;
+        js_sys::JSON::parse(&json).map_err(|_| error("the result is not JSON"))
+    }
+
+    /// The loaded document as a PDF, made from the layout that is already there.
+    pub fn pdf(&mut self) -> Result<Vec<u8>, JsError> {
+        let layout = self.layout.as_mut().ok_or_else(|| error("no document is loaded"))?;
+        let mut pdf = Vec::new();
+        layout.write_pdf(&umbruch::engine::RenderOptions::default(), &mut pdf).map_err(error)?;
+        Ok(pdf)
+    }
+
+    /// Paints a `width` x `height` rectangle of a page on white, as RGBA (every pixel is opaque). `scale` is
+    /// device pixels per CSS pixel, and (`x`, `y`) is the top left corner of the rectangle in device pixels
+    /// from the top left of the page.
+    pub fn render_region(&mut self, index: usize, scale: f64, x: f64, y: f64, width: u32, height: u32) -> Result<Vec<u8>, JsError> {
+        if !(scale > 0.0 && scale.is_finite()) {
+            return Err(error("the scale must be greater than zero"));
+        }
+        let side = 1..=u32::from(u16::MAX);
+        if !side.contains(&width) || !side.contains(&height) {
+            return Err(error("the region must be between 1 and 65535 pixels on each side"));
+        }
+        let pages = self.layout.as_ref().and_then(LayoutResult::pages).ok_or_else(|| error("no document is loaded"))?;
+        let page = pages.pages.get(index).ok_or_else(|| error("no such page"))?;
+        let transform = Affine::translate((-x, -y)) * Affine::scale(scale);
+        let area = Rect::new(0.0, 0.0, f64::from(width), f64::from(height));
+        let mut pixels = Vec::new();
+        let mut result = Ok(());
+        self.renderer.resize(width, height);
+        self.renderer.render_to_vec(
+            |scene| {
+                scene.fill(Fill::NonZero, Affine::IDENTITY, Color::WHITE, None, &area, Default::default());
+                result = umbruch::paint::paint_page(page, scene, &pages.font_map, transform);
+            },
+            &mut pixels,
+        );
+        result.map_err(error)?;
+        Ok(pixels)
+    }
+}
+
+impl CpuViewer {
+    fn loaded(&self) -> Result<&LayoutResult, JsError> {
+        self.layout.as_ref().ok_or_else(|| error("no document is loaded"))
+    }
+}

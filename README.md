@@ -13,16 +13,19 @@ By default, no document leaves the machine.
   - `styles.js` – style templates: reads the `@settings` of a style sheet and builds the document's CSS
   - `default-template.js`, `templates/*.js` – the style templates (default, letter, two-column article,
     report), each with an example document
-  - `app.js`, `index.html`, `style.css` – CodeMirror editor, **Style**/**Outline** sidebar, the GPU preview
+  - `app.js`, `index.html`, `style.css` – CodeMirror editor, **Style**/**Outline** sidebar, the preview
+  - `viewer.js`, `viewer-worker.js` – the worker that lays the document out and paints its pages
   - `pipeline.js` – `build(workspace)`, the whole way from `main.md`, the style sheet and the files to the HTML
     document, the same in the page and in the command line
   - `citations.js`, `csl/` – citations and the bibliography with citeproc-js, the default style and locales
   - `umbruch/` – the WebAssembly package (`umbruch_wasm.js`, `umbruch_wasm_bg.wasm`); not in git,
-    `scripts/fetch-umbruch.sh` puts it there
+    `scripts/build-viewer.sh` puts it there
+- `viewer/` – the Rust crate of that package: umbruch's own browser module plus `CpuViewer`, which paints the preview
 - `scripts/helium.js` – the command line, see below
 - `umbruch.ref` – the branch, tag or commit of umbruch that the deployed site is built from
-- `scripts/fetch-umbruch.sh` – puts the WebAssembly package into `public/umbruch/`: the newest umbruch release,
-  or a build of your own (`UMBRUCH_PKG`). The deploy workflow builds umbruch itself, see below
+- `scripts/build-viewer.sh` – builds `viewer/` against a checkout of umbruch, as the deploy workflow does
+- `scripts/fetch-umbruch.sh` – the newest umbruch release instead: enough for the tests and the command line, but
+  without the preview
 
 The page turns the Markdown and the style settings into one HTML document and hands it to umbruch. The
 **Generated HTML** switch above the editor shows that generated document (read-only). Raw HTML inside the
@@ -263,30 +266,34 @@ equivalent; figures come in as SVG or PNG.
 `umbruch_wasm` (in the umbruch repository) wraps the layout engine and PDF writer: `render(html)` returns the PDF
 bytes and the warnings. The fonts are built into the module, and the browser build has no file system and no
 system fonts, so the output is the same on every machine and only `data:` URIs load (images, `@font-face`).
-The page loads the module on the first compile (about 16 MB, 6 MB compressed; the browser caches it) and lays the
-document out on the main thread, so typing stalls while a long document is laid out.
+The page runs it in a Web Worker, so typing does not stall while a long document is laid out. The worker loads the
+module on the first compile (about 17 MB, 6 MB compressed; the browser caches it), and is replaced if the engine
+crashes or a request takes longer than 60 s.
+
+`scripts/build-viewer.sh /path/to/umbruch` builds the module of the page from a checkout of umbruch, which it does
+not change, and installs it in `public/umbruch/`. It needs Rust with the `wasm32-unknown-unknown` target and the
+`wasm-bindgen` command of the version that umbruch pins (the script says which).
 
 `scripts/fetch-umbruch.sh` downloads the newest [release](https://github.com/manuel-rhdt/umbruch/releases)
 (`umbruch-wasm-<tag>.tar.gz`) and checks its SHA-256 against the `.sha256` file published with it. To pin a
-release, run `UMBRUCH_VERSION=v0.5.4 scripts/fetch-umbruch.sh`. To try a build from a checkout of umbruch, run
-`umbruch_wasm/build.sh` there and then `UMBRUCH_PKG=/path/to/umbruch/umbruch_wasm/pkg scripts/fetch-umbruch.sh`.
+release, run `UMBRUCH_VERSION=v0.5.4 scripts/fetch-umbruch.sh`. A release has no `CpuViewer`, so it runs the tests
+and the command line, but the page reports that the build cannot show a preview.
 
 The toolbar shows which umbruch the page runs (not on narrow screens): the release, or for a build from a checkout
 what `git describe` says, such as `v0.8.2+3 (1a2b3c4)`. The script writes this to `public/umbruch/version.json`.
 
 ## The preview
 
-The pages are painted with Vello GPU through WebGL2 straight from umbruch's layout, with no PDF in between
-(`GpuViewer` in `umbruch_wasm`, built with `--features gpu-output`). There is no other preview: a browser
-without WebGL2 shows none. The deployed site has the feature, because the deploy workflow builds umbruch from the
-ref in `umbruch.ref` with it (`png-output,gpu-output`; a push, a manual run, or the daily run when that ref has
-moved, deploys). Umbruch's release packages do not have it, so with `scripts/fetch-umbruch.sh` alone the page
-reports that the build has no `GpuViewer`; build umbruch yourself and use `UMBRUCH_PKG` as above. The PDF is
-written only when you click Download, from the layout on screen. The preview is then not the PDF, so differences
-between the two painters show up here (`compare.html` lists them).
+The worker paints the pages with Vello CPU straight from umbruch's layout, with no PDF in between, and sends them to
+the page as bitmaps. That needs no GPU and no WebGL, so it looks the same everywhere. `CpuViewer` (in `viewer/`)
+does it with the public Rust API of umbruch. The module is built with WebAssembly SIMD, which every browser has had
+since Safari 16.4 (March 2023); an older one shows no preview. Only the part of the pages around the view is painted,
+one page after the other, those in view first. The PDF is written only when you click Download, from the layout on
+screen. The preview is then not the PDF, so differences between the two painters show up here (`compare.html` lists
+them).
 
 The preview scrolls with the editor: every block of the Markdown carries `data-src-line` and `data-src-end` (the
-lines it came from), `GpuViewer.query` says where the layout put each one, and the line at the top of the editor
+lines it came from), `CpuViewer.query` says where the layout put each one, and the line at the top of the editor
 is found in the preview by interpolating between the blocks around it. Scrolling the preview yourself stops it
 following until the editor scrolls again. The link button in the preview toolbar turns the sync off and on (it is
 remembered). The attributes are `data-` attributes, so they make no PDF destinations the way ids would.
@@ -299,21 +306,19 @@ pinch with two fingers zooms the preview: while the fingers are down the browser
 scales the pages around the point between the fingers (drawn by the compositor; the pages are laid out and painted
 sharp once when the fingers lift). Safari limits what a page's own code can do to 60 updates a second and the
 compositor is not limited, which is why the panning is left to it. Switching between
-the Editor and PDF panes opens the new one at the place the other was at. A browser may take the WebGL context
-from a page in the background; the viewer then makes a new one and loads the document into it on the next paint.
+the Editor and PDF panes opens the new one at the place the other was at.
 On touch screens the buttons are larger and inputs use 16 px text, which keeps iOS from zooming into them.
 Touch screens also get a plain `<textarea>` as the editor (`plain-editor.js`, without highlighting) instead of
 CodeMirror, whose own selection and rendering do not work with the touch handles, "Select all" and the keyboard.
 The page itself is never pinch-zoomed. `?latency` shows the 95th percentile of the time from input to
-screen, apart for keystrokes that waited for a layout and those that did not. `compare.html` compares the GPU
+screen, apart for keystrokes during a layout and the others. `compare.html` compares the
 preview with the PDF on the template examples.
 
 ## Scripts without a built-in font
 
 The module does not contain the large Noto fallback fonts, so CJK, emoji and the less common scripts (Arabic,
 Indic, ...) are not drawn: the log lists the characters that had no font. Latin, Greek, Cyrillic and math are
-covered. A build with those fonts is 32 MB (`umbruch_wasm/build.sh --features embedded-fonts` in umbruch;
-use it with `UMBRUCH_PKG`). Loading them on demand is not implemented yet.
+covered. A build with those fonts is 32 MB (`scripts/build-viewer.sh /path/to/umbruch --features embedded-fonts`). Loading them on demand is not implemented yet.
 
 ## Saving, export and import
 
@@ -560,7 +565,7 @@ an [umbruch limitation](https://github.com/manuel-rhdt/umbruch/blob/master/docs/
 ## Running locally
 
 ```bash
-scripts/fetch-umbruch.sh           # once
+scripts/build-viewer.sh /path/to/umbruch   # once
 scripts/dev.py                     # http://localhost:8888
 ```
 
