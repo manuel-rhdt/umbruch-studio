@@ -106,7 +106,7 @@ jobs:
         if: steps.deploy.outputs.run == 'true'
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: umbruch-src/umbruch_wasm
+          workspaces: viewer
 
       # the CLI must be the version of the wasm-bindgen crate that umbruch_wasm pins
       - name: Read the wasm-bindgen version
@@ -120,15 +120,12 @@ jobs:
         with:
           tool: wasm-bindgen@${{ steps.bindgen.outputs.version }}
 
-      # png-output is what umbruch's own release builds; gpu-output adds GpuViewer for the preview
-      - name: Build umbruch
+      # umbruch's browser module and the viewer of the preview (viewer/), in one module
+      - name: Build the renderer
         if: steps.deploy.outputs.run == 'true'
         env:
-          UMBRUCH_PKG: ${{ github.workspace }}/umbruch-src/umbruch_wasm/pkg
           UMBRUCH_LABEL: ${{ steps.umbruch.outputs.version }}
-        run: |
-          umbruch-src/umbruch_wasm/build.sh --features png-output,gpu-output
-          scripts/fetch-umbruch.sh
+        run: scripts/build-viewer.sh umbruch-src --features gpu # for `?gpu`, off by default
 
       - name: Test
         if: steps.deploy.outputs.run == 'true'

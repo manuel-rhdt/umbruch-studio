@@ -1,6 +1,6 @@
 // `?latency`: the time from an input event to the second animation frame after it (about when the
-// character is on the screen, overestimated by up to a frame), apart for keystrokes that had to wait for
-// a layout on the main thread and those that did not.
+// character is on the screen, overestimated by up to a frame), apart for keystrokes while the worker laid
+// out a document and the others.
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
   else root.HeliumLatency = factory();

@@ -631,61 +631,36 @@
   const BUSY_DELAY_MS = 400;
   let busyTimer = 0;
   let pendingCompile = false;
-  // The preview paints the pages with Vello GPU through WebGL2, straight from umbruch's layout,
-  // instead of making a PDF and drawing that with pdf.js. The renderer needs a canvas, so umbruch runs on
-  // the main thread in this mode (typing stalls while a document is laid out); the PDF is only made, from
-  // that same layout, when it is downloaded.
-  let gpu = null; // { viewer, canvas, mod }
-  let gpuPages = 0;
-  let gpuSizes = []; // [width, height] of every page of the loaded document, in CSS pixels at 100%
-  let gpuMs = 0;
-  let lastHtml = null; // what the viewer has loaded: to load it again into a new viewer
-  let gpuLost = false; // the WebGL context of the viewer has been lost
-  let gpuRecovering = false;
+  // umbruch runs as WebAssembly in a worker (viewer-worker.js): it lays the document out, and paints the pages from
+  // that layout with Vello CPU. The PDF is made only when it is downloaded, from the same layout.
+  // `?gpu` paints with Vello GPU instead, on this thread (gpu-viewer.js), if the build has it.
+  const viewer = new URLSearchParams(location.search).has("gpu")
+    ? HeliumGpuViewer.create()
+    : HeliumViewer.create({ startWorker: () => new Worker("viewer-worker.js", { type: "module" }) });
+  let pageSizes = []; // [width, height] of every page of the loaded document, in CSS pixels at 100%
+  let lastHtml = null; // what the viewer has loaded: to load it again if a later document crashes the renderer
+  let loading = false; // a layout is under way: what is painted meanwhile would be of the old document
   let syncPoints = []; // [{ line, page, y }] by line, and by position in the document (y in CSS pixels on the page)
   let syncFollows = true; // false once the preview has been scrolled by hand, until the editor scrolls again
 
-  async function startGpu() {
-    if (gpu && !gpuLost) return gpu;
-    setStatus("Loading the renderer…");
-    const mod = await import("./umbruch/umbruch_wasm.js");
-    await mod.default();
-    if (!mod.GpuViewer) throw new Error("this umbruch build has no GpuViewer (build it with --features gpu-output)");
-    const canvas = document.createElement("canvas");
-    // A browser takes the WebGL context away from a page in the background (a phone does it readily).
-    // The renderer cannot get it back, so the next paint makes a new viewer.
-    canvas.addEventListener("webglcontextlost", (event) => {
-      event.preventDefault();
-      if (gpu?.canvas === canvas) gpuLost = true;
-    });
-    const viewer = new mod.GpuViewer(canvas);
-    while (!viewer.ready()) await new Promise((resolve) => requestAnimationFrame(resolve));
-    const old = gpu;
-    gpu = { viewer, canvas, mod };
-    gpuLost = false;
+  async function layOut(html) {
+    if (!viewer.started) setStatus("Loading the renderer…");
+    loading = true;
+    const started = performance.now();
     try {
-      old?.viewer.free();
-    } catch {
-      /* the old viewer was lost with its context */
-    }
-    return gpu;
-  }
-
-  async function renderOnGpu(html) {
-    try {
-      const { viewer } = await startGpu();
-      await new Promise((resolve) => setTimeout(resolve)); // let the status text paint before layout blocks
-      const started = performance.now();
-      gpuPages = viewer.load(html);
+      const result = await viewer.load(html);
       latency?.layout(started, performance.now());
       lastHtml = html;
-      gpuSizes = Array.from({ length: gpuPages }, (_, i) => viewer.page_size(i)); // once here, not on every zoom step
-      gpuDoc++;
-      syncPoints = syncPointsOf(viewer);
-      gpuMs = performance.now() - started;
-      return { ok: true, pages: gpuPages, log: viewer.log, ms: gpuMs };
+      pageSizes = result.sizes;
+      docNumber++;
+      syncPoints = HeliumScrollMap.syncPoints(result.blocks);
+      return { ok: true, pages: result.pages, log: result.log, ms: result.ms };
     } catch (err) {
+      // the pages on screen can be painted again (scrolling, zooming) once their document is back
+      if (!viewer.loaded && lastHtml !== null) await viewer.load(lastHtml).catch(() => {});
       return { ok: false, error: String(err?.message ?? err), log: "", ms: 0 };
+    } finally {
+      loading = false;
     }
   }
 
@@ -710,7 +685,7 @@
     const { html, errors: markdownErrors, references } = await buildOutput();
     showMissingFiles(references);
     const fonts = await HeliumFonts.embed(html);
-    const result = await renderOnGpu(fonts.html);
+    const result = await layOut(fonts.html);
     if (markdownErrors.length || fonts.warnings.length) {
       result.log = [...markdownErrors.map((e) => `[WARN markdown] ${e}`), ...fonts.warnings, result.log]
         .filter(Boolean)
@@ -720,9 +695,12 @@
     if (result.ok) {
       $("download").disabled = false;
       try {
-        const painted = drawGpuPages();
+        drawPages();
         if (syncFollows) syncPreview();
-        setStatus(`Layout ${(result.ms / 1000).toFixed(2)} s, GPU paint of the visible pages ${(painted / 1000).toFixed(2)} s`);
+        // the next layout waits for the pages in view, or steady typing would never show any
+        const painted = await paintPages();
+        if (paintError?.doc === docNumber) throw new Error(paintError.message);
+        setStatus(`Layout ${(result.ms / 1000).toFixed(2)} s, paint of the visible pages ${(painted / 1000).toFixed(2)} s`);
         $("pdf-viewer").classList.remove("stale");
       } catch (err) {
         Object.assign(result, { ok: false, error: `Could not display the preview: ${err.message}` });
@@ -732,6 +710,7 @@
     if (!result.ok) {
       setStatus("Compile failed");
       openLogs();
+      paintPages(); // what was scrolled into view during the layout, from the document that is still there
     }
 
     compiling = false;
@@ -751,42 +730,37 @@
 
   // ---------- preview ----------
 
-  function drawPages() {
-    if (gpu && gpuPages) drawGpuPages();
-  }
-
-  // The GPU viewer (see above). Every page is a box of its final size, so the layout and the scroll
-  // position hold, with one tile canvas in it that holds just the part of the page that is in view (and
-  // half a screen around it), painted at the device's resolution. At 100% that is the whole page; zoomed
-  // far in, a whole page would be far larger than a canvas can be, and the tile is all that exists.
-  // Pages far away have no tile (a long document at 2x would otherwise hold gigabytes of canvases).
-  // A tile is painted into the viewer's one WebGL canvas and copied into its own 2D canvas, because a
-  // browser allows only a few WebGL contexts.
+  // Every page is a box of its final size, so the layout and the scroll position hold, with one tile canvas in
+  // it that holds just the part of the page that is in view (and half a screen around it), painted at the
+  // device's resolution. At 100% that is the whole page; zoomed far in, a whole page would be far larger than
+  // a canvas can be, and the tile is all that exists. Pages far away have no tile (a long document at 2x would
+  // otherwise hold gigabytes of canvases).
+  //
+  // The worker paints one tile at a time, and only then is the next one chosen, so what has scrolled out of
+  // view meanwhile is not painted. The old tile stays, stretched if need be, until the new one is there.
   //
   // Zooming resizes the boxes at once, with the tiles stretched, and paints sharp tiles when the gesture
   // has paused: that is what makes pinching and animated zooming smooth.
   const ZOOM_MIN = 0.1;
   const ZOOM_MAX = 32;
-  const MAX_TILE = 4096; // device pixels on a side: stays below the drawing buffer limit of most GPUs
-  // Device pixels in a tile. A tile is painted (on the main thread) and kept as a canvas, 4 bytes a
-  // pixel, for each page near the view, so on a phone, whose screen is at 3 pixels per CSS pixel, tiles
-  // of what is in view plus half a screen around it took a second to paint and many tens of MB each.
+  const MAX_TILE = 4096; // device pixels on a side
+  // Device pixels in a tile, which is kept as a canvas, 4 bytes a pixel, for each page near the view: on a
+  // phone, whose screen is at 3 pixels per CSS pixel, half a screen around the view would be tens of MB each.
   const MAX_TILE_AREA = window.matchMedia("(pointer: coarse)").matches ? 4e6 : MAX_TILE * MAX_TILE;
-  let gpuTiled = new Set(); // the slots that have a tile, so that the others need not be looked at
-  let gpuSlots = []; // per page: { box, canvas, width, height (CSS pixels at 100%), scale, tile }
-  let gpuDoc = 0; // bumped for every document that is loaded
-  let gpuToken = 0;
-  let gpuZooming = false; // a zoom gesture is under way: the tiles are not repainted until it pauses
-  let gpuZoomTimer = 0;
-  let gpuContent = null; // the box that holds the page boxes
-  let gpuGesture = null; // the anchor of the zoom gesture under way
+  let tiledSlots = new Set(); // the slots that have a tile, so that the others need not be looked at
+  let pageSlots = []; // per page: { box, canvas, width, height (CSS pixels at 100%), scale, tile }
+  let docNumber = 0; // bumped for every document that is loaded
+  let zooming = false; // a zoom gesture is under way: the tiles are not repainted until it pauses
+  let zoomTimer = 0;
+  let pagesBox = null; // the box that holds the page boxes
+  let zoomGesture = null; // the anchor of the zoom gesture under way
 
   const clampZoom = (zoom) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom));
 
   // `available` is the room for a page: the viewer's size minus its padding. It is read once for all
   // the pages, because reading it for each page right after resizing the one before forces the browser
   // to lay out the document again every time.
-  function gpuScale(width, height, available) {
+  function pageScale(width, height, available) {
     if (state.zoom === "fit-width") return clampZoom(Math.max(0.25, available.width / width));
     if (state.zoom === "fit-page") {
       return clampZoom(Math.max(0.25, Math.min(available.width / width, available.height / height)));
@@ -796,14 +770,14 @@
 
   // A point in the viewer as a page and a position in it, to put the same point back under the same
   // spot of the screen after the pages have been resized.
-  function gpuAnchor(clientX, clientY) {
-    if (!gpuSlots.length) return null;
+  function pageAnchor(clientX, clientY) {
+    if (!pageSlots.length) return null;
     // the pages are in order, so the nearest one is found by bisection, not by looking at every page
-    const next = gpuPageAt(clientY);
+    const next = pageAt(clientY);
     let best = null;
     for (const index of [next - 1, next]) {
-      if (index < 0 || index >= gpuSlots.length) continue;
-      const r = gpuSlots[index].box.getBoundingClientRect();
+      if (index < 0 || index >= pageSlots.length) continue;
+      const r = pageSlots[index].box.getBoundingClientRect();
       const gap = clientY < r.top ? r.top - clientY : clientY > r.bottom ? clientY - r.bottom : 0;
       if (!best || gap < best.gap) best = { index, gap, r };
     }
@@ -812,43 +786,43 @@
   }
 
   // The first page that ends below `y` (in client coordinates), or the last page.
-  function gpuPageAt(y) {
+  function pageAt(y) {
     let lo = 0;
-    let hi = gpuSlots.length - 1;
+    let hi = pageSlots.length - 1;
     while (lo < hi) {
       const mid = (lo + hi) >> 1;
-      if (gpuSlots[mid].box.getBoundingClientRect().bottom < y) lo = mid + 1;
+      if (pageSlots[mid].box.getBoundingClientRect().bottom < y) lo = mid + 1;
       else hi = mid;
     }
     return lo;
   }
 
-  function restoreGpuAnchor(anchor) {
-    if (!anchor || !gpuSlots[anchor.index]) return;
+  function restoreAnchor(anchor) {
+    if (!anchor || !pageSlots[anchor.index]) return;
     const container = $("pdf-viewer");
-    const r = gpuSlots[anchor.index].box.getBoundingClientRect();
+    const r = pageSlots[anchor.index].box.getBoundingClientRect();
     container.scrollLeft += r.left + anchor.fx * r.width - anchor.clientX;
     container.scrollTop += r.top + anchor.fy * r.height - anchor.clientY;
   }
 
   // The page boxes, at the scale of the zoom setting; the tiles they hold are stretched to match.
-  function layoutGpuPages() {
+  function layoutPages() {
     const container = $("pdf-viewer");
     const available = { width: container.clientWidth - 32, height: container.clientHeight - 32 };
-    const reuse = gpuSlots.length === gpuPages;
+    const before = pageSlots;
     const slots = [];
-    for (let i = 0; i < gpuPages; i++) {
-      const [width, height] = gpuSizes[i]; // CSS pixels
-      let slot = reuse ? gpuSlots[i] : null;
+    for (let i = 0; i < pageSizes.length; i++) {
+      const [width, height] = pageSizes[i]; // CSS pixels
+      let slot = before[i];
       if (!slot) {
         const box = document.createElement("div");
-        box.className = "pdf-page gpu-page";
+        box.className = "pdf-page";
         const canvas = document.createElement("canvas");
         canvas.className = "pdf-tile";
         box.append(canvas);
         slot = { box, canvas, tile: null };
       }
-      Object.assign(slot, { width, height, scale: gpuScale(width, height, available) });
+      Object.assign(slot, { width, height, scale: pageScale(width, height, available) });
       const w = `${width * slot.scale}px`;
       const h = `${height * slot.scale}px`;
       if (slot.cssWidth !== w || slot.cssHeight !== h) {
@@ -858,12 +832,12 @@
       placeTile(slot);
       slots.push(slot);
     }
-    gpuSlots = slots;
-    if (!reuse) gpuTiled = new Set();
+    pageSlots = slots;
+    for (const slot of before.slice(slots.length)) dropTile(slot);
     // the pages are in a box of their own, which a pinch moves and scales as a whole (see below)
-    gpuContent ??= Object.assign(document.createElement("div"), { className: "gpu-pages" });
-    if (gpuContent.parentNode !== container) container.replaceChildren(gpuContent);
-    if (!reuse || gpuContent.children.length !== slots.length) gpuContent.replaceChildren(...slots.map((slot) => slot.box));
+    pagesBox ??= Object.assign(document.createElement("div"), { className: "pages" });
+    if (pagesBox.parentNode !== container) container.replaceChildren(pagesBox);
+    if (pagesBox.children.length !== slots.length) pagesBox.replaceChildren(...slots.map((slot) => slot.box));
   }
 
   function placeTile(slot) {
@@ -877,21 +851,21 @@
   }
 
   function dropTile(slot) {
-    gpuTiled.delete(slot);
+    tiledSlots.delete(slot);
     slot.tile = null;
     slot.canvas.width = 1; // frees the bitmap
     slot.canvas.height = 1;
     slot.canvas.style.width = slot.canvas.style.height = "0px";
   }
 
-  // Lays out the pages and paints those in view, keeping the reading position. Returns the milliseconds
-  // that the pages in view took.
-  function drawGpuPages() {
+  // Puts the page boxes in place, keeping the reading position, and paints those in view.
+  function drawPages() {
+    if (!pageSizes.length) return;
     const view = $("pdf-viewer").getBoundingClientRect();
-    const anchor = gpuAnchor(view.left + view.width / 2, view.top + 1);
-    layoutGpuPages();
-    restoreGpuAnchor(anchor);
-    return paintGpuVisible();
+    const anchor = pageAnchor(view.left + view.width / 2, view.top + 1);
+    layoutPages();
+    restoreAnchor(anchor);
+    paintPages();
   }
 
   const overlap = (lo, hi, from, to) => [Math.max(lo, from), Math.min(hi, to)];
@@ -902,44 +876,17 @@
     return [start, start + max];
   }
 
-  // a new viewer, with the document of the lost one, to paint with again
-  async function recoverGpu() {
-    if (gpuRecovering) return;
-    gpuRecovering = true;
-    const status = $("compile-status").textContent;
-    try {
-      const { viewer } = await startGpu();
-      if (lastHtml) {
-        viewer.load(lastHtml);
-        syncPoints = syncPointsOf(viewer);
-      }
-      setStatus(status); // startGpu said that it was loading the renderer
-      paintGpuVisible();
-    } catch (err) {
-      setStatus(`The preview could not be restored: ${err?.message ?? err}`);
-    } finally {
-      gpuRecovering = false;
-    }
-  }
-
-  function paintGpuVisible() {
-    if (gpu && !gpuLost && gpu.canvas.getContext("webgl2")?.isContextLost()) gpuLost = true; // the event may not have come yet
-    if (gpuLost) {
-      recoverGpu();
-      return 0;
-    }
-    if (!gpu || !gpuSlots.length || gpuZooming) return 0;
-    const token = ++gpuToken;
-    const { viewer, canvas: glCanvas } = gpu;
+  // The tile to paint next, as { slot, region, tile, visible }, or null if all are good.
+  function nextTile() {
     const dpr = window.devicePixelRatio || 1;
     const view = $("pdf-viewer").getBoundingClientRect();
     const [gx, gy] = [view.width / 2, view.height / 2]; // painted ahead of the scrolling
-    const key = (slot) => `${gpuDoc}:${slot.scale}:${dpr}`;
+    const key = (slot) => `${docNumber}:${slot.scale}:${dpr}`;
 
     // for the pages near the view: what is in view, what to have painted, and how far they are from it
     const info = new Map();
-    for (let i = gpuPageAt(view.top - gy); i < gpuSlots.length; i++) {
-      const r = gpuSlots[i].box.getBoundingClientRect();
+    for (let i = pageAt(view.top - gy); i < pageSlots.length; i++) {
+      const r = pageSlots[i].box.getBoundingClientRect();
       if (r.top > view.bottom + gy) break;
       const part = (margin) => {
         const [x0, x1] = overlap(0, r.width, view.left - margin[0] - r.left, view.right + margin[0] - r.left);
@@ -950,15 +897,15 @@
       info.set(i, { visible: part([0, 0]), slack: part([gx / 2, gy / 2]), ahead: part([gx, gy]), distance });
     }
 
-    for (const slot of [...gpuTiled]) {
+    for (const slot of [...tiledSlots]) {
       const r = slot.box.getBoundingClientRect();
       if (Math.max(0, r.top - view.bottom, view.top - r.bottom) > 3 * view.height) dropTile(slot);
     }
 
     const covers = (tile, want) =>
       tile.x <= want.x0 + 0.5 && tile.y <= want.y0 + 0.5 && tile.x + tile.w >= want.x1 - 0.5 && tile.y + tile.h >= want.y1 - 0.5;
-    const paint = (i) => {
-      const slot = gpuSlots[i];
+    const describe = (i) => {
+      const slot = pageSlots[i];
       const { visible, ahead } = info.get(i);
       const [x0, x1] = fitSpan(ahead.x0, ahead.x1, visible?.x0 ?? ahead.x0, visible?.x1 ?? ahead.x1, MAX_TILE / dpr);
       // the height is what the area allows for that width, and never less than what is in view
@@ -969,51 +916,80 @@
       const y = Math.floor(y0 * dpr) / dpr;
       const w = Math.ceil((x1 - x) * dpr);
       const h = Math.ceil((y1 - y) * dpr);
-      viewer.render_region(i, slot.scale * dpr, x * dpr, y * dpr, w, h);
-      slot.canvas.width = w;
-      slot.canvas.height = h;
-      slot.canvas.getContext("2d").drawImage(glCanvas, 0, 0); // before anything else touches the WebGL canvas
-      slot.tile = { key: key(slot), scale: slot.scale, x, y, w: w / dpr, h: h / dpr };
-      gpuTiled.add(slot);
-      placeTile(slot);
+      return {
+        slot,
+        visible: Boolean(visible),
+        region: { index: i, scale: slot.scale * dpr, x: x * dpr, y: y * dpr, width: w, height: h },
+        tile: { key: key(slot), scale: slot.scale, x, y, w: w / dpr, h: h / dpr },
+      };
     };
     // a page needs painting if it has no sharp tile or the view has come near the edge of its tile
     const stale = (i) => {
-      const { tile } = gpuSlots[i];
+      const { tile } = pageSlots[i];
       const { visible, slack } = info.get(i);
-      return !tile || tile.key !== key(gpuSlots[i]) || (slack && !covers(tile, slack)) || (visible && !covers(tile, visible));
+      return !tile || tile.key !== key(pageSlots[i]) || (slack && !covers(tile, slack)) || (visible && !covers(tile, visible));
     };
     const todo = [...info.keys()]
       .filter((i) => info.get(i).ahead && stale(i))
       .sort((a, b) => info.get(a).distance - info.get(b).distance || a - b);
 
-    const started = performance.now();
-    const inView = todo.filter((i) => info.get(i).visible);
-    for (const i of inView) paint(i);
-    const took = performance.now() - started;
-
-    // the pages around the view, one per frame so that scrolling and typing stay responsive
-    const rest = todo.filter((i) => !info.get(i).visible);
-    const next = () => {
-      if (token !== gpuToken || gpuZooming || !rest.length) return;
-      paint(rest.shift());
-      requestAnimationFrame(next);
-    };
-    requestAnimationFrame(next);
-    return took;
+    return todo.length ? describe(todo[0]) : null;
   }
 
-  // coming back to the page is when a lost context shows
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) paintGpuVisible();
-  });
+  // Paints the tiles that are missing or out of date, those in view first. The promise resolves, with the
+  // milliseconds that painting took, once everything in view is painted; the pages around it follow.
+  let painting = null; // { done, resolve, ms } while the loop below runs, `resolve` until the view is painted
+  let paintError = null; // { doc, message }: a document that cannot be painted is not tried again on every scroll
+  function paintPages() {
+    if (painting) return painting.done; // the loop looks at the view again after every tile
+    const run = { ms: 0 };
+    run.done = new Promise((resolve) => (run.resolve = resolve));
+    painting = run;
+    paintLoop(run); // (may be over at once)
+    return run.done;
+  }
 
-  let gpuScrollFrame = 0;
+  async function paintLoop(run) {
+    try {
+      for (;;) {
+        if (loading || zooming || !viewer.loaded || paintError?.doc === docNumber) break; // painted when that is over
+        const next = nextTile();
+        if (!next?.visible) run.resolve(run.ms);
+        if (!next) break;
+        const { slot, region, tile, visible } = next;
+        const doc = docNumber;
+        let result;
+        try {
+          result = await viewer.paint(region);
+        } catch (err) {
+          paintError = { doc, message: err.message };
+          setStatus(`A page could not be painted: ${err.message}`);
+          break;
+        }
+        const { bitmap, ms } = result;
+        if (visible) run.ms += ms;
+        if (doc === docNumber && pageSlots[region.index] === slot) {
+          slot.canvas.width = region.width;
+          slot.canvas.height = region.height;
+          slot.canvas.getContext("2d").drawImage(bitmap, 0, 0);
+          slot.tile = tile;
+          tiledSlots.add(slot);
+          placeTile(slot);
+        }
+        bitmap.close();
+      }
+    } finally {
+      painting = null;
+      run.resolve(run.ms);
+    }
+  }
+
+  let scrollFrame = 0;
   $("pdf-viewer").addEventListener("scroll", () => {
-    if (gpuScrollFrame || gpuZooming) return;
-    gpuScrollFrame = requestAnimationFrame(() => {
-      gpuScrollFrame = 0;
-      paintGpuVisible();
+    if (scrollFrame || zooming) return;
+    scrollFrame = requestAnimationFrame(() => {
+      scrollFrame = 0;
+      paintPages();
     });
   });
 
@@ -1024,20 +1000,9 @@
   // layout says where each one was put, on which pages, so a line is found in the preview by
   // interpolating between the blocks that surround it.
 
-  function syncPointsOf(viewer) {
-    let found;
-    try {
-      found = viewer.query("[data-src-line]", ["data-src-line", "data-src-end"], false);
-    } catch (err) {
-      console.warn("scroll sync is off:", err);
-      return [];
-    }
-    return HeliumScrollMap.syncPoints(found);
-  }
-
   // where a point is in the scrolled content of the preview, in pixels
   function previewY(point) {
-    const slot = gpuSlots[point.page];
+    const slot = pageSlots[point.page];
     if (!slot) return null;
     const container = $("pdf-viewer");
     return slot.box.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop + point.y * slot.scale;
@@ -1054,7 +1019,7 @@
 
   // Puts the preview where `line` of the source is (by default the line at the top of the editor).
   function syncPreview(line = null) {
-    if (!state.scrollSync || !gpu || gpuZooming || sourceView !== "markdown" || !gpuSlots.length) return;
+    if (!state.scrollSync || zooming || sourceView !== "markdown" || !pageSlots.length) return;
     const container = $("pdf-viewer");
     if (!container.clientHeight) return; // not shown
     const info = editor.getScrollInfo();
@@ -1145,11 +1110,10 @@
   // ---------- toolbar actions ----------
 
   $("download").onclick = async () => {
-    if (!gpu) return;
-    // written from the layout that is on screen: no second module, no second layout
+    // written from the layout that is on screen, not laid out again
     setStatus("Making the PDF…");
     try {
-      download(`${fileStem()}.pdf`, gpu.viewer.pdf(), "application/pdf");
+      download(`${fileStem()}.pdf`, (await viewer.pdf()).pdf, "application/pdf");
       setStatus("");
     } catch (err) {
       setStatus(String(err?.message ?? err));
@@ -1367,10 +1331,10 @@
 
   // The scale of the page nearest the middle of the viewer, as a factor of 100%.
   function effectiveZoom() {
-    if (gpuSlots.length) {
+    if (pageSlots.length) {
       const view = $("pdf-viewer").getBoundingClientRect();
-      const anchor = gpuAnchor(view.left + view.width / 2, view.top + view.height / 2);
-      return gpuSlots[anchor.index].scale;
+      const anchor = pageAnchor(view.left + view.width / 2, view.top + view.height / 2);
+      return pageSlots[anchor.index].scale;
     }
     const canvas = document.querySelector(".pdf-page");
     if (!isNaN(Number(state.zoom))) return Number(state.zoom);
@@ -1386,20 +1350,20 @@
     clientY ??= view.top + view.height / 2;
     // Within one gesture the anchor is kept, not taken again from the page as it is now: scroll offsets
     // snap to whole pixels, and that error would otherwise grow with every step.
-    const same = gpuGesture && gpuGesture.clientX === clientX && gpuGesture.clientY === clientY && gpuGesture.doc === gpuDoc;
-    const anchor = (gpuZooming && same ? gpuGesture : null) ?? gpuAnchor(clientX, clientY);
-    gpuGesture = anchor && { ...anchor, doc: gpuDoc };
+    const same = zoomGesture && zoomGesture.clientX === clientX && zoomGesture.clientY === clientY && zoomGesture.doc === docNumber;
+    const anchor = (zooming && same ? zoomGesture : null) ?? pageAnchor(clientX, clientY);
+    zoomGesture = anchor && { ...anchor, doc: docNumber };
     state.zoom = String(clampZoom(zoom));
     syncZoomSelect();
     persist();
-    layoutGpuPages();
-    restoreGpuAnchor(anchor);
-    gpuZooming = true;
-    clearTimeout(gpuZoomTimer);
-    gpuZoomTimer = setTimeout(() => {
-      gpuZooming = false;
-      gpuGesture = null;
-      paintGpuVisible();
+    layoutPages();
+    restoreAnchor(anchor);
+    zooming = true;
+    clearTimeout(zoomTimer);
+    zoomTimer = setTimeout(() => {
+      zooming = false;
+      zoomGesture = null;
+      paintPages();
     }, 140);
   }
 
@@ -1421,7 +1385,7 @@
   }
 
   function setZoom(zoom) {
-    if (zoom !== "fit-width" && zoom !== "fit-page" && gpuSlots.length) {
+    if (zoom !== "fit-width" && zoom !== "fit-page" && pageSlots.length) {
       animateZoom(Number(zoom));
       return;
     }
@@ -1440,7 +1404,7 @@
     $("pdf-viewer").addEventListener(
       "wheel",
       (event) => {
-        if (!(event.ctrlKey || event.metaKey) || !gpuSlots.length) return;
+        if (!(event.ctrlKey || event.metaKey) || !pageSlots.length) return;
         event.preventDefault();
         cancelAnimationFrame(zoomAnimation);
         const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaMode === 2 ? event.deltaY * 100 : event.deltaY;
@@ -1465,11 +1429,11 @@
     viewerElement.addEventListener(
       "touchstart",
       (event) => {
-        if (event.touches.length !== 2 || pinch || !gpuSlots.length || !gpuContent) return;
+        if (event.touches.length !== 2 || pinch || !pageSlots.length || !pagesBox) return;
         cancelAnimationFrame(zoomAnimation);
-        clearTimeout(gpuZoomTimer);
+        clearTimeout(zoomTimer);
         const now = middle(event.touches);
-        const box = gpuContent.getBoundingClientRect();
+        const box = pagesBox.getBoundingClientRect();
         pinch = {
           startX: now.x,
           startY: now.y,
@@ -1478,12 +1442,12 @@
           spread: now.spread,
           factor: 1,
           zoom: effectiveZoom(),
-          anchor: gpuAnchor(now.x, now.y),
+          anchor: pageAnchor(now.x, now.y),
           panned: false, // the browser scrolled while the fingers were down
         };
-        gpuZooming = true;
-        gpuContent.style.transformOrigin = `${now.x - box.left}px ${now.y - box.top}px`;
-        gpuContent.style.willChange = "transform";
+        zooming = true;
+        pagesBox.style.transformOrigin = `${now.x - box.left}px ${now.y - box.top}px`;
+        pagesBox.style.willChange = "transform";
       },
       { passive: true }
     );
@@ -1501,7 +1465,7 @@
         const [dx, dy] = !pinch.panned && moved > 16 ? [now.x - pinch.startX, now.y - pinch.startY] : [0, 0];
         // written straight from the event, not from an animation frame: the browser takes the latest
         // value for each frame that it draws
-        gpuContent.style.transform = `translate(${dx}px, ${dy}px) scale(${pinch.factor})`;
+        pagesBox.style.transform = `translate(${dx}px, ${dy}px) scale(${pinch.factor})`;
       },
       { passive: true }
     );
@@ -1509,17 +1473,17 @@
       if (!pinch || event.touches.length >= 2) return;
       const done = pinch;
       pinch = null;
-      gpuContent.style.transform = "";
-      gpuContent.style.transformOrigin = "";
-      gpuContent.style.willChange = "";
+      pagesBox.style.transform = "";
+      pagesBox.style.transformOrigin = "";
+      pagesBox.style.willChange = "";
       state.zoom = String(clampZoom(done.zoom * done.factor));
       syncZoomSelect();
       persist();
-      layoutGpuPages();
-      if (done.anchor) restoreGpuAnchor({ ...done.anchor, clientX: done.x, clientY: done.y });
-      gpuZooming = false;
-      gpuGesture = null;
-      requestAnimationFrame(() => paintGpuVisible());
+      layoutPages();
+      if (done.anchor) restoreAnchor({ ...done.anchor, clientX: done.x, clientY: done.y });
+      zooming = false;
+      zoomGesture = null;
+      requestAnimationFrame(() => paintPages());
     };
     viewerElement.addEventListener("touchend", endPinch);
     viewerElement.addEventListener("touchcancel", endPinch);

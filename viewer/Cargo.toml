@@ -1,0 +1,42 @@
+# The renderer of the page: umbruch's browser module (`umbruch_wasm`: render, render_png, Server) with
+# `CpuViewer`, which paints the preview. Built by scripts/build-viewer.sh, which links a checkout of umbruch
+# here as `umbruch/` and uses its Cargo.lock; umbruch itself is used as it is.
+[package]
+name = "studio_viewer"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+umbruch = { path = "umbruch", default-features = false, features = ["png-output"] }
+umbruch_wasm = { path = "umbruch/umbruch_wasm", features = ["png-output"] }
+# These must be the versions that umbruch uses (its scene types are in our calls). The lock file of umbruch
+# has them, so any version is accepted here and an update in umbruch needs no change in this file.
+anyrender = "*"
+anyrender_vello_cpu = { version = "*", default-features = false }
+js-sys = "*"
+kurbo = "*"
+log = "*"
+peniko = "*"
+serde_json = "*"
+wasm-bindgen = "*"
+
+[features]
+# the Noto fallback fonts (CJK, emoji and other scripts): a module of twice the size
+embedded-fonts = ["umbruch/embedded-fonts"]
+# umbruch's `GpuViewer` (Vello GPU through WebGL2), which the page uses with `?gpu`
+gpu = ["umbruch_wasm/gpu-output"]
+
+[workspace]
+exclude = ["umbruch"]
+
+# the profile of umbruch's own module (`wasm-release` in its Cargo.toml)
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"

@@ -3,3 +3,7 @@ node_modules/
 public/umbruch/
 worker/src/pkg/
 .wrangler/
+viewer/umbruch
+viewer/Cargo.lock
+viewer/pkg/
+viewer/target/
