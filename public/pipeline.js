@@ -5,7 +5,7 @@
 //
 //   source        the Markdown of main.md, with its front matter
 //   template      the style sheet (style.css) with its @settings
-//   customCss     the custom CSS, with the styles made in the sidebar
+//   customCss     the custom CSS, applied after the template
 //   styleValues   the values chosen for those settings
 //   files         the workspace files as a Map from path (`assets/refs.bib`) to { contents }, the file
 //                 as base64 (the form the page keeps them in, see workspace-assets.js)
@@ -159,7 +159,7 @@
 ${source}
 </main>
 `, template, { ...styleValues },
-        name, "en", options.stylesheetHref, "", customCss);
+        name, "en", options.stylesheetHref, customCss);
       return { ...output, errors: [], references: [] };
     }
     const imageUrl = (src) => {
@@ -199,7 +199,7 @@ ${source}
     const { meta } = parts.model;
     const errors = [...parts.errors];
     const html = shell(parts, meta, files, errors);
-    const extraCss = documentCss(meta, files, errors, references, imageUrl) + "\n";
+    const extraCss = documentCss(meta, files, errors, references, imageUrl) + "\n" + customCss;
     for (const [kind, entries] of [["template", listOf(meta.template)], ["defaults", listOf(frontMatter.defaultsUsed)],
       ["bibliography", listOf(meta.bibliography)], ["csl", listOf(meta.csl)]]) {
       for (const entry of entries) {
@@ -208,7 +208,7 @@ ${source}
       }
     }
     const lang = typeof meta.lang === "string" && /^[A-Za-z]{2,3}(-[A-Za-z0-9]+)*$/.test(meta.lang) ? meta.lang : "en";
-    const output = styles.documentParts(html, template, { ...styleValues }, documentTitle(meta, source, name), lang, options.stylesheetHref, extraCss, customCss);
+    const output = styles.documentParts(html, template, { ...styleValues }, documentTitle(meta, source, name), lang, options.stylesheetHref, extraCss);
     const unique = dedupe(references);
     for (const { path, kind, found } of unique) if (kind === "image" && !found) errors.push(`image: ${path} not found`);
     return { ...output, errors, references: unique };

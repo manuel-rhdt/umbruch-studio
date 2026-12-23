@@ -12,8 +12,6 @@
     lisnoti: '"Lisnoti Code", ui-monospace, SFMono-Regular, Menlo, monospace',
   };
   const $ = (id) => document.getElementById(id);
-  const separateStyles = (template, customCss) =>
-    HeliumCustomStyles.separate(template, customCss, window.HELIUM_TEMPLATES.map((t) => t.css));
   let githubStorage;
 
   // ---------- persisted state ----------
@@ -42,8 +40,9 @@
     ...(saved.githubProject && { githubProject: saved.githubProject }),
     ...(Array.isArray(saved.assetEntries) && { assetEntries: saved.assetEntries }),
   };
-  // styles that were made in the sidebar used to be part of the template
-  Object.assign(state, separateStyles(state.template, state.customCss));
+  // styles that were made in the sidebar of older versions become custom CSS
+  const convertStyles = (doc) => HeliumLegacyStyles.convert(doc, window.HELIUM_TEMPLATES.map((t) => t.css));
+  Object.assign(state, convertStyles(state));
   state.template = HeliumStorage.upgradeTemplate(state, window.HELIUM_TEMPLATES);
   store.adopt(state);
   const assetStorage = HeliumAssets.create(window.indexedDB);
@@ -251,7 +250,6 @@
 
   customCssDoc.on("change", () => {
     state.customCss = customCssDoc.getValue();
-    buildStylePanel(); // it shows the styles that are in there
     contentChanged();
   });
 
@@ -347,33 +345,32 @@
   }
   for (const b of document.querySelectorAll("[data-side-tab]")) b.onclick = () => setSideTab(b.dataset.sideTab);
 
-  // The style panel is generated from the @settings comments of the template (its options) and of the custom CSS
-  // (the styles of the user), see styles.js. Each part is rebuilt only when its comments change, so that editing
-  // the rest of the CSS keeps the focus and the open sections.
-  const panelKeys = {};
+  // The options are generated from the @settings comments of the template (see styles.js). They are rebuilt only
+  // when those change.
+  let panelKey = null;
   const openSections = new Map(); // section id -> open, as the user left it
   function buildStylePanel() {
     showTemplate();
-    if (fillPanel("style-controls", state.template) && !$("style-controls").children.length) {
-      $("style-controls").append(Object.assign(document.createElement("p"), { className: "side-note", textContent: "This template has no options." }));
-    }
-    if (fillPanel("own-styles", state.customCss)) $("own-styles").append(newStyleForm());
-  }
-
-  function fillPanel(id, css) {
-    const { sections, errors } = HeliumStyles.parseTemplate(css);
+    const { sections, errors } = HeliumStyles.parseTemplate(state.template);
     const key = JSON.stringify([sections, errors]);
-    if (key === panelKeys[id]) return false;
-    panelKeys[id] = key;
+    if (key === panelKey) return;
+    panelKey = key;
 
     const values = HeliumStyles.resolve(sections, state.styleValues);
-    const panel = $(id);
+    const panel = $("style-controls");
     panel.textContent = "";
 
     for (const message of errors) {
       const p = document.createElement("p");
       p.className = "template-error";
       p.textContent = message;
+      panel.appendChild(p);
+    }
+
+    if (!sections.length) {
+      const p = document.createElement("p");
+      p.className = "side-note";
+      p.textContent = "This template has no options.";
       panel.appendChild(p);
     }
 
@@ -384,8 +381,6 @@
       const summary = document.createElement("summary");
       summary.textContent = section.name;
       details.appendChild(summary);
-      const custom = section.custom ? HeliumCustomStyles.list(css).find((style) => style.id === section.id) : null;
-      if (custom) addStyleTools(summary, details, section, custom);
 
       for (const setting of section.settings) {
         if (setting.type === "heading") {
@@ -402,105 +397,10 @@
           details.appendChild(p);
           continue;
         }
-        const row = settingControl(setting, values[setting.id]);
-        if (custom) {
-          // a property of a style of the user can be taken out of it again
-          const key = setting.id.slice(section.id.length + 1);
-          const remove = document.createElement("button");
-          remove.type = "button";
-          remove.className = "unset-button";
-          remove.textContent = "−";
-          remove.title = `Stop overriding ${setting.title.toLowerCase()} in this style`;
-          remove.onclick = (event) => {
-            event.preventDefault();
-            delete state.styleValues[setting.id];
-            editStyleSheet(HeliumCustomStyles.setKeys(state.customCss, custom.id, custom.keys.filter((k) => k !== key)));
-          };
-          row.appendChild(remove);
-        }
-        details.appendChild(row);
+        details.appendChild(settingControl(setting, values[setting.id]));
       }
-      if (custom) addPropertyPicker(details, custom);
       panel.appendChild(details);
     }
-    return true;
-  }
-
-  // ---------- styles of the user (public/custom-styles.js) ----------
-
-  // the custom CSS is the source of the styles, so changing one means changing its text
-  function editStyleSheet(css) {
-    if (css !== state.customCss) customCssDoc.setValue(css); // updates state.customCss and the sidebar through the change handler
-  }
-
-  function iconButton(text, title, onclick) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "unset-button";
-    button.textContent = text;
-    button.title = title;
-    button.onclick = (event) => {
-      event.preventDefault(); // the summary would toggle its section
-      event.stopPropagation();
-      onclick();
-    };
-    return button;
-  }
-
-  function addStyleTools(summary, details, section, custom) {
-    summary.append(
-      iconButton("✎", "Rename", () => {
-        const name = prompt("Name of the style", section.name);
-        if (name) editStyleSheet(HeliumCustomStyles.rename(state.customCss, custom.id, name));
-      }),
-      iconButton("🗑", "Delete this style", () => {
-        if (!confirm(`Delete the style “${section.name}”? Text that uses .${custom.cls} keeps the class but loses its look.`)) return;
-        for (const id of Object.keys(state.styleValues)) if (id.startsWith(`${custom.id}-`)) delete state.styleValues[id];
-        editStyleSheet(HeliumCustomStyles.remove(state.customCss, custom.id));
-      }),
-    );
-    const hint = document.createElement("p");
-    hint.className = "control-info";
-    hint.textContent = `Use it as ::: {.${custom.cls}} for a block, or [text]{.${custom.cls}} for a span. What is not set here is inherited.`;
-    details.appendChild(hint);
-  }
-
-  function addPropertyPicker(details, custom) {
-    const rest = HeliumCustomStyles.KEYS.filter((key) => !custom.keys.includes(key));
-    if (!rest.length) return;
-    const select = document.createElement("select");
-    select.className = "add-property";
-    select.add(new Option("+ Add a property…", ""));
-    for (const key of rest) select.add(new Option(HeliumCustomStyles.TITLES[key], key));
-    select.onchange = () => {
-      if (!select.value) return;
-      openSections.set(custom.id, true);
-      editStyleSheet(HeliumCustomStyles.setKeys(state.customCss, custom.id, [...custom.keys, select.value]));
-    };
-    details.appendChild(select);
-  }
-
-  function newStyleForm() {
-    const form = document.createElement("form");
-    form.className = "new-style";
-    const input = Object.assign(document.createElement("input"), { type: "text", placeholder: "New style, e.g. Note", maxLength: 60 });
-    const button = Object.assign(document.createElement("button"), { type: "submit", textContent: "Add style" });
-    const message = document.createElement("p");
-    message.className = "template-error";
-    message.hidden = true;
-    form.append(input, button, message);
-    form.onsubmit = (event) => {
-      event.preventDefault();
-      const result = HeliumCustomStyles.add(state.customCss, input.value, state.template);
-      if (result.error) {
-        message.textContent = result.error;
-        message.hidden = false;
-        return;
-      }
-      openSections.set(result.id, true);
-      editStyleSheet(result.css);
-    };
-    return form;
   }
 
   function settingControl(setting, value) {
@@ -615,20 +515,19 @@
   }
 
   function rebuildStylePanel() {
-    for (const id of Object.keys(panelKeys)) delete panelKeys[id];
+    panelKey = null;
     buildStylePanel();
   }
 
   $("reset-style").onclick = () => {
-    const own = Object.keys(HeliumStyles.defaults(HeliumStyles.parseTemplate(state.customCss).sections));
-    state.styleValues = Object.fromEntries(Object.entries(state.styleValues).filter(([id]) => own.includes(id)));
+    state.styleValues = {};
     rebuildStylePanel();
     contentChanged();
   };
 
   // ---------- templates (public/default-template.js and public/templates/*.js) ----------
 
-  // Choosing one replaces the style sheet; the text, the styles and the custom CSS stay.
+  // Choosing one replaces the style sheet; the text and the custom CSS stay.
   const templates = window.HELIUM_TEMPLATES;
   const exampleOf = (id) => templates.find((t) => t.id === id)?.example ?? window.HELIUM_EXAMPLE;
   const previewOf = (id) => `templates/previews/${id}.png`; // the first page of its example, see scripts/template-previews.js
@@ -1183,9 +1082,10 @@
       updateInputControls();
     }
     if (changes.template !== undefined) {
-      const { template, customCss } = separateStyles(changes.template, changes.customCss ?? state.customCss);
-      changes = { ...changes, template, customCss };
-      cssDoc.setValue(template);
+      const converted = convertStyles({ template: changes.template, customCss: changes.customCss ?? state.customCss, styleValues: state.styleValues });
+      changes = { ...changes, ...converted };
+      state.styleValues = converted.styleValues;
+      cssDoc.setValue(converted.template);
     }
     if (changes.customCss !== undefined) customCssDoc.setValue(changes.customCss);
     if (changes.source !== undefined) markdownDoc.setValue(changes.source);

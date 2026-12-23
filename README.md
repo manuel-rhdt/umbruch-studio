@@ -35,7 +35,7 @@ Markdown passes through.
 
 **Input** at the top of the Style sidebar says what the source is: Markdown, HTML that is placed in the template, or
 a complete HTML document that is sent to Umbruch as it is, with its own CSS. The sidebar holds only what belongs to
-the document: the template, its options, and your styles. The settings of the editor itself (its font) are in the
+the document: the template and its options. The settings of the editor itself (its font) are in the
 **Aa** menu above the editor and stay in the browser.
 
 
@@ -450,8 +450,7 @@ A template sets the look of the whole document and brings its options, as a LaTe
 sheet, which the Studio does not edit: what you add goes into the **Custom CSS**, which is applied after it and stays
 when you change the template. Its `/* @settings ... */` comments declare the options that the **Style** sidebar shows,
 in the format of Obsidian's [Style Settings](https://github.com/mgmeyers/obsidian-style-settings) plugin: each comment
-is a YAML document with a `name`, an `id`, optionally `collapsed: true`, and a list of `settings`. Custom CSS may
-declare settings in the same way; they appear under **Your styles**.
+is a YAML document with a `name`, an `id`, optionally `collapsed: true`, and a list of `settings`.
 
 CSS covers the page, the fonts, numbering, running headers, floats and columns. What it cannot do is change the HTML: the
 order and grouping of the title block, or text that is computed from the content. That is the part of a document class
@@ -494,7 +493,7 @@ the page numbers: `body.page-numbers-right { page: numbered-right; }` with `@pag
 ### The templates
 
 **Change…** in the Style sidebar shows the templates with the first page of their examples. Choosing one replaces the
-style sheet and leaves the text, your styles and the custom CSS as they are; the **Example** button in the toolbar loads
+style sheet and leaves the text and the custom CSS as they are; the **Example** button in the toolbar loads
 the example of the current template.
 
 - **Default**: the plain style the studio started with.
@@ -687,18 +686,15 @@ theorem-like environments; `use` is an extension of the Style Settings format.
 
 ### Your own styles
 
-The **Add style** form at the bottom of the Style sidebar makes a style: a CSS class that you apply as
-`::: {.note-style}` (a block) or `[text]{.note-style}` (a span). A new style overrides nothing; **+ Add a property…**
-picks the properties it sets (font, size, colour, spacing, hyphenation, ...), and everything else is inherited
-from where the text is, so from the document defaults. The class is made from the name; if the style sheet
-already uses it (the built-in `note`, `theorem`, ...) the class gets a `-style` suffix, and the sidebar shows the
-one to use. The properties of a style are `em`-sized, so it follows the document's size.
+A style of your own is a CSS class. Write its rule by hand in **Custom CSS**, above the editor, and use it in the text
+as `::: {.remark}` (a block) or `[text]{.remark}` (a span):
 
-A style is a `use: text-style` block marked `custom: true` in the custom CSS
-(`public/custom-styles.js`), with `only:` the list of its properties. That is also how a
-template declares an environment of its own: write the block by hand without `custom: true`, and the sidebar
-shows its controls but never rewrites it. Older documents have their styles in the template; they are moved to the
-custom CSS when the document is opened.
+```css
+.remark { font-size: 0.9em; color: #336699; }
+```
+
+Older versions could make such styles in the sidebar. They become rules of the custom CSS when a document that has
+them is opened (`public/legacy-styles.js`).
 
 ## Google Fonts
 

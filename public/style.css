@@ -354,11 +354,6 @@ svg {
 }
 .popover h2 { margin: 0 12px; font-size: 14px; }
 .popover p { margin: 2px 12px 8px; font-size: 12px; color: var(--muted); }
-.side-body summary .unset-button { float: right; margin-left: 4px; font-size: 13px; }
-.add-property { margin: 6px 12px 10px; max-width: calc(100% - 24px); }
-.new-style { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px; }
-.new-style input { flex: 1; min-width: 0; }
-.new-style .template-error { flex-basis: 100%; margin: 0; }
 .control-heading { padding: 8px 12px 2px; font-size: 12px; font-weight: 700; color: var(--muted); }
 .control-info { margin: 4px 12px; font-size: 12px; color: var(--muted); }
 .template-error {
