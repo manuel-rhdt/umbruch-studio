@@ -28,6 +28,8 @@ wasm-bindgen = "*"
 [features]
 # the Noto fallback fonts (CJK, emoji and other scripts): a module of twice the size
 embedded-fonts = ["umbruch/embedded-fonts"]
+# umbruch's `GpuViewer` (Vello GPU through WebGL2), which the page uses with `?gpu`. Not in the deployed build.
+gpu = ["umbruch_wasm/gpu-output"]
 
 [workspace]
 exclude = ["umbruch"]

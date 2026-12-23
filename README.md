@@ -15,6 +15,7 @@ By default, no document leaves the machine.
     report), each with an example document
   - `app.js`, `index.html`, `style.css` – CodeMirror editor, **Style**/**Outline** sidebar, the preview
   - `viewer.js`, `viewer-worker.js` – the worker that lays the document out and paints its pages
+  - `gpu-viewer.js` – the same on the GPU, for `?gpu` (off by default)
   - `pipeline.js` – `build(workspace)`, the whole way from `main.md`, the style sheet and the files to the HTML
     document, the same in the page and in the command line
   - `citations.js`, `csl/` – citations and the bibliography with citeproc-js, the default style and locales
@@ -291,6 +292,11 @@ since Safari 16.4 (March 2023); an older one shows no preview. Only the part of 
 one page after the other, those in view first. The PDF is written only when you click Download, from the layout on
 screen. The preview is then not the PDF, so differences between the two painters show up here (`compare.html` lists
 them).
+
+`?gpu` paints with Vello GPU through WebGL2 instead (`gpu-viewer.js`, umbruch's `GpuViewer`). It is kept for
+comparison and off by default: the deployed build does not contain it. Build it with
+`scripts/build-viewer.sh /path/to/umbruch --features gpu`. It needs a canvas, so it runs on the main thread and typing
+stalls during a layout.
 
 The preview scrolls with the editor: every block of the Markdown carries `data-src-line` and `data-src-end` (the
 lines it came from), `CpuViewer.query` says where the layout put each one, and the line at the top of the editor

@@ -10,7 +10,7 @@ function version(publicDir) {
   const hash = crypto.createHash("sha256");
   for (const name of ["umbruch_wasm.js", "umbruch_wasm_bg.wasm", "version.json"]) hash.update(fs.readFileSync(path.join(from, name)));
   const dir = `v/umbruch-${hash.digest("hex").slice(0, 16)}`;
-  for (const file of ["app.js", "viewer-worker.js", "compare.js"]) {
+  for (const file of ["app.js", "viewer-worker.js", "gpu-viewer.js", "compare.js"]) {
     const at = path.join(publicDir, file);
     const text = fs.readFileSync(at, "utf8");
     if (!text.includes("./umbruch/")) throw new Error(`${file} does not name ./umbruch/`);

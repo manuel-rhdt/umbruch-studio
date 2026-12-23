@@ -633,7 +633,10 @@
   let pendingCompile = false;
   // umbruch runs as WebAssembly in a worker (viewer-worker.js): it lays the document out, and paints the pages from
   // that layout with Vello CPU. The PDF is made only when it is downloaded, from the same layout.
-  const viewer = HeliumViewer.create({ startWorker: () => new Worker("viewer-worker.js", { type: "module" }) });
+  // `?gpu` paints with Vello GPU instead, on this thread (gpu-viewer.js), if the build has it.
+  const viewer = new URLSearchParams(location.search).has("gpu")
+    ? HeliumGpuViewer.create()
+    : HeliumViewer.create({ startWorker: () => new Worker("viewer-worker.js", { type: "module" }) });
   let pageSizes = []; // [width, height] of every page of the loaded document, in CSS pixels at 100%
   let lastHtml = null; // what the viewer has loaded: to load it again if a later document crashes the renderer
   let loading = false; // a layout is under way: what is painted meanwhile would be of the old document
