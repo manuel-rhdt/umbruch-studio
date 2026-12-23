@@ -267,7 +267,7 @@ equivalent; figures come in as SVG or PNG.
 bytes and the warnings. The fonts are built into the module, and the browser build has no file system and no
 system fonts, so the output is the same on every machine and only `data:` URIs load (images, `@font-face`).
 The page runs it in a Web Worker, so typing does not stall while a long document is laid out. The worker loads the
-module on the first compile (about 17 MB, 6 MB compressed; the browser caches it), and is replaced if the engine
+module on the first compile (about 14 MB, 6 MB compressed; the browser caches it), and is replaced if the engine
 crashes or a request takes longer than 60 s.
 
 `scripts/build-viewer.sh /path/to/umbruch` builds the module of the page from a checkout of umbruch, which it does
