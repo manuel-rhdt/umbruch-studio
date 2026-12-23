@@ -298,6 +298,9 @@ comparison and off by default. The deployed site has it; a local build needs
 `scripts/build-viewer.sh /path/to/umbruch --features gpu`. It needs a canvas, so it runs on the main thread and typing
 stalls during a layout.
 
+If the document has warnings or errors, the toolbar of the preview shows how many, and a click lists them. Without any
+there is no button.
+
 The preview scrolls with the editor: every block of the Markdown carries `data-src-line` and `data-src-end` (the
 lines it came from), `CpuViewer.query` says where the layout put each one, and the line at the top of the editor
 is found in the preview by interpolating between the blocks around it. Scrolling the preview yourself stops it

@@ -75,3 +75,9 @@ test("the renderer's directory is named after its content", () => {
   assert.ok(fs.readFileSync(path.join(dir, "viewer-worker.js"), "utf8").includes(`./${to}/umbruch_wasm.js`));
   fs.rmSync(dir, { recursive: true });
 });
+
+test("a cross-reference to nothing is reported once, also from the abstract and a footnote", () => {
+  const { renderBody } = require("../public/markdown.js");
+  const { errors } = renderBody("---\nabstract: See @sec-gone and @sec-a.\n---\n\n# A {#sec-a}\n\n@sec-a, @eq-no, @eq-no.[^1]\n\n[^1]: And @fig-no.");
+  assert.deepEqual(errors, ["sec-gone", "eq-no", "fig-no"].map((id) => `cross-reference: no element has the id ${id}`));
+});

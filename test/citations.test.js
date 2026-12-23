@@ -79,7 +79,7 @@ test("note styles share numbering with native Markdown footnotes", async () => {
 test("ordinary Markdown keeps its syntax and unresolved citation clusters stay visible", async () => {
   const source = "`[@doe]` [@doe](https://example.test) \\[@doe] [@missing; @doe] @fig-image foo@doe.org";
   const { html, errors } = await render(source);
-  assert.deepEqual(errors, ["citation: unknown key @missing"]);
+  assert.deepEqual(errors, ["cross-reference: no element has the id fig-image", "citation: unknown key @missing"]);
   assert.match(html, /<code>\[@doe\]<\/code>/);
   assert.match(html, /<a href="https:\/\/example\.test">@doe<\/a>/);
   assert.match(html, /\[@doe\] \[@missing; @doe\]/);

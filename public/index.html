@@ -39,7 +39,6 @@
     <button id="save-reload">Reload</button>
     <button id="save-overwrite">Overwrite</button>
   </div>
-  <button class="notice font-notice" id="font-notice" hidden></button>
 
   <main class="workspace" id="workspace" data-layout="split">
     <aside class="side-panel" id="side-panel">
@@ -128,10 +127,6 @@
 
     <section class="pdf-pane" id="pdf-pane">
       <div class="pane-header pdf-toolbar">
-        <button class="icon-btn logs-btn" id="logs-btn" title="Logs and output" aria-label="Logs and output">
-          <svg viewBox="0 0 24 24"><path d="M4 5h16M4 10h16M4 15h10M4 20h7"/></svg>
-          <span class="badge" id="logs-badge" hidden></span>
-        </button>
         <button class="icon-btn" id="download" title="Download PDF" aria-label="Download PDF" disabled>
           <svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
         </button>
@@ -139,6 +134,10 @@
           <svg viewBox="0 0 24 24"><path d="M9 7H7a4 4 0 0 0 0 8h2M15 7h2a4 4 0 0 1 0 8h-2M8.5 11h7"/></svg>
         </button>
         <span class="compile-status" id="compile-status" role="status"></span>
+        <button class="problems-btn" id="logs-btn" title="Show the problems" aria-controls="logs" aria-expanded="false" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.5 20h19zM12 10v4.5M12 17.2v.1"/></svg>
+          <span id="logs-count"></span>
+        </button>
         <div class="zoom">
           <button class="icon-btn" id="zoom-out" aria-label="Zoom out">−</button>
           <select id="zoom-select" aria-label="Zoom">
@@ -168,8 +167,8 @@
         </div>
         <div class="logs" id="logs" hidden>
           <div class="logs-header">
-            <h2>Logs and output</h2>
-            <button class="icon-btn" id="logs-close" aria-label="Close logs">
+            <h2>Problems</h2>
+            <button class="icon-btn" id="logs-close" aria-label="Close the problems">
               <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
             </button>
           </div>
@@ -182,6 +181,7 @@
       </div>
     </section>
   </main>
+  <button class="notice font-notice" id="font-notice" hidden></button>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/meta.min.js"></script>

@@ -17,5 +17,7 @@
     "fig-box": "div",
     "tbl-values": "div"
   },
-  "errors": []
+  "errors": [
+    "cross-reference: no element has the id fig-missing"
+  ]
 }

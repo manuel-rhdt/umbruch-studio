@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { create } = require("../public/viewer.js");
+const { missingCharacters } = require("../public/log-parse.js");
 
 // a worker that answers with what `answer` returns, or not at all if that is undefined
 function fake(answer) {
@@ -75,6 +76,7 @@ test("CpuViewer: lays out, paints opaque regions, finds blocks, and writes the P
     div { width: 50px; height: 40px; background: #f00 }</style><div data-src-line="3">x</div><p style="break-before: page">y</p>`;
   assert.equal(viewer.load(html), 2);
   assert.match(viewer.log, /foo/);
+  assert.deepEqual(missingCharacters(viewer.log), []);
   assert.deepEqual([...viewer.page_size(0)], [200, 100]);
   const [block] = viewer.query("[data-src-line]", ["data-src-line"], false);
   assert.equal(block.attributes["data-src-line"], "3");
@@ -91,5 +93,8 @@ test("CpuViewer: lays out, paints opaque regions, finds blocks, and writes the P
   assert.throws(() => viewer.render_region(0, 0, 0, 0, 10, 10), /scale/);
   assert.equal(Buffer.from(viewer.pdf()).subarray(0, 5).toString(), "%PDF-");
   assert.ok(viewer.render_region(1, 1, 0, 0, 10, 10).length, "still there after the PDF");
+
+  viewer.load("<p>\u4e2d</p>");
+  assert.deepEqual(missingCharacters(viewer.log), ["U+4E2D '\u4e2d'"]);
   viewer.free();
 });
