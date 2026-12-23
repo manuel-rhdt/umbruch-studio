@@ -1,4 +1,5 @@
-// Export and import of the document: main.md, style.css, settings.json, or all of it in one file.
+// Export and import of the document. A project is a folder (exported as a .zip): main.md, style.css (the template),
+// custom.css, settings.json and assets/. The single .json file with all of it is only read.
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
   else root.HeliumWorkspace = factory();
@@ -29,6 +30,33 @@
     "workspace.json": serialize(doc),
   });
 
+  // the files of the project folder: [{ name, data }]; `assets` is [{ path, data }]
+  function projectFiles(doc, assets = []) {
+    const { customCss, ...rest } = settings(doc);
+    return [
+      { name: "main.md", data: doc.source },
+      { name: "style.css", data: doc.template },
+      ...(customCss?.trim() ? [{ name: "custom.css", data: customCss }] : []),
+      { name: "settings.json", data: `${JSON.stringify(rest, null, 2)}\n` },
+      ...assets.map(({ path, data }) => ({ name: path, data })),
+    ];
+  }
+
+  // The project in the files of a .zip, whether its files are at the top or in a folder:
+  // { changes, assets: [{ path, data }] }
+  function openProject(entries) {
+    const main = entries.filter(({ name }) => /(^|\/)main\.md$/.test(name) && !name.startsWith("__MACOSX/"))
+      .sort((a, b) => a.name.split("/").length - b.name.split("/").length)[0];
+    if (!main) throw new Error("the .zip file has no main.md, so it is not a project");
+    const folder = main.name.slice(0, -"main.md".length);
+    const inside = entries.filter(({ name }) => name.startsWith(folder)).map(({ name, data }) => ({ name: name.slice(folder.length), data }));
+    const texts = ["main.md", "style.css", "settings.json", "custom.css"].flatMap((name) =>
+      inside.filter((entry) => entry.name === name).map(({ data }) => ({ name, text: new TextDecoder().decode(data) })));
+    const assets = inside.filter(({ name }) => name.startsWith("assets/") && !name.split("/").pop().startsWith("."))
+      .map(({ name, data }) => ({ path: name, data }));
+    return { changes: parse(texts), assets };
+  }
+
   // The changes to the document that importing the files makes; throws on a file that cannot be read.
   function parse(list, { cssAsCustom = false } = {}) {
     const changes = {};
@@ -36,6 +64,7 @@
     const legacyStyle = cssAsCustom && list.some(({ name }) => /^settings\.json$/i.test(name));
     for (const { name, text } of list) {
       if (/\.(md|markdown|qmd|txt)$/i.test(name)) changes.source = text;
+      else if (/^custom\.css$/i.test(name)) changes.customCss = text;
       else if (/\.css$/i.test(name)) changes[cssAsCustom && !(legacyStyle && /^style\.css$/i.test(name)) ? "customCss" : "template"] = text;
       else if (/\.json$/i.test(name)) {
         let data;
@@ -59,10 +88,10 @@
           }
           changes.assets = data.assets;
         }
-      } else throw new Error(`${name}: only .md, .css and .json files can be imported`);
+      } else throw new Error(`${name}: only .zip, .md, .css and .json files can be imported`);
     }
     return changes;
   }
 
-  return { serialize, files, parse };
+  return { serialize, files, projectFiles, openProject, parse };
 });

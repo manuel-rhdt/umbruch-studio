@@ -6,6 +6,7 @@
   (root.HELIUM_TEMPLATES ??= []).push({
     id: "letter",
     name: "Letter (DIN 5008)",
+    description: "A letter for a window envelope. Its options hold the sender; the front matter holds the recipient, the date and the subject.",
     css: String.raw`/* @settings
 name: Sender
 id: sender

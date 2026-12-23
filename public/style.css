@@ -242,7 +242,6 @@ svg {
 }
 .side-body[hidden] { display: none; }
 .template-controls { border: 0; margin: 0; padding: 0; min-width: 0; }
-.template-controls:disabled { opacity: .55; }
 .side-note { margin: 10px 12px 6px; font-size: 12px; color: var(--muted); }
 .workspace-file-list { margin: 0; padding: 0; list-style: none; }
 .workspace-file-list li { padding: 8px 12px; border-bottom: 1px solid var(--panel-border); }
@@ -285,8 +284,76 @@ svg {
 .control input.unset { opacity: 0.35; }
 .unset-button { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0 2px; font-size: 14px; line-height: 1; }
 .control .slider-value { min-width: 40px; text-align: right; }
-.template-picker { padding-top: 10px; font-weight: 700; }
-.template-picker select { max-width: 160px; }
+.input-format { padding-top: 10px; padding-bottom: 10px; }
+.control.input-format select { max-width: 170px; }
+.side-heading {
+  margin: 0;
+  padding: 14px 12px 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.template-controls > .side-heading, .side-heading-row { border-top: 1px solid var(--panel-border); }
+.template-controls > .side-heading + .side-note { margin-top: 0; }
+.side-heading-row { display: flex; align-items: center; justify-content: space-between; }
+.link-btn { margin: 6px 12px 0; padding: 2px 0; border: 0; background: none; color: var(--muted); font-size: 12px; text-decoration: underline; cursor: pointer; }
+.link-btn:hover { color: var(--text); }
+
+/* the template of the document in the sidebar, and the templates in the chooser */
+.template-card {
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.template-card:hover { background: var(--pane-header-bg); }
+.template-card img { background: #fff; border: 1px solid var(--panel-border); }
+.template-card strong, .template-card small { display: block; }
+.template-card small { margin-top: 2px; font-size: 12px; line-height: 1.35; color: var(--muted); }
+.template-card.current { display: flex; gap: 10px; width: calc(100% - 24px); margin: 0 12px 12px; padding: 8px; }
+.template-card.current img { flex: none; }
+.template-change { display: block; margin-top: 6px; font-size: 12px; text-decoration: underline; }
+.template-dialog {
+  width: min(780px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 18px;
+  color: var(--text);
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+}
+.template-dialog::backdrop { background: rgb(0 0 0 / 45%); }
+.template-dialog h2 { margin: 0; font-size: 18px; }
+.template-dialog p { margin: 6px 0 14px; color: var(--muted); }
+.template-dialog form { display: flex; justify-content: flex-end; margin-top: 14px; }
+.template-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.template-grid .template-card { padding: 10px; display: flex; flex-direction: column; justify-content: flex-start; }
+.template-grid .template-card img { width: 100%; height: auto; margin-bottom: 8px; }
+.template-grid .template-card[aria-current] { outline: 2px solid var(--accent); outline-offset: -1px; }
+
+/* the settings of the editor itself, a menu in its header: they are not part of the document */
+.editor-settings { position: relative; margin-left: auto; flex: none; }
+.editor-settings summary { padding: 4px 8px; border-radius: 4px; list-style: none; color: var(--muted); cursor: pointer; }
+.editor-settings summary::-webkit-details-marker { display: none; }
+.editor-settings summary:hover, .editor-settings[open] summary { background: var(--panel-border); color: var(--text); }
+.popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 25;
+  width: 250px;
+  padding: 10px 0;
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+}
+.popover h2 { margin: 0 12px; font-size: 14px; }
+.popover p { margin: 2px 12px 8px; font-size: 12px; color: var(--muted); }
 .side-body summary .unset-button { float: right; margin-left: 4px; font-size: 13px; }
 .add-property { margin: 6px 12px 10px; max-width: calc(100% - 24px); }
 .new-style { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px; }

@@ -229,8 +229,10 @@
     return out + css.slice(at);
   }
 
-  // The style sheet and the classes of <body> for a template and the values of its settings.
-  function build(template, values) {
+  // The style sheet and the classes of <body> for a template and the values of its settings. For the custom CSS,
+  // `inherited` are the template's variables (for @page), and the rules of the styles made in the sidebar come
+  // first, so that what is written by hand wins.
+  function build(template, values, { inherited = {}, rulesFirst = false } = {}) {
     const { sections } = parseTemplate(template);
     const resolved = resolve(sections, values);
     const variables = {};
@@ -259,12 +261,12 @@
     const declarations = Object.entries(variables).map(([name, value]) => `  --${name}: ${value};`);
     // the @settings comments are for the sidebar; the document does not need them
     const sheet = String(template).replace(/\/\*\s*@settings\b[\s\S]*?\*\/\n?/g, "");
-    const css = `${fillPageRules(sheet, variables).trimStart().trimEnd()}\n${
-      groupRules.length ? `\n${groupRules.join("\n")}` : ""
-    }${
+    const rules = groupRules.join("\n");
+    const text = fillPageRules(sheet, { ...inherited, ...variables }).trim();
+    const css = `${rulesFirst ? [rules, text].filter(Boolean).join("\n") : `${text}\n${rules && `\n${rules}`}`}${
       declarations.length ? `\n/* the values of the settings */\n:root {\n${declarations.join("\n")}\n}\n` : ""
     }`;
-    return { css, classes };
+    return { css, classes, variables };
   }
 
   const escapeHtml = (text) =>
@@ -316,12 +318,14 @@ body main .bibliography > h2 { counter-increment: none; }
 body main .bibliography > h2::before { content: none; }
 `;
 
-  function documentParts(bodyHtml, template, values, title, lang, stylesheetHref, extraCss = "") {
-    const { css, classes } = build(template, values);
+  function documentParts(bodyHtml, template, values, title, lang, stylesheetHref, extraCss = "", customCss = "") {
+    const { css, classes, variables } = build(template, values);
+    const custom = build(customCss, values, { inherited: variables, rulesFirst: true });
+    classes.push(...custom.classes);
     const defaults = (bodyHtml.includes('class="footnote"') ? footnoteCss : "") +
       (bodyHtml.includes('class="syntax-') ? syntaxCss : "") +
       (bodyHtml.includes('class="csl-bib-body') ? cslCss : "");
-    const stylesheet = defaults + css + extraCss;
+    const stylesheet = defaults + css + extraCss + custom.css;
     // Keep an inline option for the WASM renderer, which has no local stylesheet files.
     const styleTag = stylesheetHref ? `<link rel="stylesheet" href="${escapeHtml(stylesheetHref)}">`
       : `<style>\n${stylesheet.replace(/<\/(style)/gi, "<\\/$1")}</style>`;

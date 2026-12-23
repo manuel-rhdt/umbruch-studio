@@ -1,7 +1,8 @@
 // User-defined styles ("environments"): a CSS class whose text properties the user sets, for use as
 // `::: {.note}` (a block) or `[text]{.note}` (a span) in the Markdown.
 //
-// A style is a `use: text-style` block of the style sheet (see style-groups.js) that is marked `custom: true`:
+// The styles are kept in the custom CSS, not in the template, so they stay when the template changes. A style is
+// a `use: text-style` block (see style-groups.js) that is marked `custom: true`:
 //
 //   /* @settings
 //   name: "Note"
@@ -69,21 +70,22 @@ only: ${JSON.stringify(ordered)}
 
   const replaceBlock = (css, style, text) => css.slice(0, style.start) + text + css.slice(style.end);
 
-  // Adds a style without properties. Returns { css, id, cls }, or { error }.
-  function add(css, name) {
+  // Adds a style without properties. Returns { css, id, cls }, or { error }. `template` is the style sheet of the
+  // template, whose classes are not taken either.
+  function add(css, name, template = "") {
     const clean = cleanName(name);
     if (!clean) return { error: "Give the style a name." };
     const existing = list(css);
     const base = slug(clean);
     // a class that the style sheet already uses (the built-in `note` or `theorem`, say) would change it
     const taken = (name) =>
-      existing.some((style) => style.cls === name) || new RegExp(`\\.${name}(?![\\w-])`).test(css);
+      existing.some((style) => style.cls === name) || new RegExp(`\\.${name}(?![\\w-])`).test(`${css}\n${template}`);
     let cls = base;
     if (taken(cls)) cls = `${base}-style`;
     for (let n = 2; taken(cls); n++) cls = `${base}-style-${n}`;
     const id = `style-${cls}`;
     const text = block({ id, name: clean, cls, keys: [] });
-    return { css: `${String(css).replace(/\s*$/, "")}\n\n${text}`, id, cls };
+    return { css: `${String(css).trimEnd()}\n\n${text}`.trimStart(), id, cls };
   }
 
   const find = (css, id) => list(css).find((style) => style.id === id);
@@ -107,5 +109,18 @@ only: ${JSON.stringify(ordered)}
     return !before ? after : after ? `${before}\n\n${after}` : `${before}\n`;
   }
 
-  return { KEYS, TITLES, list, add, setKeys, rename, remove };
+  // Styles used to be appended to the template. Moves them to the custom CSS: { template, customCss }.
+  // `known` are the templates that the rest is compared with, to get back exactly the one it was.
+  function separate(template, customCss = "", known = []) {
+    const styles = list(template);
+    if (!styles.length) return { template, customCss };
+    const blocks = styles.map(({ start, end }) => template.slice(start, end).trimEnd());
+    const rest = styles.reduce((css, { id }) => remove(css, id), template);
+    return {
+      template: known.find((css) => css.trim() === rest.trim()) ?? rest,
+      customCss: `${blocks.join("\n\n")}\n${customCss.trim() ? `\n${customCss}` : ""}`,
+    };
+  }
+
+  return { KEYS, TITLES, list, add, setKeys, rename, remove, separate };
 });

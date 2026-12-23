@@ -263,5 +263,5 @@ header .abstract {
 }
 ` + (root.HELIUM_BLOCKS_CSS ?? "");
   // first in the list of templates (public/templates/*.js add the others)
-  (root.HELIUM_TEMPLATES ??= []).unshift({ id: "default", name: "Default", css: root.HELIUM_DEFAULT_TEMPLATE });
+  (root.HELIUM_TEMPLATES ??= []).unshift({ id: "default", name: "Default", description: "A plain document in one column, with options for every kind of text.", css: root.HELIUM_DEFAULT_TEMPLATE });
 })(typeof self !== "undefined" ? self : globalThis);

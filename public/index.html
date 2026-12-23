@@ -48,33 +48,29 @@
         <button data-side-tab="files" role="tab">Files</button>
       </div>
       <div class="side-body" id="style-panel">
-        <label class="control">
-          <span>Editor font</span>
-          <span class="field"><select id="editor-font">
-            <option value="geist">Geist Mono</option>
-            <option value="recursive">Recursive Mono</option>
-            <option value="lisnoti">Lisnoti Code</option>
+        <label class="control input-format">
+          <span>Input</span>
+          <span class="field"><select id="input-format">
+            <option value="markdown">Markdown</option>
+            <option value="fragment">HTML in a template</option>
+            <option value="complete">Complete HTML</option>
           </select></span>
         </label>
-        <label class="control">
-          <span>Markdown preprocessing</span>
-          <span class="field"><input id="markdown-preprocessing" type="checkbox" checked></span>
-        </label>
-        <label class="control">
-          <span>Complete HTML document</span>
-          <span class="field"><input id="complete-html" type="checkbox"></span>
-        </label>
-        <p class="side-note" id="input-description">Content is placed in the selected template.</p>
+        <p class="side-note" id="input-description" hidden>The HTML is sent directly to Umbruch, without a template, options or custom CSS.</p>
         <fieldset id="template-controls" class="template-controls">
-        <label class="control template-picker">
-          <span>Template</span>
-          <span class="field"><select id="template-select"></select></span>
-        </label>
-        <p class="side-note">The template provides the settings below. Add your own styles here, or write additional rules in Custom CSS above the editor.</p>
-        <div id="style-controls"></div>
-        <div class="reset-row">
-          <button class="reset-btn" id="reset-style" title="Reset sidebar settings; custom CSS is unchanged">Reset values</button>
-        </div>
+          <h2 class="side-heading">Template</h2>
+          <button class="template-card current" id="template-button" type="button" aria-haspopup="dialog">
+            <img id="template-image" alt="" width="60" height="85">
+            <span><strong id="template-name"></strong><small id="template-description"></small><span class="template-change">Change…</span></span>
+          </button>
+          <div class="side-heading-row">
+            <h2 class="side-heading">Template options</h2>
+            <button class="link-btn" id="reset-style" type="button" title="Set all options of the template back to their defaults">Reset</button>
+          </div>
+          <div id="style-controls"></div>
+          <h2 class="side-heading">Your styles</h2>
+          <p class="side-note">For passages that you mark in the text. They stay when you change the template.</p>
+          <div id="own-styles"></div>
         </fieldset>
       </div>
       <div class="side-body" id="outline-panel" hidden>
@@ -96,15 +92,12 @@
       <div class="side-files">
         <select id="export-select" aria-label="Export">
           <option value="">Export…</option>
-          <option value="workspace.json">Everything (.json)</option>
-          <option value="main.md">main.md</option>
-          <option value="custom.css">Custom CSS (.css)</option>
-          <option value="settings.json">settings.json</option>
-          <option value="document.html">HTML (.html)</option>
-          <option value="document.css">HTML stylesheet (.css)</option>
+          <option value="project">Project (.zip)</option>
+          <option value="html">HTML and CSS (.zip)</option>
+          <option value="markdown">Markdown (.md)</option>
         </select>
         <button class="reset-btn" id="import-btn">Import…</button>
-        <input type="file" id="import-input" accept=".md,.markdown,.qmd,.txt,.css,.json" multiple hidden>
+        <input type="file" id="import-input" accept=".zip,.md,.markdown,.qmd,.txt,.css,.json" multiple hidden>
       </div>
     </aside>
 
@@ -113,10 +106,25 @@
         <span class="tab active" id="source-tab">main.md</span>
         <div class="source-switch" role="group" aria-label="Source view">
           <button data-source="markdown" class="active" title="Edit document content">Content</button>
-          <button data-source="custom-css" title="Write CSS applied after the template styles">Custom CSS</button>
+          <button data-source="custom-css" title="Your own rules and styles, applied after the template">Custom CSS</button>
           <button data-source="html" title="View the generated HTML (read-only)">Generated HTML</button>
         </div>
         <span class="pane-hint" id="source-hint"></span>
+        <details class="editor-settings" id="editor-settings">
+          <summary title="Editor settings" aria-label="Editor settings">Aa</summary>
+          <div class="popover">
+            <h2>Editor settings</h2>
+            <p>Only for you, in this browser. They do not change the document.</p>
+            <label class="control">
+              <span>Font</span>
+              <span class="field"><select id="editor-font">
+                <option value="geist">Geist Mono</option>
+                <option value="recursive">Recursive Mono</option>
+                <option value="lisnoti">Lisnoti Code</option>
+              </select></span>
+            </label>
+          </div>
+        </details>
       </div>
       <div class="editor-host" id="editor-host"></div>
     </section>
@@ -181,6 +189,13 @@
       </div>
     </section>
   </main>
+
+  <dialog class="template-dialog" id="template-dialog" aria-labelledby="template-dialog-title">
+    <h2 id="template-dialog-title">Choose a template</h2>
+    <p>A template sets the look of the whole document, like a LaTeX document class, and brings its own options. Your text, your styles and your custom CSS stay.</p>
+    <div class="template-grid" id="template-grid"></div>
+    <form method="dialog"><button class="reset-btn">Cancel</button></form>
+  </dialog>
   <button class="notice font-notice" id="font-notice" hidden></button>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
@@ -222,6 +237,7 @@
   <script src="editor-markdown.js"></script>
   <script src="plain-editor.js"></script>
   <script src="storage.js"></script>
+  <script src="zip.js"></script>
   <script src="workspace.js"></script>
   <script src="workspace-assets.js"></script>
   <script src="pipeline.js"></script>

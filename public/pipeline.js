@@ -5,6 +5,7 @@
 //
 //   source        the Markdown of main.md, with its front matter
 //   template      the style sheet (style.css) with its @settings
+//   customCss     the custom CSS, with the styles made in the sidebar
 //   styleValues   the values chosen for those settings
 //   files         the workspace files as a Map from path (`assets/refs.bib`) to { contents }, the file
 //                 as base64 (the form the page keeps them in, see workspace-assets.js)
@@ -108,7 +109,7 @@
   // `css: [assets/print.css]`: the style sheets of the document, appended after the base style sheet in order.
   // A relative `url(...)` of a sheet is read from the folder of that sheet and embedded when it is an image
   // of the workspace (the renderer takes no other files, see "Later" in the README).
-  function documentCss(meta, files, errors, references) {
+  function documentCss(meta, files, errors, references, imageUrl) {
     const read = textReader(files);
     let css = "";
     for (const entry of listOf(meta.css)) {
@@ -136,7 +137,7 @@
         } catch {
           return whole;
         }
-        const data = assets.imageUrl(target, files);
+        const data = imageUrl(target);
         references.push({ path: target, kind: "css url", found: files.has(target) });
         if (!files.has(target)) errors.push(`${path}: ${src} not found`);
         return data ? `url("${data}")` : whole;
@@ -147,6 +148,7 @@
   }
 
   // `options.stylesheetHref` links the style sheet instead of embedding it (the HTML export),
+  // `options.linkFiles` links the images of the workspace instead of embedding them (the same),
   // `options.sourceLines` marks the blocks with their source lines (the GPU preview), and
   // `options.citationLoaders` replaces how citeproc-js, BibTeX and the CSL files are loaded (Node).
   // The problems of the document (front matter that is not valid YAML, citations) are returned as `errors`.
@@ -157,9 +159,13 @@
 ${source}
 </main>
 `, template, { ...styleValues },
-        name, "en", options.stylesheetHref, customCss);
+        name, "en", options.stylesheetHref, "", customCss);
       return { ...output, errors: [], references: [] };
     }
+    const imageUrl = (src) => {
+      const url = assets.imageUrl(src, files);
+      return url && options.linkFiles ? assets.href(decodeURIComponent(src).replace(/^\.\//, "")) : url;
+    };
     const frontMatter = markdown.splitFrontMatter(source);
     applyDefaults(frontMatter, files);
     let citations;
@@ -177,7 +183,7 @@ ${source}
       citations,
       sourceLines: Boolean(options.sourceLines),
       resolveImage: (src) => {
-        const url = assets.imageUrl(src, files);
+        const url = imageUrl(src);
         if (LOCAL(src)) {
           let path = src;
           try {
@@ -193,7 +199,7 @@ ${source}
     const { meta } = parts.model;
     const errors = [...parts.errors];
     const html = shell(parts, meta, files, errors);
-    const extraCss = documentCss(meta, files, errors, references) + "\n" + customCss;
+    const extraCss = documentCss(meta, files, errors, references, imageUrl) + "\n";
     for (const [kind, entries] of [["template", listOf(meta.template)], ["defaults", listOf(frontMatter.defaultsUsed)],
       ["bibliography", listOf(meta.bibliography)], ["csl", listOf(meta.csl)]]) {
       for (const entry of entries) {
@@ -202,7 +208,7 @@ ${source}
       }
     }
     const lang = typeof meta.lang === "string" && /^[A-Za-z]{2,3}(-[A-Za-z0-9]+)*$/.test(meta.lang) ? meta.lang : "en";
-    const output = styles.documentParts(html, template, { ...styleValues }, documentTitle(meta, source, name), lang, options.stylesheetHref, extraCss);
+    const output = styles.documentParts(html, template, { ...styleValues }, documentTitle(meta, source, name), lang, options.stylesheetHref, extraCss, customCss);
     const unique = dedupe(references);
     for (const { path, kind, found } of unique) if (kind === "image" && !found) errors.push(`image: ${path} not found`);
     return { ...output, errors, references: unique };

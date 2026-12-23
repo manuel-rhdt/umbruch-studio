@@ -70,3 +70,29 @@ test("a class that the style sheet already uses is not taken for a new style", (
   assert.equal(Custom.add(css, "Tip").cls, "tip", ".tip-style does not make .tip taken");
   assert.equal(Custom.add(css, "Tip Style").cls, "tip-style-style");
 });
+
+test("styles in the custom CSS are applied, and rules written by hand win over them", () => {
+  let css = Custom.add("@page { margin: var(--gap); }\n.note { color: blue; }", "Quote", ".quote { color: red; }").css;
+  assert.equal(Custom.list(css)[0].cls, "quote-style", "a class of the template is taken");
+  css = Custom.setKeys(css, "style-quote-style", ["size"]);
+  const template = "/* @settings\nname: P\nid: p\nsettings:\n  - { id: gap, title: Gap, type: variable-number, default: 7, format: mm }\n*/\np { margin: 0; }";
+  const { css: built } = styles.documentParts("", template, { "style-quote-style-size": 0.9 }, "t", "en", "x.css", "", css);
+  assert.match(built, /@page \{ margin: 7mm; \}/, "the options of the template are filled into @page");
+  assert.ok(built.indexOf("p { margin: 0; }") < built.indexOf(".quote-style {\n  font-size: 0.9em;"));
+  assert.ok(built.indexOf(".quote-style {") < built.indexOf(".note { color: blue; }"));
+  assert.doesNotMatch(built, /@settings/);
+});
+
+test("a setting that the custom CSS declares puts its class on the body", () => {
+  const { html } = styles.documentParts("", "", {}, "t", "en", undefined, "", "/* @settings\nname: M\nid: m\nsettings:\n  - { id: wide, title: W, type: class-toggle, default: true }\n*/\n");
+  assert.match(html, /<body class="wide">/);
+});
+
+test("styles from an older document move from the template to the custom CSS", () => {
+  const old = Custom.setKeys(Custom.add(Custom.add(BASE, "A").css, "B").css, "style-b", ["size"]);
+  const { template, customCss } = Custom.separate(old, "p { color: red }", [BASE]);
+  assert.equal(template, BASE);
+  assert.deepEqual(Custom.list(customCss).map(({ cls, keys }) => [cls, keys]), [["a", []], ["b", ["size"]]]);
+  assert.ok(customCss.endsWith("p { color: red }"));
+  assert.deepEqual(Custom.separate(BASE, "x", [BASE]), { template: BASE, customCss: "x" });
+});

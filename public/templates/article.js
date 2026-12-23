@@ -5,6 +5,7 @@
   (root.HELIUM_TEMPLATES ??= []).push({
     id: "article",
     name: "Article (two columns)",
+    description: "A scientific article in one to three columns, with authors, affiliations and an abstract across the page.",
     css: String.raw`/* @settings
 name: Layout
 id: layout
