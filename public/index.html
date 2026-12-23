@@ -4,10 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>Umbruch Studio</title>
+  <meta name="description" content="Write Markdown with TeX math, citations and cross-references, and get a typeset PDF. The layout engine runs in your browser.">
+  <meta property="og:title" content="Umbruch Studio">
+  <meta property="og:description" content="Write Markdown with TeX math, citations and cross-references, and get a typeset PDF. The layout engine runs in your browser.">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23138a07'/><text x='16' y='22' font-family='sans-serif' font-weight='700' font-size='16' text-anchor='middle' fill='white'>U</text></svg>">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Geist+Mono:wght@400;500;700&family=Lato:wght@400;700&family=Recursive:MONO,wght@1,400;1,700&display=swap">
-  <link rel="stylesheet" href="https://lisnoti.com/lisnoti-code.css">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -16,14 +18,15 @@
       <button class="icon-btn" id="toggle-sidebar" title="Toggle sidebar" aria-label="Toggle sidebar">
         <svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
       </button>
-      <a class="brand" href="/" title="Umbruch Studio">
+      <button class="brand" id="brand" type="button" title="About Umbruch Studio" aria-label="About Umbruch Studio" aria-haspopup="dialog">
         <span class="brand-mark">U</span>
         <span class="brand-name">Umbruch Studio</span>
-      </a>
+      </button>
     </div>
     <input class="project-name" id="project-name" value="Untitled Document" spellcheck="false" aria-label="Project name">
     <div class="toolbar-right">
       <a class="umbruch-version" id="umbruch-version" target="_blank" rel="noopener" title="The version of the typesetter" hidden></a>
+      <button class="toolbar-btn" id="about-btn" title="What this is and how it works" aria-haspopup="dialog">About</button>
       <button class="toolbar-btn" id="reset-doc" title="Replace the editor contents with the example document">Example</button>
       <div class="layout-switch" role="group" aria-label="Layout">
         <button data-layout="editor" title="Editor only">Editor</button>
@@ -95,6 +98,7 @@
         </select>
         <button class="reset-btn" id="import-btn">Import…</button>
         <input type="file" id="import-input" accept=".zip,.md,.markdown,.qmd,.txt,.css,.json" multiple hidden>
+        <button class="link-btn" id="about-link" type="button" aria-haspopup="dialog">About Umbruch Studio</button>
       </div>
     </aside>
 
@@ -192,6 +196,53 @@
     <p>A template sets the look of the whole document, like a LaTeX document class, and brings its own options. Your text and your custom CSS stay.</p>
     <div class="template-grid" id="template-grid"></div>
     <form method="dialog"><button class="reset-btn">Cancel</button></form>
+  </dialog>
+
+  <dialog class="about-dialog" id="about-dialog" aria-labelledby="about-title">
+    <form method="dialog"><button class="icon-btn" aria-label="Close">
+      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button></form>
+    <h2 id="about-title">Umbruch Studio</h2>
+    <p>Write Markdown with TeX math, citations and cross-references, and get a typeset PDF. Everything is laid out in your browser. There is no account and nothing to install.</p>
+
+    <h3>Why</h3>
+    <p>LaTeX and Typst set good pages from languages of their own. Here the document is HTML and its design is CSS, so what you know from the web carries over, and a template is a style sheet. Browsers print HTML, but without footnotes, page floats or a bibliography. <a href="https://github.com/manuel-rhdt/umbruch" target="_blank" rel="noopener">Umbruch</a>, the layout engine behind this page, has the first two, and the Studio adds the third.</p>
+
+    <h3>How it works</h3>
+    <ol>
+      <li><b>Markdown to HTML.</b> <a href="https://github.com/markdown-it/markdown-it" target="_blank" rel="noopener">markdown-it</a> reads the text, <a href="https://temml.org" target="_blank" rel="noopener">Temml</a> turns TeX math into MathML, and <a href="https://github.com/Juris-M/citeproc-js" target="_blank" rel="noopener">citeproc-js</a> formats the citations. <b>Generated HTML</b> shows the result.</li>
+      <li><b>HTML to pages.</b> Umbruch is written in Rust and runs here as WebAssembly. It chooses the line breaks of a whole paragraph together, as TeX does (Knuth and Plass), and the page breaks of the whole document together. It also sets the math, footnotes, columns and floats.</li>
+      <li><b>Pages to preview and PDF.</b> Both come from the same layout. The PDF has real text, links and tags for screen readers.</li>
+    </ol>
+    <p>The same engine is a <a href="https://github.com/manuel-rhdt/umbruch#install" target="_blank" rel="noopener">command-line program and a Python package</a>, and an exported project can be built outside the browser.</p>
+
+    <h3>Limits</h3>
+    <ul>
+      <li>Your document is stored only in this browser, which may clear it: Safari does after about a week without a visit. <b>Export → Project</b> saves a copy.</li>
+      <li>It reads TeX math, not LaTeX documents. There is no TikZ; figures are SVG, PNG or JPEG files.</li>
+      <li>The built-in fonts cover Latin, Greek, Cyrillic and math, but not Chinese, Japanese, Korean, Arabic or emoji.</li>
+      <li>Umbruch supports <a href="https://github.com/manuel-rhdt/umbruch/blob/master/docs/features.md" target="_blank" rel="noopener">much of CSS</a>, not all of it.</li>
+      <li>Exported HTML shows no numbers in cross-references, because browsers lack the CSS for them.</li>
+      <li>There is no collaborative editing.</li>
+    </ul>
+
+    <h3>Planned</h3>
+    <ul>
+      <li>Open projects from GitHub and commit changes to them. Most of this is written, but it is not switched on yet.</li>
+      <li>Templates that bring their own HTML, for example for the title block.</li>
+      <li>Fonts for more scripts, loaded when a document needs them.</li>
+      <li>Reference numbers in exported HTML.</li>
+    </ul>
+
+    <h3>Privacy</h3>
+    <p>Your text and files are not sent anywhere. The page loads fonts and libraries from Google Fonts, jsDelivr and cdnjs, and its host, Cloudflare, counts visits.</p>
+
+    <p class="about-links">
+      <a href="https://github.com/manuel-rhdt/umbruch-studio" target="_blank" rel="noopener">Source code</a>
+      <a href="https://github.com/manuel-rhdt/umbruch-studio/issues" target="_blank" rel="noopener">Report a problem</a>
+      <a id="about-version" target="_blank" rel="noopener" hidden></a>
+      <span>MIT licence</span>
+    </p>
   </dialog>
   <button class="notice font-notice" id="font-notice" hidden></button>
 

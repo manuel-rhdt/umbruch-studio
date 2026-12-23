@@ -311,8 +311,8 @@
 :where(.csl-hanging-indent) > .csl-entry { padding-left: 2em; text-indent: -2em; }
 :where(.csl-align-flush, .csl-align-margin) .csl-left-margin { display: inline-block; width: var(--csl-label-width, 2ch); }
 :where(.csl-align-flush, .csl-align-margin) .csl-right-inline { display: inline; }
-body main .bibliography > h2 { counter-increment: none; }
-body main .bibliography > h2::before { content: none; }
+body main .bibliography.bibliography > h2 { counter-increment: none; }
+body main .bibliography.bibliography > h2::before { content: none; }
 `;
 
   function documentParts(bodyHtml, template, values, title, lang, stylesheetHref, extraCss = "") {

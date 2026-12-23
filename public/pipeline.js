@@ -10,7 +10,7 @@
 //   files         the workspace files as a Map from path (`assets/refs.bib`) to { contents }, the file
 //                 as base64 (the form the page keeps them in, see workspace-assets.js)
 //
-// The stages are those of the README: the Markdown stage (markdown.js: { body_html, model }), the citations
+// The stages are those of docs/pipeline.md: the Markdown stage (markdown.js: { body_html, model }), the citations
 // (citations.js), and the document and its style sheet (styles.js).
 (function (root, factory) {
   if (typeof module === "object" && module.exports) {
@@ -108,7 +108,7 @@
 
   // `css: [assets/print.css]`: the style sheets of the document, appended after the base style sheet in order.
   // A relative `url(...)` of a sheet is read from the folder of that sheet and embedded when it is an image
-  // of the workspace (the renderer takes no other files, see "Later" in the README).
+  // of the workspace (the renderer takes no other files, see "Later" in docs/pipeline.md).
   function documentCss(meta, files, errors, references, imageUrl) {
     const read = textReader(files);
     let css = "";

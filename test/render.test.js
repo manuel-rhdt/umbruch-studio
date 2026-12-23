@@ -117,14 +117,17 @@ test("the example of every template renders without warnings", needsWasm, async 
   require("../public/example.js");
   require("../public/default-template.js");
   for (const file of ["letter", "article", "report"]) require(`../public/templates/${file}.js`);
-  const markdown = require("../public/markdown.js");
-  const styles = require("../public/styles.js");
+  const assets = require("../public/workspace-assets.js");
+  const pipeline = require("../public/pipeline.js");
+  const { citationLoaders } = require("../scripts/helium.js");
   for (const template of globalThis.HELIUM_TEMPLATES) {
-    const source = template.example ?? global.window.HELIUM_EXAMPLE;
-    const doc = markdown.renderDocument(source);
+    const files = new Map((await assets.fromTexts(template.files)).map((file) => [file.path, file]));
+    const doc = await pipeline.build({ source: template.example ?? global.window.HELIUM_EXAMPLE, name: template.name,
+      template: template.css, styleValues: {}, files }, { citationLoaders });
     assert.deepEqual(doc.errors, [], template.id);
-    const html = styles.buildDocument(doc.html, template.css, {}, template.name, doc.meta.lang);
-    const { pdf, error, log } = await render(html);
+    assert.deepEqual(doc.references.filter(({ found }) => !found), [], template.id);
+    assert.deepEqual([...files.keys()].sort(), doc.references.map(({ path }) => path).sort(), `${template.id}: no file without a use`);
+    const { pdf, error, log } = await render(doc.html);
     assert.equal(error, undefined, template.id);
     assert.ok(isPdf(pdf), template.id);
     assert.equal(log, "", template.id);

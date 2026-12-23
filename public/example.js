@@ -1,4 +1,4 @@
-// The document shown in a fresh editor. String.raw keeps the TeX backslashes as written.
+// The example of the default template. String.raw keeps the TeX backslashes as written.
 const FENCE = "`".repeat(3);
 const BT = "`";
 window.HELIUM_EXAMPLE = String.raw`---
@@ -11,7 +11,7 @@ abstract: |
   panel, or pick another template there.
 ---
 
-## Introduction {#sec-intro}
+## Introduction
 
 The integral of $f(x) = e^{-x^2}$ over the real line is one of the most frequently encountered
 integrals in analysis, probability and mathematical physics.[^history] Its value is famously
@@ -30,29 +30,24 @@ For every $a > 0$ we have $\int_{-\infty}^{\infty} e^{-a x^2}\,dx = \sqrt{\pi / 
 Substitute $y = \sqrt{a}\,x$ in @eq-gauss.
 :::
 
-@thm-scaled is the reason the normal distribution is normalised as it is; see @sec-intro.
+@thm-scaled is the reason the normal distribution is normalised as it is.
 
 ## HTML and print CSS
 
-Raw HTML works alongside Markdown:
-
 <p class="print-example" style="border-left: 2pt solid #4d7451; padding-left: 1em">
-  This paragraph is written in HTML. Its border and padding come from CSS.
+  This paragraph is HTML inside the Markdown, and its border comes from CSS.
 </p>
-
-Change the page margins in the **Style** panel to see how the text fits on each page.
 
 ## Things to try
 
 ::: tip
-The lines between ${BT}---${BT} at the top are the *front matter*: the title, the authors, the date and the
-abstract. Templates place them (the Report template makes a title page of them).
+The lines between ${BT}---${BT} at the top are the *front matter*. Templates place its fields.
 :::
 
 - Number an equation with ${BT}$$ ... $$ {#eq-name}${BT} and refer to it as ${BT}@eq-name${BT}.
 - Write theorems, lemmas, definitions and proofs as ${BT}::: theorem${BT} blocks.
 - Mark text as [small caps]{.smallcaps} or [highlighted]{.mark}.
-- Switch to **Generated HTML** to see the read-only output, or **Custom CSS** to add your own styles.
+- See the result under **Generated HTML**, and add rules of your own under **Custom CSS**.
 - Add code:
 
 ${FENCE}python

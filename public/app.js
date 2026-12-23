@@ -11,6 +11,8 @@
     recursive: '"Recursive", ui-monospace, SFMono-Regular, Menlo, monospace',
     lisnoti: '"Lisnoti Code", ui-monospace, SFMono-Regular, Menlo, monospace',
   };
+  // a font from a server of its own is loaded when it is chosen, so that the page never waits for that server
+  const EDITOR_FONT_SHEETS = { lisnoti: "https://lisnoti.com/lisnoti-code.css" };
   const $ = (id) => document.getElementById(id);
   let githubStorage;
 
@@ -20,6 +22,10 @@
   const store = HeliumStorage.create(() => localStorage, tabId);
   const stored = store.load();
   const saved = { ...stored.prefs, ...stored.doc };
+  // a first visit opens the example of the article template, with its files
+  const firstVisit = typeof saved.source !== "string" && typeof saved.template !== "string" && !saved.assetEntries?.length;
+  const welcome = window.HELIUM_TEMPLATES.find((t) => t.id === "article");
+  if (firstVisit) Object.assign(saved, { source: welcome.example, template: welcome.css, templateId: welcome.id });
   const state = {
     name: saved.name || "Untitled Document",
     source: typeof saved.source === "string" ? saved.source : window.HELIUM_EXAMPLE,
@@ -177,6 +183,10 @@
   editorFontSelect.value = state.editorFont;
   function applyEditorFont() {
     const font = EDITOR_FONTS[state.editorFont];
+    const sheet = EDITOR_FONT_SHEETS[state.editorFont];
+    if (sheet && !document.querySelector(`link[href="${sheet}"]`)) {
+      document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: sheet, onload: applyEditorFont }));
+    }
     document.documentElement.style.setProperty("--editor-mono", font);
     editor.refresh();
     // CodeMirror and the touch editor cache measurements; update them after the web font loads too.
@@ -532,6 +542,8 @@
   const exampleOf = (id) => templates.find((t) => t.id === id)?.example ?? window.HELIUM_EXAMPLE;
   const previewOf = (id) => `templates/previews/${id}.png`; // the first page of its example, see scripts/template-previews.js
   // a project from outside can have a template that was changed by hand
+  // the files that the example of a template names (its figure, its bibliography), as workspace files
+  const exampleFiles = (id) => HeliumAssets.fromTexts(templates.find((t) => t.id === id)?.files);
   const templateIsEdited = () => !templates.some((t) => t.css === state.template);
 
   function showTemplate() {
@@ -588,7 +600,7 @@
   let syncFollows = true; // false once the preview has been scrolled by hand, until the editor scrolls again
 
   async function layOut(html) {
-    if (!viewer.started) setStatus("Loading the renderer…");
+    if (!viewer.loaded) setStatus("Loading the renderer…");
     loading = true;
     const started = performance.now();
     try {
@@ -624,6 +636,7 @@
       }, BUSY_DELAY_MS);
     }
 
+    viewer.start(); // the module can download while the citations and the files are prepared
     await assetReady;
     // Google Fonts that the style names are fetched (once, then cached) and embedded for the renderer
     const { html, errors: markdownErrors, references } = await buildOutput();
@@ -1147,7 +1160,19 @@
   const prepareFiles = (files) => Promise.all(files.map(({ path, contents }) =>
     HeliumAssets.asset(path, HeliumAssets.decode(contents))));
 
-  assetReady = assetStorage.get(state.assetEntries ?? []).then((files) => {
+  async function firstFiles() {
+    const files = await exampleFiles(state.templateId);
+    // kept for the next visit; without that storage (some private windows) the example still shows
+    await assetStorage.put(files).catch(() => {});
+    const untouched = !store.isDirty(state);
+    state.assetEntries = files.map(({ path, id }) => ({ path, id }));
+    // the example is not a document to save until it is edited
+    if (untouched) store.adopt(state);
+    else persist();
+    return files;
+  }
+
+  assetReady = (firstVisit ? firstFiles() : assetStorage.get(state.assetEntries ?? [])).then((files) => {
     workspaceAssets = new Map(files.map((file) => [file.path, file]));
     showWorkspaceFiles();
     refreshHtmlView();
@@ -1261,12 +1286,33 @@
   };
   document.title = `${state.name} - Umbruch Studio`;
 
-  $("reset-doc").onclick = () => {
+  $("reset-doc").onclick = async () => {
     const example = exampleOf(state.templateId);
     const isExample = templates.some((t) => exampleOf(t.id) === markdownDoc.getValue());
     if (!isExample && !confirm("Replace the current document with the example?")) return;
+    try {
+      await assetReady;
+      const files = (await exampleFiles(state.templateId)).filter(({ path }) => !workspaceAssets.has(path));
+      if (files.length) await setWorkspaceFiles(files, false);
+    } catch (error) {
+      $("workspace-file-status").textContent = `The files of the example could not be added. ${error.message}`;
+    }
     markdownDoc.setValue(example);
     compile();
+  };
+
+  // ---------- about ----------
+
+  const about = $("about-dialog");
+  for (const id of ["about-btn", "brand", "about-link"]) {
+    $(id).onclick = () => {
+      $("workspace").classList.remove("drawer-open");
+      about.showModal();
+      about.scrollTop = 0;
+    };
+  }
+  about.onclick = (event) => {
+    if (event.target === about) about.close(); // the backdrop
   };
 
   // ---------- zoom ----------
@@ -1470,8 +1516,9 @@
   // ---------- layout ----------
 
   const workspace = $("workspace");
-  // A narrow screen has no room for both panes: the layout "split" shows the editor there.
-  const shownLayout = (layout) => (narrow.matches && layout === "split" ? "editor" : layout);
+  // A narrow screen has no room for both panes: the layout "split" shows the editor there, and on a first visit
+  // the page that the example makes, which says more than its source.
+  const shownLayout = (layout) => (narrow.matches && layout === "split" ? (firstVisit ? "pdf" : "editor") : layout);
 
   function setLayout(layout) {
     const before = workspace.dataset.layout;
@@ -1565,10 +1612,11 @@
     .then((response) => (response.ok ? response.json() : null))
     .then((info) => {
       if (!info) return;
-      const link = $("umbruch-version");
-      link.textContent = `umbruch ${info.label}`;
-      link.href = info.url;
-      link.hidden = false;
+      for (const link of [$("umbruch-version"), $("about-version")]) {
+        link.textContent = `umbruch ${info.label}`;
+        link.href = info.url;
+        link.hidden = false;
+      }
     })
     .catch(() => {});
 

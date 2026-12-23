@@ -37,6 +37,18 @@ test("viewer: requests go to one worker, and painting needs a document", async (
   assert.equal(workers.length, 1);
 });
 
+test("viewer: start loads the module ahead, and the first document goes to the same worker", async () => {
+  const seen = [];
+  const { workers, startWorker } = fake(({ method }) => { seen.push(method); return { result: {} }; });
+  const viewer = create({ startWorker });
+  viewer.start();
+  viewer.start();
+  assert.equal(viewer.loaded, false);
+  await viewer.load("abc");
+  assert.deepEqual(seen, ["start", "load"]);
+  assert.equal(workers.length, 1);
+});
+
 test("viewer: an error keeps the worker and its document, a crash replaces it", async () => {
   const { workers, startWorker } = fake(({ html }) =>
     html === "bad" ? { error: "bad document" } : html === "crash" ? { error: "unreachable", crashed: true } : { result: {} });

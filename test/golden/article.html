@@ -1,68 +1,77 @@
 <header>
-<h1 class="title">On the Gaussian Integral and Its Generalisations</h1>
-<div class="authors"><span class="author"><span class="name">Ada Example</span><span class="affiliation">University of Examples</span></span>
-<span class="author"><span class="name">Bert Sample</span><span class="affiliation">Institute of Samples</span></span></div>
+<h1 class="title">How This Page Was Typeset</h1>
+<div class="authors"><span class="author"><span class="name">Your Name</span><span class="affiliation">Your Institute</span></span></div>
 <div class="abstract">
-<p>We revisit the Gaussian integral and its multivariate form. The front matter (title, authors,
-abstract) spans the page; the rest of the article is set in columns. Change the number of
-columns, the fonts and the numbering of the sections in the <strong>Style</strong> panel.</p>
+<p>This page was laid out in your browser. Its source is Markdown with TeX math, which becomes HTML and CSS. <em>Umbruch</em>, a layout engine written in Rust and compiled to WebAssembly, then breaks it into lines, columns and pages. Edit the text and the page follows.</p>
 </div>
 </header>
 <main>
 <h2 id="sec-intro">Introduction</h2>
-<p>The integral of <math display="inline"><mrow><mi>f</mi><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>x</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>=</mo><msup><mi>e</mi><mrow class="tml-sml-pad"><mo form="prefix" stretchy="false" lspace="0em" rspace="0em">−</mo><msup><mi>x</mi><mn class="tml-sml-pad">2</mn></msup></mrow></msup></mrow></math> over the real line is one of the most frequently encountered
-integrals in analysis, probability and mathematical physics.<span class="footnote" id="fn1" role="doc-footnote" data-footnote-number="1">Laplace computed it first, in 1774; it is named after Gauss.</span> Its value is famously</p>
-<div class="equation" id="eq-gauss"><math display="block" class="tml-display"><mrow><msubsup><mo movablelimits="false">∫</mo><mrow><mo form="prefix" stretchy="false" lspace="0em" rspace="0em">−</mo><mi>∞</mi></mrow><mi>∞</mi></msubsup><msup><mi>e</mi><mrow class="tml-sml-pad"><mo form="prefix" stretchy="false" lspace="0em" rspace="0em">−</mo><msup><mi>x</mi><mn class="tml-sml-pad">2</mn></msup></mrow></msup><mspace width="0.1667em"></mspace><mi>d</mi><mi>x</mi><mo>=</mo><msqrt><mrow><mi>π</mi><mspace width="0pt" height="0.5em"></mspace></mrow></msqrt><mi>.</mi></mrow></math></div>
-<p>It appears as the normalisation of the normal distribution, in the heat kernel and in the path
-integral of the free particle. In this note we collect a few of its generalisations.</p>
-<h2 id="sec-results">Results</h2>
-<h3>One dimension</h3>
-<div class="lemma" id="lem-scaling">
-<p><span class="head"></span>For every <math display="inline"><mrow><mi>a</mi><mo>&gt;</mo><mn>0</mn></mrow></math>,</p>
-<div class="equation" id="eq-scaled"><math display="block" class="tml-display"><mrow><msubsup><mo movablelimits="false">∫</mo><mrow><mo form="prefix" stretchy="false" lspace="0em" rspace="0em">−</mo><mi>∞</mi></mrow><mi>∞</mi></msubsup><msup><mi>e</mi><mrow class="tml-sml-pad"><mo form="prefix" stretchy="false" lspace="0em" rspace="0em">−</mo><mi>a</mi><msup><mi>x</mi><mn class="tml-sml-pad">2</mn></msup></mrow></msup><mspace width="0.1667em"></mspace><mi>d</mi><mi>x</mi><mo>=</mo><msqrt><mfrac><mi>π</mi><mi>a</mi></mfrac></msqrt><mi>.</mi></mrow></math></div>
+<p>LaTeX sets beautiful pages, but it is hard to turn its source into a good web page. HTML works everywhere, but browsers were not made for print: they normally fill a paragraph line by line, and have neither footnotes nor figures that float to the top of a page.</p>
+<p>Umbruch takes HTML and CSS as the format of the document and sets it with the methods of TeX. A document class is then a style sheet: pick the Report template in the <strong>Style</strong> panel, and this article becomes a report without a change to its text.</p>
+<h2 id="sec-pipeline">From text to page</h2>
+<div class="figure" id="fig-pipeline" style="float: top">
+<p><span class="head"></span><img src="assets/example-pipeline.svg" alt="The steps from Markdown to PDF"></p>
+<p>From the source to the PDF, all in the browser.</p>
+</div>
+<p>As <a class="xref xref-fig" href="#fig-pipeline"><span class="xref-id">fig-pipeline</span></a> shows, the Markdown is turned into HTML, with equations as MathML and citations in a CSL style. <strong>Generated HTML</strong> above the editor shows the result. Umbruch lays it out, and both the preview and the PDF are made from that layout. Your text is not sent to a server.<span class="footnote" id="fn1" role="doc-footnote" data-footnote-number="1">The page itself loads fonts and program libraries from public servers.</span></p>
+<h2 id="sec-lines">Breaking lines</h2>
+<p>Umbruch chooses all line breaks of a paragraph together, as TeX does <span class="citation">(Knuth and Plass, 1981)</span>. Let <math display="inline"><mi>r</mi></math> be the ratio by which the spaces of a line have to stretch or shrink to fill it. The <em>badness</em> of the line is</p>
+<div class="equation" id="eq-badness"><math display="block" class="tml-display"><mrow><mi>b</mi><mo>=</mo><mrow><mi>min</mi><mo>⁡</mo></mrow><mo fence="true" symmetric="true" minsize="1.2em" maxsize="1.2em">(</mo><mn>100</mn><mspace width="0.1667em"></mspace><mi>|</mi><mi>r</mi><msup><mi>|</mi><mn>3</mn></msup><mo separator="true">,</mo><mspace width="0.2778em"></mspace><msup><mn>10</mn><mn>4</mn></msup><mo fence="true" symmetric="true" minsize="1.2em" maxsize="1.2em">)</mo><mo separator="true">,</mo></mrow></math></div>
+<p>and among all possible breaks those with the smallest sum of <em>demerits</em> are taken,</p>
+<div class="equation" id="eq-demerits"><math display="block" class="tml-display"><mrow><mi>D</mi><mo>=</mo><mrow><munder><mo movablelimits="false">∑</mo><mtext>lines</mtext></munder></mrow><msup><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mn>10</mn><mo>+</mo><mi>b</mi><mo>+</mo><mi>p</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mn>2</mn></msup><mi>.</mi></mrow></math></div>
+<p>Here <math display="inline"><mrow><mi>p</mi><mo>=</mo><mn>50</mn></mrow></math> if the line ends with a hyphen and <math display="inline"><mrow><mi>p</mi><mo>=</mo><mn>0</mn></mrow></math> otherwise; the hyphens come from the patterns of <span class="citation">Liang (1983)</span>. Two hyphens in a row and a tight line next to a loose one cost extra. Because <a class="xref xref-eq" href="#eq-badness"><span class="xref-id">eq-badness</span></a> grows so fast, one very loose line costs more than several slightly loose ones, and the lines before it are set differently to avoid it.</p>
+<div class="theorem" id="thm-cost">
+<p><span class="head"></span>If a paragraph has <math display="inline"><mi>n</mi></math> possible breaks and a line can start at no more than <math display="inline"><mi>m</mi></math> of them, the best breaks are found in <math display="inline"><mrow><mi>O</mi><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>n</mi><mi>m</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow></mrow></math> steps.</p>
 </div>
 <div class="proof">
-<p><span class="head"></span>Substitute <math display="inline"><mrow><mi>y</mi><mo>=</mo><msqrt><mrow><mi>a</mi><mspace width="0pt" height="0.5em"></mspace></mrow></msqrt><mspace width="0.1667em"></mspace><mi>x</mi></mrow></math> in <a class="xref xref-eq" href="#eq-gauss"><span class="xref-id">eq-gauss</span></a>.</p>
+<p><span class="head"></span>The best way to reach a break depends only on the best ways to reach the breaks at which its line can start. Going through the breaks in order visits each such pair once.</p>
 </div>
-<p>Completing the square extends <a class="xref xref-lem" href="#lem-scaling"><span class="xref-id">lem-scaling</span></a> to a linear term in the exponent, and differentiating
-<a class="xref xref-eq" href="#eq-scaled"><span class="xref-id">eq-scaled</span></a> with respect to <math display="inline"><mi>a</mi></math> yields all even moments of the Gaussian.</p>
-<h3 id="sec-many">Many dimensions</h3>
-<div class="theorem" id="thm-multi" title="Multivariate Gaussian">
-<p><span class="head" title="Multivariate Gaussian"></span>For a symmetric positive definite matrix <math display="inline"><mrow><mi>A</mi><mo>∈</mo><msup><mi>ℝ</mi><mrow><mi>n</mi><mo>×</mo><mi>n</mi></mrow></msup></mrow></math>,</p>
-<math display="block" class="tml-display"><mrow><msub><mo movablelimits="false">∫</mo><msup><mi>ℝ</mi><mi>n</mi></msup></msub><msup><mi>e</mi><mrow class="tml-sml-pad"><mo form="prefix" stretchy="false" lspace="0em" rspace="0em">−</mo><msup><mi>x</mi><mi class="tml-sml-pad">⊤</mi></msup><mi>A</mi><mi>x</mi></mrow></msup><mspace width="0.1667em"></mspace><msup><mi>d</mi><mi class="tml-lrg-pad">n</mi></msup><mi>x</mi><mo>=</mo><mfrac><msup><mi>π</mi><mrow><mi>n</mi><mi>/</mi><mn>2</mn></mrow></msup><msqrt><mrow><mrow><mi>det</mi><mo>⁡</mo><mspace width="0.1667em"></mspace></mrow><mi>A</mi></mrow></msqrt></mfrac><mi>.</mi></mrow></math>
-</div>
-<div class="proof">
-<p><span class="head"></span>Diagonalise <math display="inline"><mi>A</mi></math> and apply <a class="xref xref-lem" href="#lem-scaling"><span class="xref-id">lem-scaling</span></a> to each eigenvalue.</p>
-</div>
-<h2>Discussion</h2>
-<p>The proof of <a class="xref xref-eq" href="#eq-gauss"><span class="xref-id">eq-gauss</span></a> squares the integral and switches to polar coordinates. The same idea in <math display="inline"><mi>n</mi></math>
-dimensions gives the surface area of the unit sphere, listed in <a class="xref xref-tbl" href="#tbl-spheres"><span class="xref-id">tbl-spheres</span></a>.</p>
-<div class="table" id="tbl-spheres">
-<p><span class="head"></span>Surface area of the unit sphere <math display="inline"><msup><mi>S</mi><mrow class="tml-med-pad"><mi>n</mi><mo>−</mo><mn>1</mn></mrow></msup></math>.</p>
+<p>Page breaks are also chosen for the whole document at once, so that single lines are not left alone at the top or bottom of a page.</p>
+<h2 id="sec-writing">Writing</h2>
+<p><a class="xref xref-tbl" href="#tbl-syntax"><span class="xref-id">tbl-syntax</span></a> lists what the syntax adds to ordinary Markdown. The <strong>Files</strong> panel holds the figure and the bibliography of this article, and <strong>About</strong> says what does not work yet.</p>
+<div class="table" id="tbl-syntax">
+<p><span class="head"></span>What to write and what it gives.</p>
 <table>
 <thead>
 <tr>
-<th><math display="inline"><mi>n</mi></math></th>
-<th><math display="inline"><mrow><mo fence="true" form="prefix" stretchy="false">|</mo><msup><mi>S</mi><mrow class="tml-med-pad"><mi>n</mi><mo>−</mo><mn>1</mn></mrow></msup><mo fence="true" form="postfix" stretchy="false">|</mo></mrow></math></th>
+<th>Source</th>
+<th>Result</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>2</td>
-<td><math display="inline"><mrow><mn>2</mn><mi>π</mi></mrow></math></td>
+<td><code>$e^{-x^2}$</code></td>
+<td><math display="inline"><msup><mi>e</mi><mrow class="tml-sml-pad"><mo form="prefix" stretchy="false" lspace="0em" rspace="0em">−</mo><msup><mi>x</mi><mn class="tml-sml-pad">2</mn></msup></mrow></msup></math></td>
 </tr>
 <tr>
-<td>3</td>
-<td><math display="inline"><mrow><mn>4</mn><mi>π</mi></mrow></math></td>
+<td><code>$$ … $$ {#eq-a}</code></td>
+<td>a numbered equation</td>
 </tr>
 <tr>
-<td>4</td>
-<td><math display="inline"><mrow><mn>2</mn><msup><mi>π</mi><mn>2</mn></msup></mrow></math></td>
+<td><code>@eq-badness</code></td>
+<td><a class="xref xref-eq" href="#eq-badness"><span class="xref-id">eq-badness</span></a></td>
+</tr>
+<tr>
+<td><code>@sec-lines</code></td>
+<td><a class="xref xref-sec xref-level-2" href="#sec-lines"><span class="xref-id">sec-lines</span></a></td>
+</tr>
+<tr>
+<td><code>[@knuth1981]</code></td>
+<td><span class="citation">(Knuth and Plass, 1981)</span></td>
+</tr>
+<tr>
+<td><code>::: theorem</code></td>
+<td>a theorem, as above</td>
 </tr>
 </tbody>
 </table>
 </div>
-<h2>Conclusion</h2>
-<p>Gaussian integrals are the rare integrals that can be done in closed form in any number of
-dimensions (<a class="xref xref-thm" href="#thm-multi"><span class="xref-id">thm-multi</span></a>, <a class="xref xref-sec xref-level-3" href="#sec-many"><span class="xref-id">sec-many</span></a>), which is why so much of physics is built on them.</p>
+<section class="bibliography" role="doc-bibliography">
+<h2>References</h2>
+<div class="csl-bib-body csl-hanging-indent" style="--csl-label-width:1ch;--csl-entry-spacing:0em;line-height:1">
+  <div class="csl-entry">Knuth, D. E. and Plass, M. F. (1981). Breaking paragraphs into lines, <i>Software: Practice and Experience</i>, 11 (11), 1119–1184.</div>
+  <div class="csl-entry">Liang, F. M. (1983). <i>Word Hy-phen-a-tion by Com-put-er</i>. Stanford University.</div>
+</div>
+</section>
 </main>

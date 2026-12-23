@@ -29,9 +29,7 @@
     }
 
     return {
-      get started() {
-        return gpu !== null;
-      },
+      start() {}, // it starts with the first document
       get loaded() {
         return html !== null;
       },

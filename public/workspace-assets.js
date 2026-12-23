@@ -60,6 +60,10 @@
     return { path, id, sha, contents: encode(bytes) };
   }
 
+  // the files of an example, { path: text }
+  const fromTexts = (texts = {}) =>
+    Promise.all(Object.entries(texts).map(([path, text]) => asset(path, new TextEncoder().encode(text))));
+
   function imageExtension(bytes) {
     const png = [137, 80, 78, 71, 13, 10, 26, 10];
     if (png.every((byte, i) => bytes[i] === byte)) return "png";
@@ -178,5 +182,5 @@
     return { put, get };
   }
 
-  return { validPath, imageType, href, imageUrl, decode, asset, create, downloadWebImages };
+  return { validPath, imageType, href, imageUrl, decode, asset, fromTexts, create, downloadWebImages };
 });
