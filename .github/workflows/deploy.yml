@@ -125,7 +125,7 @@ jobs:
         if: steps.deploy.outputs.run == 'true'
         env:
           UMBRUCH_LABEL: ${{ steps.umbruch.outputs.version }}
-        run: scripts/build-viewer.sh umbruch-src
+        run: scripts/build-viewer.sh umbruch-src --features gpu # for `?gpu`, off by default
 
       - name: Test
         if: steps.deploy.outputs.run == 'true'

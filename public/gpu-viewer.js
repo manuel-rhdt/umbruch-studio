@@ -1,5 +1,5 @@
 // `?gpu`: the interface of viewer.js with umbruch's GpuViewer, which paints with Vello GPU through WebGL2. Off by
-// default and not in the deployed build (scripts/build-viewer.sh ... --features gpu). It needs a canvas, so it
+// default; the module has it if built with scripts/build-viewer.sh ... --features gpu. It needs a canvas, so it
 // runs on the main thread and a layout blocks the page.
 (function (root) {
   "use strict";

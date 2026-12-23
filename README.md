@@ -294,7 +294,7 @@ screen. The preview is then not the PDF, so differences between the two painters
 them).
 
 `?gpu` paints with Vello GPU through WebGL2 instead (`gpu-viewer.js`, umbruch's `GpuViewer`). It is kept for
-comparison and off by default: the deployed build does not contain it. Build it with
+comparison and off by default. The deployed site has it; a local build needs
 `scripts/build-viewer.sh /path/to/umbruch --features gpu`. It needs a canvas, so it runs on the main thread and typing
 stalls during a layout.
 
