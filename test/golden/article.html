@@ -16,11 +16,11 @@
 </div>
 <p>As <a class="xref xref-fig" href="#fig-pipeline"><span class="xref-id">fig-pipeline</span></a> shows, the Markdown is turned into HTML, with equations as MathML and citations in a CSL style. <strong>Generated HTML</strong> above the editor shows the result. Umbruch lays it out, and both the preview and the PDF are made from that layout. Your text is not sent to a server.<span class="footnote" id="fn1" role="doc-footnote" data-footnote-number="1">The page itself loads fonts and program libraries from public servers.</span></p>
 <h2 id="sec-lines">Breaking lines</h2>
-<p>Umbruch chooses all line breaks of a paragraph together, as TeX does <span class="citation">(Knuth and Plass, 1981)</span>. Let <math display="inline"><mi>r</mi></math> be the ratio by which the spaces of a line have to stretch or shrink to fill it. The <em>badness</em> of the line is</p>
+<p>Umbruch chooses all line breaks of a paragraph together, as TeX does <span class="citation">(<a class="xref xref-cite" href="#ref-knuth1981" role="doc-biblioref">Knuth and Plass, 1981</a>)</span>. Let <math display="inline"><mi>r</mi></math> be the ratio by which the spaces of a line have to stretch or shrink to fill it. The <em>badness</em> of the line is</p>
 <div class="equation" id="eq-badness"><math display="block" class="tml-display"><mrow><mi>b</mi><mo>=</mo><mrow><mi>min</mi><mo>⁡</mo></mrow><mo fence="true" symmetric="true" minsize="1.2em" maxsize="1.2em">(</mo><mn>100</mn><mspace width="0.1667em"></mspace><mi>|</mi><mi>r</mi><msup><mi>|</mi><mn>3</mn></msup><mo separator="true">,</mo><mspace width="0.2778em"></mspace><msup><mn>10</mn><mn>4</mn></msup><mo fence="true" symmetric="true" minsize="1.2em" maxsize="1.2em">)</mo><mo separator="true">,</mo></mrow></math></div>
 <p>and among all possible breaks those with the smallest sum of <em>demerits</em> are taken,</p>
 <div class="equation" id="eq-demerits"><math display="block" class="tml-display"><mrow><mi>D</mi><mo>=</mo><mrow><munder><mo movablelimits="false">∑</mo><mtext>lines</mtext></munder></mrow><msup><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mn>10</mn><mo>+</mo><mi>b</mi><mo>+</mo><mi>p</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mn>2</mn></msup><mi>.</mi></mrow></math></div>
-<p>Here <math display="inline"><mrow><mi>p</mi><mo>=</mo><mn>50</mn></mrow></math> if the line ends with a hyphen and <math display="inline"><mrow><mi>p</mi><mo>=</mo><mn>0</mn></mrow></math> otherwise; the hyphens come from the patterns of <span class="citation">Liang (1983)</span>. Two hyphens in a row and a tight line next to a loose one cost extra. Because <a class="xref xref-eq" href="#eq-badness"><span class="xref-id">eq-badness</span></a> grows so fast, one very loose line costs more than several slightly loose ones, and the lines before it are set differently to avoid it.</p>
+<p>Here <math display="inline"><mrow><mi>p</mi><mo>=</mo><mn>50</mn></mrow></math> if the line ends with a hyphen and <math display="inline"><mrow><mi>p</mi><mo>=</mo><mn>0</mn></mrow></math> otherwise; the hyphens come from the patterns of <span class="citation"><a class="xref xref-cite" href="#ref-liang1983" role="doc-biblioref">Liang (1983)</a></span>. Two hyphens in a row and a tight line next to a loose one cost extra. Because <a class="xref xref-eq" href="#eq-badness"><span class="xref-id">eq-badness</span></a> grows so fast, one very loose line costs more than several slightly loose ones, and the lines before it are set differently to avoid it.</p>
 <div class="theorem" id="thm-cost">
 <p><span class="head"></span>If a paragraph has <math display="inline"><mi>n</mi></math> possible breaks and a line can start at no more than <math display="inline"><mi>m</mi></math> of them, the best breaks are found in <math display="inline"><mrow><mi>O</mi><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>n</mi><mi>m</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow></mrow></math> steps.</p>
 </div>
@@ -58,7 +58,7 @@
 </tr>
 <tr>
 <td><code>[@knuth1981]</code></td>
-<td><span class="citation">(Knuth and Plass, 1981)</span></td>
+<td><span class="citation">(<a class="xref xref-cite" href="#ref-knuth1981" role="doc-biblioref">Knuth and Plass, 1981</a>)</span></td>
 </tr>
 <tr>
 <td><code>::: theorem</code></td>
@@ -70,8 +70,8 @@
 <section class="bibliography" role="doc-bibliography">
 <h2>References</h2>
 <div class="csl-bib-body csl-hanging-indent" style="--csl-label-width:1ch;--csl-entry-spacing:0em;line-height:1">
-  <div class="csl-entry">Knuth, D. E. and Plass, M. F. (1981). Breaking paragraphs into lines, <i>Software: Practice and Experience</i>, 11 (11), 1119–1184.</div>
-  <div class="csl-entry">Liang, F. M. (1983). <i>Word Hy-phen-a-tion by Com-put-er</i>. Stanford University.</div>
+  <div class="csl-entry" id="ref-knuth1981">Knuth, D. E. and Plass, M. F. (1981). Breaking paragraphs into lines, <i>Software: Practice and Experience</i>, 11 (11), 1119–1184.</div>
+  <div class="csl-entry" id="ref-liang1983">Liang, F. M. (1983). <i>Word Hy-phen-a-tion by Com-put-er</i>. Stanford University.</div>
 </div>
 </section>
 </main>

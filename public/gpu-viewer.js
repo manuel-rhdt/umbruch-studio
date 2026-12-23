@@ -41,7 +41,8 @@
         html = next;
         const sizes = Array.from({ length: pages }, (_, i) => [...viewer.page_size(i)]);
         const blocks = viewer.query("[data-src-line]", ["data-src-line", "data-src-end"], false);
-        return { pages, sizes, blocks, log: viewer.log, ms: performance.now() - started };
+        // (umbruch's GpuViewer does not tell where the links are)
+        return { pages, sizes, blocks, links: [], log: viewer.log, ms: performance.now() - started };
       },
       async paint({ index, scale, x, y, width, height }) {
         const { viewer, canvas } = await current();

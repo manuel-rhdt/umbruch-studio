@@ -4,6 +4,7 @@ use anyrender::{ImageRenderer, PaintScene};
 use anyrender_vello_cpu::VelloCpuImageRenderer;
 use kurbo::{Affine, Rect};
 use peniko::{Color, Fill};
+use serde_json::{Value, json};
 use umbruch::engine::LayoutResult;
 use umbruch::layout::query::QueryOptions;
 use umbruch::{Document, DocumentKind, Engine, EngineConfig, LayoutOptions};
@@ -29,6 +30,11 @@ impl log::Log for Warnings {
 
 fn error(message: impl ToString) -> JsError {
     JsError::new(&message.to_string())
+}
+
+fn to_js(values: &[Value]) -> Result<JsValue, JsError> {
+    let json = serde_json::to_string(values).map_err(error)?;
+    js_sys::JSON::parse(&json).map_err(|_| error("the result is not JSON"))
 }
 
 /// Lays out a document and paints its pages with Vello CPU. It needs no canvas and no GPU, so it runs in
@@ -90,9 +96,27 @@ impl CpuViewer {
     /// The elements that match the CSS `selector` and where they were put, with the values of `attributes`
     /// (the same as `Server.layout` with `query.select`).
     pub fn query(&self, selector: &str, attributes: Vec<String>, lines: bool) -> Result<JsValue, JsError> {
-        let found = self.loaded()?.query(selector, &QueryOptions { attributes, lines }).map_err(error)?;
-        let json = serde_json::to_string(&found).map_err(error)?;
-        js_sys::JSON::parse(&json).map_err(|_| error("the result is not JSON"))
+        to_js(&self.loaded()?.query(selector, &QueryOptions { attributes, lines }).map_err(error)?)
+    }
+
+    /// The links of the document, the same as in its PDF: `{page, x, y, width, height, href, target?}` for each
+    /// line that a link is on, in CSS pixels from the top left of the page. A link into the document has a
+    /// `target`, `{page, x, y}`; the `href` of a footnote call is its label and not an address.
+    pub fn links(&self) -> Result<JsValue, JsError> {
+        let pages = self.loaded()?.pages().ok_or_else(|| error("no document is loaded"))?;
+        let links: Vec<Value> = pages.hyperlinks.iter().map(|link| {
+            let mut found = json!({
+                "page": link.page,
+                "x": link.rect.x.to_px(), "y": link.rect.y.to_px(),
+                "width": link.rect.width.to_px(), "height": link.rect.height.to_px(),
+                "href": link.href,
+            });
+            if let Some(target) = &link.destination {
+                found["target"] = json!({ "page": target.page, "x": target.x.to_px(), "y": target.y.to_px() });
+            }
+            found
+        }).collect();
+        to_js(&links)
     }
 
     /// The loaded document as a PDF, made from the layout that is already there.
