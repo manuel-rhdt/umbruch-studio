@@ -245,7 +245,7 @@ $$
 D = \sum_{\text{lines}} (10 + b + p)^2 .
 $$ {#eq-demerits}
 
-Here $p = 50$ if the line ends with a hyphen and $p = 0$ otherwise; the hyphens come from the patterns of @liang1983. Two hyphens in a row and a tight line next to a loose one cost extra. Because @eq-badness grows so fast, one very loose line costs more than several slightly loose ones, and the lines before it are set differently to avoid it.
+Here $p = 50$ if the line ends with a hyphen and $p = 0$ otherwise; the hyphens come from the patterns of Liang [-@liang1983]. Two hyphens in a row and a tight line next to a loose one cost extra. Because @eq-badness grows so fast, one very loose line costs more than several slightly loose ones, and the lines before it are set differently to avoid it.
 
 ::: {.theorem #thm-cost}
 If a paragraph has $n$ possible breaks and a line can start at no more than $m$ of them, the best breaks are found in $O(nm)$ steps.

@@ -94,7 +94,7 @@ test("acceptance, risky stages: .bib citations, a labelled equation and cross-re
   const result = await run([dir, "-o", html], io);
   const text = fs.readFileSync(html, "utf8");
   assert.match(text, /\(<a [^>]*href="#ref-gauss[^>]*>Gauß, 1809, p\. 3<\/a>\)/);
-  assert.match(text, /Gauß \(1809\)/);
+  assert.match(text, /\(<a [^>]*href="#ref-gauss[^>]*>Gauß, 1809<\/a>\)/);
   assert.match(text, /role="doc-bibliography"/);
   assert.match(text, /id="eq:gauss"/);
   assert.doesNotMatch(text, /\\label/);

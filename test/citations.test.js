@@ -58,7 +58,7 @@ test("citeproc-js formats clusters, locators, and a bibliography from workspace 
   });
   assert.deepEqual(errors, []);
   assert.match(unlinked(html), /\(Roe, 2020; Doe, 2024, pp\. 12–14\)/);
-  assert.match(html, /Doe \(2024\)/);
+  assert.match(unlinked(html), /Then .*\(Doe, 2024\)/);
   assert.match(html, /<h2>Works cited<\/h2>/);
   assert.match(html, /Über das Lesen/);
   assert.doesNotMatch(html, /Uncited book|assets\/refs\.json/);
@@ -156,7 +156,7 @@ test("reports invalid data and missing workspace files before loading citeproc-j
 test("a key of the bibliography is a citation even if it looks like a cross-reference", async () => {
   const thm = { ...doe, id: "thm:doe" };
   const { html } = await render("As @thm:doe shows, see [@thm:doe] and @thm:other and @eq-x.", { references: [thm, roe] });
-  assert.match(unlinked(html), /<span class="citation">Doe \(2024\)<\/span> shows/);
+  assert.match(unlinked(html), /<span class="citation">\(Doe, 2024\)<\/span> shows/);
   assert.match(unlinked(html), /\(Doe, 2024\)/);
   assert.match(html, /<div class="csl-entry" id="ref-thm:doe">/);
   assert.match(html, /class="xref xref-thm xref-missing" href="#thm:other"/); // no such key: a cross-reference
@@ -187,7 +187,7 @@ test("citations are linked to their entries, one link for each work", async () =
   const { html } = await render("A [@roe; @doe, pp. 12–14]. B @doe. C [-@doe].");
   const text = readable(html);
   assert.match(text, /A <span class="citation">\(\{roe: Roe, 2020\}; \{doe: Doe, 2024, pp\. 12–14\}\)<\/span>/);
-  assert.match(text, /B <span class="citation">\{doe: Doe \(2024\)\}<\/span>/);
+  assert.match(text, /B <span class="citation">\(\{doe: Doe, 2024\}\)<\/span>/);
   assert.match(text, /C <span class="citation">\(\{doe: 2024\}\)<\/span>/);
   assert.match(html, /<div class="csl-entry" id="ref-doe">Doe/);
   assert.match(html, /<div class="csl-entry" id="ref-roe">Roe/);
@@ -206,44 +206,24 @@ test("the numbers of a numeric style are linked, also a lone number in brackets 
     ["<sup>{roe: 1}</sup>", "<sup>{roe: 1}–{poe: 3}</sup>", "<sup>{roe: 1},{doe: 2}</sup>"]);
 });
 
-const citedText = (html) => readable(html).match(/<p[^>]*>(.*?)<\/p>/s)[1].replace(/<span class="citation">(.*?)<\/span>/gs, "$1");
-
-// The expected texts of the next three tests are what Pandoc 3.9 prints for these citations.
-test("a narrative citation is only the number or label in a style that has no author in its citations", async () => {
+test("a key without brackets is the same citation as with them, in every in-text style", async () => {
   const bibliography = '<bibliography><layout><text variable="title"/></layout></bibliography>';
-  const cited = async (layout) => {
-    const { html, errors } = await render("As @doe shows, and @roe; see [@doe; @roe].", { style: style("in-text", `<citation>${layout}</citation>`, bibliography) });
+  const cited = async (body, layout) => {
+    const { html, errors } = await render(body, { style: layout && style("in-text", `<citation>${layout}</citation>`, bibliography) });
     assert.deepEqual(errors, []);
-    return citedText(unlinked(html));
+    return [...readable(html).matchAll(/<span class="citation">(.*?)<\/span>/g)].map(([, text]) => text);
   };
-  assert.equal(await cited('<layout prefix="[" suffix="]" delimiter=", "><text variable="citation-number"/></layout>'), "As [1] shows, and [2]; see [1, 2].");
-  assert.equal(await cited('<layout prefix="[" suffix="]" delimiter="; "><text variable="citation-label"/></layout>'), "As [Doe24] shows, and [Roe20]; see [Doe24; Roe20].");
-});
-
-test("a raised number follows the text without the space of the source", async () => {
-  const css = style("in-text", '<citation><layout vertical-align="sup" delimiter=","><text variable="citation-number"/></layout></citation>',
-    '<bibliography><layout><text variable="title"/></layout></bibliography>');
-  const { html } = await render("As @doe shows [@roe], *also* [@doe]\nand in the next line\n[@doe; @roe]. *[@doe]*", { style: css });
-  assert.equal(citedText(unlinked(html)),
-    "As<sup>1</sup> shows<sup>2</sup>, <em>also</em><sup>1</sup>\nand in the next line<sup>1,2</sup>. <em><sup>1</sup></em>");
-  const inText = await render("As @doe shows [@roe].");
-  assert.equal(citedText(unlinked(inText.html)), "As Doe (2024) shows (Roe, 2020).");
-});
-
-test("a citation without a year is only the author, and one without anything prints nothing and is named in the log", async () => {
-  const css = style("in-text", '<citation><layout prefix="(" suffix=")"><group delimiter=" "><names variable="author"><name form="short"/></names><text variable="locator"/></group></layout></citation>',
-    '<bibliography><layout><text variable="title"/></layout></bibliography>');
-  const { html, errors } = await render("As @doe says, @nobody and [@nobody] do not. See [@doe, p. 3].",
-    { style: css, references: [doe, { id: "nobody", type: "book", title: "Untold" }] });
-  assert.equal(citedText(html), "As {doe: Doe} says,  and  do not. See ({doe: Doe 3}).");
-  assert.deepEqual(errors, ["citation: the style prints nothing for @nobody", "citation: the style prints nothing for [@nobody]"]);
-});
-
-test("a note follows the text without the space of the source, but a citation in a footnote keeps it", async () => {
-  const css = style("note", '<citation><layout suffix="."><text variable="title"/></layout></citation>', '<bibliography><layout><text variable="title"/></layout></bibliography>');
-  const { html } = await render("Text [@doe] more.[^a]\n\n[^a]: See [@roe]", { style: css });
-  assert.match(html, /Text<span class="footnote" id="csl-note-1"/);
-  assert.match(html, /See <span class="citation">Writing/);
+  const number = '<text variable="citation-number"/>';
+  for (const [layout, expected, withoutAuthor] of [
+    [undefined, "({doe: Doe, 2024})", "({doe: 2024})"],
+    [`<layout prefix="[" suffix="]">${number}</layout>`, "[{doe: 1}]", "[{doe: 1}]"],
+    [`<layout vertical-align="sup">${number}</layout>`, "<sup>{doe: 1}</sup>", "<sup>{doe: 1}</sup>"],
+    ['<layout prefix="[" suffix="]"><text variable="citation-label"/></layout>', "[{doe: Doe24}]", "[{doe: Doe24}]"],
+  ]) {
+    assert.deepEqual(await cited("A [@doe] and @doe, by Doe [-@doe].", layout), [expected, expected, withoutAuthor]);
+  }
+  const author = '<layout prefix="(" suffix=")"><names variable="author"><name form="short"/></names></layout>';
+  assert.deepEqual(await cited("A [@doe] and @doe.", author), ["({doe: Doe})", "({doe: Doe})"]);
 });
 
 test("year suffixes that share a name are linked each to its own work", async () => {
@@ -325,7 +305,7 @@ test("a .bib file is the bibliography: accents, math and page ranges are convert
   const { html, errors } = await renderBib("See [@muller2024, p. 12] and @roe2020.", { "assets/refs.bib": bibtex });
   assert.deepEqual(errors, []);
   assert.match(unlinked(html), /\(Müller and Doe, 2024, p\. 12\)/);
-  assert.match(html, /Roe \(2020\)/);
+  assert.match(unlinked(html), /\(Roe, 2020\)/);
   assert.match(html, /Über Lesen and α decay/);
   assert.match(html, /Journal of Reading/);
   assert.ok(html.indexOf("Müller") < html.indexOf("Roe, R."));
@@ -360,8 +340,8 @@ test("citations in the abstract come first in the order and are formatted", asyn
     name: "n", template: "", styleValues: {}, files,
   }, { citationLoaders: require("../scripts/helium.js").citationLoaders });
   assert.deepEqual(r.errors, []);
-  assert.match(unlinked(r.html), /<div class="abstract">\n<p>We follow <span class="citation">Alpha \(2000\)<\/span> and cite <span class="citation">\(Beta, 2001\)<\/span>\.<\/p>/);
-  assert.match(unlinked(r.html), /Body cites <span class="citation">Beta \(2001\)<\/span>\./);
+  assert.match(unlinked(r.html), /<div class="abstract">\n<p>We follow <span class="citation">\(Alpha, 2000\)<\/span> and cite <span class="citation">\(Beta, 2001\)<\/span>\.<\/p>/);
+  assert.match(unlinked(r.html), /Body cites <span class="citation">\(Beta, 2001\)<\/span>\./);
   const bib = r.html.slice(r.html.indexOf('role="doc-bibliography"'));
   assert.ok(bib.indexOf("Alpha") < bib.indexOf("Beta"));
 });

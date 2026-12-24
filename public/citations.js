@@ -182,14 +182,11 @@
   // The key of a citation has only letters, digits and _.:/+- (CITE_KEY in markdown.js), so it needs no escaping.
   const citationLink = (id) => `<a class="xref xref-cite" href="#ref-${id}" role="doc-biblioref">`;
 
-  // The links of one citation to the same entry become one: "Doe" and "2024" of "(Doe, 2024)", and all of the
-  // narrative "Doe (2024)". Those to works that the style leaves out of the bibliography are removed.
-  function joinLinks({ html, narrative, items }, entries) {
+  // The links of one citation to the same entry become one: "Doe" and "2024" of "(Doe, 2024)". Those to works that
+  // the style leaves out of the bibliography are removed.
+  function joinLinks(html, entries) {
     const link = /<a class="xref xref-cite" href="#ref-([^"]*)" role="doc-biblioref">((?:(?!<\/?a\b).)*)<\/a>/gs;
-    let joined = html.replace(link, (whole, id, text) => (entries.has(id) && !narrative ? whole : text));
-    if (html && narrative && entries.has(items[0].id) && !joined.includes("<a ")) {
-      return `${citationLink(items[0].id)}${joined}</a>`;
-    }
+    let joined = html.replace(link, (whole, id, text) => (entries.has(id) ? whole : text));
     const adjacent = new RegExp(`(${link.source})([^<]*)<a class="xref xref-cite" href="#ref-\\2" role="doc-biblioref">`, "s");
     while (adjacent.test(joined)) joined = joined.replace(adjacent, (_, whole, id, text, between) => whole.slice(0, -"</a>".length) + between);
     return joined;
@@ -208,18 +205,6 @@
     });
   }
 
-  // What citeproc-js prints for a part of a citation, or a whole one, that is empty.
-  const EMPTY_PART = /\s*\[NO_PRINTED_FORM\]/g;
-  const EMPTY = "[CSL STYLE ERROR: reference with no printed form.]";
-
-  // citeproc-js prints the author of a narrative citation and the rest of it one after the other, and either can be
-  // empty: a numeric style has no author in its citations, "[3]", and MLA nothing after it, "Doe". As in Pandoc, the
-  // other part is then all of the citation, and one with neither prints nothing.
-  function withoutEmptyParts(html) {
-    const rest = html.replace(EMPTY_PART, "").trim();
-    return rest.includes(EMPTY) ? "" : rest;
-  }
-
   function format(processor, items, clusters) {
     const history = [];
     const formatted = [];
@@ -234,7 +219,7 @@
       const citation = {
         citationID,
         citationItems: cluster.items,
-        properties: { noteIndex: cluster.noteIndex, ...(cluster.narrative ? { mode: "composite" } : {}) },
+        properties: { noteIndex: cluster.noteIndex },
       };
       const [, updates] = processor.processCitationCluster(citation, history, []);
       history.push([citationID, cluster.noteIndex]);
@@ -243,13 +228,10 @@
     }
     const errors = [...missing].map((id) => `citation: unknown key @${id}`);
     if (!history.length) return { bibliography: "", errors };
-    for (const cluster of formatted) cluster.html = withoutEmptyParts(cluster.html);
-    const empty = new Set(formatted.filter(({ html }) => !html).map(({ raw }) => raw));
-    errors.push(...[...empty].map((raw) => `citation: the style prints nothing for ${raw}`));
     const result = processor.makeBibliography();
     const [settings, entries] = result?.[1]?.length ? result : [{ entry_ids: [] }, []];
     const ids = settings.entry_ids.map(([id]) => String(id));
-    for (const cluster of formatted) cluster.html = safeMarkup(joinLinks(cluster, new Set(ids)));
+    for (const cluster of formatted) cluster.html = safeMarkup(joinLinks(cluster.html, new Set(ids)));
     if (!entries.length) return { bibliography: "", errors };
     const entryHtml = (entry, index) => safeMarkup(entry).replace('<div class="csl-entry"', `<div class="csl-entry" id="ref-${ids[index]}"`);
     const hanging = settings.hangingindent ? " csl-hanging-indent" : "";

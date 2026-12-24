@@ -275,7 +275,7 @@
 
   const CITE_KEY = "[\\p{L}\\p{N}_](?:[\\p{L}\\p{N}_.:/+-]*[\\p{L}\\p{N}_])?";
   const citeItem = new RegExp(`^(-?)@(${CITE_KEY})(?:\\s*,\\s*(?:(?:pp?\\.)\\s*)?([0-9][0-9–—, -]*))?$`, "u");
-  const narrativeCite = new RegExp(`^@(${CITE_KEY})`, "u");
+  const bareCite = new RegExp(`^@(${CITE_KEY})`, "u");
 
   function citation(state, silent) {
     const context = state.env.citations;
@@ -283,7 +283,6 @@
     const source = state.src.slice(state.pos, state.posMax);
     let items;
     let raw;
-    let narrative = false;
     if (source.startsWith("[")) {
       const cluster = source.match(/^\[(-?@[^\[\]\n]+)\]/);
       if (!cluster) return false;
@@ -298,13 +297,12 @@
       if (items.length === 1 && !context.has(items[0].id) && XREF.test(`@${items[0].id}`)) return false;
     } else {
       if (context.noteStyle || !source.startsWith("@") || /[\p{L}\p{N}_@.\[-]/u.test(state.src[state.pos - 1] ?? "")) return false;
-      const match = source.match(narrativeCite);
+      const match = source.match(bareCite);
       if (!match || !context.has(match[1])) return false;
       [raw] = match;
       items = [{ id: match[1] }];
-      narrative = true;
     }
-    if (!silent) state.push("citation", "span", 0).meta = { items, raw, narrative };
+    if (!silent) state.push("citation", "span", 0).meta = { items, raw };
     state.pos += raw.length;
     return true;
   }
@@ -461,7 +459,7 @@
     if (env.citations.noteStyle && !env.inFootnote) {
       return `<span class="footnote" id="csl-note-${noteIndex}" role="doc-footnote" data-footnote-number="${noteIndex}">${html}</span>`;
     }
-    return html && `<span class="citation">${html}</span>`;
+    return `<span class="citation">${html}</span>`;
   };
 
   // Keep the plugin's Markdown parsing and move its collected bodies to their first call.
@@ -509,21 +507,8 @@
     return `<span class="footnote" id="fn${anchor}" role="doc-footnote" data-footnote-number="${number}">${body}</span>`;
   };
 
-  // A raised number and the mark of a note follow the text directly, also if the source has a space (or a line end)
-  // before the citation, as in Pandoc.
-  function closeUp(tokens, asNotes) {
-    for (const [index, token] of tokens.entries()) {
-      const html = token.type === "citation" ? token.meta.html : null;
-      const before = tokens[index - 1];
-      if (html == null || !before || !(asNotes || /^(?:<a [^>]*>)?<sup>/.test(html))) continue;
-      if (before.type === "text") before.content = before.content.replace(/ +$/, "");
-      else if (before.type === "softbreak") Object.assign(before, { type: "text", content: "" });
-    }
-  }
-
   function formatCitations(tokens, env) {
     const clusters = [];
-    const citing = new Map(); // the lists of tokens that have a citation, and whether they are in a footnote
     const notes = new Map();
     let number = 0;
     const visit = (tokens, noteIndex = 0) => {
@@ -534,7 +519,6 @@
             ? noteIndex || (cluster.items.every(({ id }) => env.citations.has(id)) ? ++number : 0)
             : 0;
           clusters.push(cluster);
-          citing.set(tokens, noteIndex > 0);
         } else if (token.type === "footnote_ref" && !notes.has(token.meta.id)) {
           const id = token.meta.id;
           notes.set(id, ++number);
@@ -548,7 +532,6 @@
     try {
       const { bibliography, errors } = env.citations.format(clusters);
       if (env.citations.noteStyle) env.noteNumbers = notes;
-      for (const [list, inNote] of citing) closeUp(list, env.citations.noteStyle && !inNote);
       return { bibliography, errors };
     } catch (error) {
       for (const cluster of clusters) delete cluster.html;

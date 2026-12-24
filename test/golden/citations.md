@@ -1,6 +1,6 @@
 ---
 title: Citations and bibliography
-subtitle: Inline, narrative, suppressed and unknown keys
+subtitle: With and without brackets, suppressed and unknown keys
 bibliography: assets/refs.bib
 abstract: |
   Symmetries and conservation laws [@noether1918] with the least-squares
