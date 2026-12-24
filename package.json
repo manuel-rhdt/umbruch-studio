@@ -9,7 +9,7 @@
   "devDependencies": {
     "@citation-js/core": "0.9.0",
     "@citation-js/plugin-bibtex": "0.9.0",
-    "citeproc": "2.4.63",
+    "citeproc": "2.5.0",
     "codemirror": "5.65.16",
     "js-yaml": "4.1.0",
     "markdown-it": "14.1.0",

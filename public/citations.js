@@ -4,7 +4,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  const engineUrl = "https://cdn.jsdelivr.net/npm/citeproc@2.4.63/+esm";
+  const engineUrl = "https://cdn.jsdelivr.net/npm/citeproc@2.5.0/+esm";
   const localeUrl = "https://cdn.jsdelivr.net/gh/citation-style-language/locales@1d8cae8dcf374f0afc637d4b2085ccba99efde97";
   // BibTeX is converted to CSL JSON by citation-js, loaded only for a document with a .bib bibliography
   const bibtexUrls = [

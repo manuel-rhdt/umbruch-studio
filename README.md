@@ -215,17 +215,16 @@ For a journal's or publisher's style, add an independent `.csl` file from the
 takes precedence, an unlisted dialect falls back to the language's primary one, and a language without a
 locale uses US English. Missing files and unknown keys appear in the compile log.
 
-[citeproc-js](https://citeproc-js.readthedocs.io/) is loaded when a document first has a `bibliography`, as an
-ES module from jsDelivr at the pinned version 2.4.63, and so is citation-js (0.9.0) for a `.bib` file. A module import cannot carry an integrity hash, so this
-runs code from that CDN; vendoring it into `public/` is on the to-do list. The locale files are fetched from
-jsDelivr as well, at a pinned commit of the CSL locales repository, only for the languages the document and the
-style need, so those requests tell jsDelivr which languages are used. `public/csl/locales-en-US.xml` and
-`locales.json` are kept locally. The
-[CSL locales](https://github.com/citation-style-language/locales/tree/1d8cae8dcf374f0afc637d4b2085ccba99efde97)
-are by the [Citation Style Language project](https://citationstyles.org/) and its contributors and are
-distributed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Text that the style
-produces is filtered: only formatting elements and links to the bibliography and the web are kept, so a reference cannot bring other
-elements or attributes into the document.
+[citeproc-js](https://citeproc-js.readthedocs.io/) is loaded when a document first has a `bibliography`, as an ES
+module from jsDelivr at the pinned version 2.5.0, and so is citation-js (0.9.0) for a `.bib` file. A module import
+cannot carry an integrity hash, so this runs code from that CDN; vendoring it into `public/` is on the to-do list.
+The locale files are fetched from jsDelivr as well, at a pinned commit of the CSL locales repository, only for the
+languages the document and the style need, so those requests tell jsDelivr which languages are used.
+`public/csl/locales-en-US.xml` and `locales.json` are kept locally. The [CSL
+locales](https://github.com/citation-style-language/locales/tree/1d8cae8dcf374f0afc637d4b2085ccba99efde97) are by
+the [Citation Style Language project](https://citationstyles.org/) and its contributors and are distributed under
+[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). citeproc-js escapes the texts of the bibliography
+and of the style, so a reference cannot bring other elements or attributes into the document.
 
 ### GitHub projects
 
