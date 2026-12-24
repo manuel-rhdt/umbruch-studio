@@ -269,3 +269,65 @@ test("front matter is YAML 1.2 core: a date stays the text that was written", ()
   assert.equal(meta.flag, true);
   assert.equal(meta.n, 3);
 });
+
+test("a macro holds for the formulas after its definition and in the title block", () => {
+  const { html, errors } = markdown.renderDocument(String.raw`---
+title: On $\RR$
+abstract: In $\RR$.
+---
+
+$$
+% the sets
+\newcommand{\RR}{\mathbb{R}} \newcommand{\R}{\mathcal{R}}
+\DeclareMathOperator{\tr}{tr}
+\def\pair#1#2{(#1, #2)}
+\newcommand\norm[1]{\lVert {#1} \rVert}
+$$
+
+$x \in \RR$, $\R$, $\tr A$, $\pair{a}{b}$, $\norm{v}$[^n]
+
+$$ \renewcommand{\RR}{\mathbf{Q}} \RR $$ {#eq-q}
+
+[^n]: Also in a note, $\RR$.
+`);
+  assert.deepEqual(errors, []);
+  assert.equal(html.match(/ℝ/g).length, 4);
+  assert.match(html, /ℛ/);
+  assert.match(html, /id="eq-q"><math[^>]*>(?:(?!<\/math>).)*𝐐/);
+  assert.doesNotMatch(html, /<math[^>]*><\/math>|b22222/);
+});
+
+test("macros stay in their document, and one that is defined twice does not fail", () => {
+  const twice = String.raw`$\newcommand{\foo}{a} \foo$ and $\newcommand{\foo}{b} \foo$`;
+  assert.deepEqual(markdown.renderDocument(twice).errors, []);
+  assert.deepEqual(markdown.renderDocument(String.raw`$\foo$`).errors, [String.raw`math: Unsupported function name: \foo (line 1)`]);
+});
+
+test("errors in formulas are reported with their line", () => {
+  const { errors } = markdown.renderDocument(String.raw`---
+title: A $\nope$
+---
+
+Good $x$ and
+bad $\SI{3}{m}$.
+
+$$
+\frac{1
+$$
+
+| a |
+|---|
+| $\bad$ |
+
+Text.[^n]
+
+[^n]: Note $x^2^3$.
+`);
+  assert.deepEqual(errors, [
+    String.raw`math: Unsupported function name: \SI (line 6)`,
+    "math: Unexpected end of input in a macro argument, expected '}' (line 8)",
+    String.raw`math: Unsupported function name: \bad (line 14)`,
+    "math: Double superscript (line 18)",
+    String.raw`math: Unsupported function name: \nope (front matter)`,
+  ]);
+});

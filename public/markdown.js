@@ -82,7 +82,7 @@
       const token = state.push("math_inline", "math", 0);
       token.content = src.slice(start, end);
       token.markup = "$".repeat(marker);
-      token.meta = { display: marker === 2 };
+      token.meta = { display: marker === 2, line: src.slice(0, pos).split("\n").length - 1 }; // of the paragraph; mathLines makes it one of the document
     }
     state.pos = end + marker;
     return true;
@@ -147,17 +147,110 @@
   function mathPlugin(md) {
     md.inline.ruler.after("escape", "math_inline", mathInline);
     md.block.ruler.before("fence", "math_block", mathBlock, { alt: ["paragraph", "reference", "blockquote", "list"] });
-    md.renderer.rules.math_inline = (tokens, index) => renderMath(tokens[index].content, tokens[index].meta.display);
+    md.core.ruler.push("math_lines", mathLines);
+    md.renderer.rules.math_inline = (tokens, index, options, env) => renderMath(tokens[index].content, tokens[index].meta.display, env, tokens[index].meta.line);
     md.renderer.rules.math_block = (tokens, index, options, env) => {
-      const math = renderMath(tokens[index].content, true);
+      const math = renderMath(tokens[index].content, true, env, tokens[index].map && tokens[index].map[0] + 1);
+      if (!math) return ""; // only definitions
       const id = tokens[index].meta?.id;
       const tag = env.inFootnote ? "span" : "div";
       return id ? `<${tag} class="equation" id="${escapeHtml(id)}">${math}</${tag}>\n` : `${math}\n`;
     };
   }
 
-  function renderMath(tex, display) {
-    const mathml = temml.renderToString(tex, { displayMode: display, throwOnError: false });
+  // the line of each formula in a paragraph, for the messages about errors
+  function mathLines(state) {
+    let start = 0;
+    for (const token of state.tokens) {
+      if (token.map) start = token.map[0];
+      for (const child of token.children ?? []) if (child.type === "math_inline") child.meta.line += start + 1;
+    }
+  }
+
+  // The macros of a document: `table` as Temml takes them, and `sources`, the first definition
+  // of each name as TeX (plain data), for the title block.
+  function macroSet(sources = []) {
+    const macros = { table: {}, sources: [] };
+    for (const source of sources) defineMacro(macros, source);
+    return macros;
+  }
+
+  // Adds a definition; false if Temml cannot read it. As in MathJax, \newcommand may define a name again: Temml has
+  // names of its own that LaTeX does not have (\R, for example), and it would refuse those.
+  function defineMacro(macros, source) {
+    for (const tex of [source, source.replace(/^\\newcommand/, "\\renewcommand")]) {
+      try {
+        const defined = temml.definePreamble(tex, { displayMode: true });
+        if (Object.keys(defined).some((name) => !Object.hasOwn(macros.table, name))) macros.sources.push(source);
+        Object.assign(macros.table, defined);
+        return true;
+      } catch {
+        // tried as \renewcommand, then left to the formula, which shows the error
+      }
+    }
+    return false;
+  }
+
+  const MACRO_NAME = String.raw`(\\(?:[A-Za-z]+|[^A-Za-z\s]))`;
+  const COMMAND = new RegExp(String.raw`^\\(newcommand|renewcommand|providecommand|DeclareMathOperator)(\*?)\s*(?:\{\s*${MACRO_NAME}\s*\}|${MACRO_NAME})\s*(\[\d\])?\s*(?=\{)`);
+  const DEF = new RegExp(String.raw`^\\g?def\s*${MACRO_NAME}[^{}]*(?=\{)`);
+
+  // the end of the group in braces that starts at `start`, or -1
+  function groupEnd(tex, start) {
+    let depth = 0;
+    for (let i = start; i < tex.length; i++) {
+      if (tex[i] === "\\") i++;
+      else if (tex[i] === "{") depth++;
+      else if (tex[i] === "}" && --depth === 0) return i + 1;
+    }
+    return -1;
+  }
+
+  // Takes the definitions at the start of a formula into `macros` and returns the rest of the formula.
+  function takeDefinitions(tex, macros) {
+    for (;;) {
+      const rest = tex.replace(/^(?:\s|%.*)+/, "");
+      const command = rest.match(COMMAND);
+      const head = command ?? rest.match(DEF);
+      const end = head ? groupEnd(rest, head[0].length) : -1;
+      if (end < 0) return tex;
+      const body = rest.slice(head[0].length, end);
+      let source = rest.slice(0, end);
+      if (command) {
+        const [, kind, star, braced, bare, count = ""] = command;
+        const name = braced ?? bare;
+        if (kind === "providecommand" && Object.hasOwn(macros.table, name)) source = "";
+        else if (kind === "DeclareMathOperator") source = `\\newcommand{${name}}{\\operatorname${star}${body}}`;
+        // the name may be one of this document, which Temml does not know here
+        else source = `\\${kind === "providecommand" ? kind : "newcommand"}{${name}}${count}${body}`;
+      }
+      if (source && !defineMacro(macros, source)) return tex;
+      tex = rest.slice(end);
+    }
+  }
+
+  // What is wrong with a formula that Temml has rendered with an error in it, or null
+  function mathError(tex, options) {
+    try {
+      temml.renderToString(tex, { ...options, macros: { ...options.macros }, throwOnError: true });
+      return null;
+    } catch (error) {
+      return error.message.split(/ at (?:position \d+|end of input): /)[0].trim();
+    }
+  }
+
+  // The MathML of a formula, "" if it has only definitions. They hold for the formulas after it, in `env.macros`.
+  // Errors are added to `env.mathErrors`.
+  function renderMath(tex, display, env = {}, line) {
+    const macros = env.macros ?? macroSet();
+    const formula = takeDefinitions(tex, macros);
+    if (formula !== tex && !formula.trim()) return "";
+    const options = { displayMode: display, throwOnError: false, macros: { ...macros.table } };
+    const mathml = temml.renderToString(formula, options);
+    if (env.mathErrors && /class="temml-error"|color:#b22222/.test(mathml)) {
+      const error = mathError(formula, { ...options, macros: macros.table });
+      if (error) env.mathErrors.add(`math: ${error} (${env.mathPlace ?? `line ${line}`})`);
+    }
     // helium styles math by its display attribute, which Temml leaves off inline math, and it cannot
     // parse the `display:block math` that Temml puts in a style attribute.
     return mathml.replace(/^<math\b[^>]*>/, (tag) => {
@@ -627,8 +720,9 @@
   //                meta  the front matter as parsed (title, author, abstract, ...), unrendered
   //                ids   the target index: every id of the text with the tag of its element,
   //                      for cross-references and, later, tables of contents
+  //                macros  the TeX macros that the text defines, if any, for the formulas of the title block
   //   errors     problems to show in the log (front matter that is not valid YAML, unknown citation keys,
-  //              cross-references to nothing)
+  //              cross-references to nothing, formulas with errors)
   // `options.frontMatter` is a splitFrontMatter() result made earlier (the page needs the front matter to
   // prepare the citations, see citations.js), and `options.citations` the prepared citations.
   // The bibliography is the last element of body_html.
@@ -650,6 +744,8 @@
     }
     const missing = missingTargets(tokens, env, scalar(meta.abstract)).map((id) => `cross-reference: no element has the id ${id}`);
     const references = env.citations && formatCitations(abstractTokens ? [...abstractTokens, ...tokens] : tokens, env);
+    env.macros = macroSet();
+    env.mathErrors = new Set();
     const main = md.renderer.render(tokens, md.options, env);
     // the bibliography is part of the text: the last thing in <main>
     const heading = scalar(meta["reference-section-title"]) ?? env.citations?.heading ?? "References";
@@ -657,8 +753,12 @@
       ? `<section class="bibliography" role="doc-bibliography">\n<h2>${escapeHtml(heading)}</h2>\n${references.bibliography}</section>\n`
       : "";
     const model = { meta: plainData(meta), ids: Object.fromEntries(env.ids ?? []) };
-    if (abstractTokens) model.rendered = { abstract: md.renderer.render(abstractTokens, md.options, abstractEnv) };
-    return { body_html: main + bibliography, model, errors: [...errors, ...missing, ...(references?.errors ?? [])] };
+    // The title block comes before the text, but its formulas can use the macros of the text as well.
+    if (env.macros.sources.length) model.macros = env.macros.sources;
+    const headerMath = () => ({ macros: macroSet(model.macros), mathErrors: env.mathErrors, mathPlace: "front matter" });
+    if (abstractTokens) model.rendered = { abstract: md.renderer.render(abstractTokens, md.options, Object.assign(abstractEnv, headerMath())) };
+    if (JSON.stringify(model.meta).includes("$")) renderHeader(model.meta, { ...headerMath(), abstractHtml: model.rendered?.abstract }); // for its errors
+    return { body_html: main + bibliography, model, errors: [...errors, ...missing, ...(references?.errors ?? []), ...env.mathErrors] };
   }
 
   const hasCitation = (tokens) => tokens.some((token) => token.type === "citation" || (token.children && hasCitation(token.children)));
@@ -692,7 +792,7 @@
   //   fields      [{ key, html }] for the other fields with a text value, in the order written
   //   lang        the language code
   function templateVariables({ body_html, model }) {
-    const env = { knownIds: new Map(Object.entries(model.ids ?? {})) };
+    const env = { knownIds: new Map(Object.entries(model.ids ?? {})), macros: macroSet(model.macros) };
     const meta = model.meta ?? {};
     const prepare = (value) => {
       if (Array.isArray(value)) return value.map(prepare).filter((v) => v !== undefined);
@@ -727,7 +827,7 @@
 
   // The default title block as HTML: what `$header()$` inserts.
   const headerHtml = ({ model }) =>
-    renderHeader(model.meta, { knownIds: new Map(Object.entries(model.ids ?? {})), abstractHtml: model.rendered?.abstract });
+    renderHeader(model.meta, { knownIds: new Map(Object.entries(model.ids ?? {})), macros: macroSet(model.macros), abstractHtml: model.rendered?.abstract });
 
   // The document: { html, meta, errors }, the two steps above in one.
   function renderDocument(source, options = {}) {
