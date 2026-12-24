@@ -51,6 +51,7 @@
         const bitmap = await createImageBitmap(canvas); // called before the browser clears the canvas
         return { bitmap, ms: performance.now() - started };
       },
+      text: async () => ({ runs: [], code: [] }), // nor where the text is
       async pdf() {
         const { viewer } = await current();
         return { pdf: viewer.pdf() };

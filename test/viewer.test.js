@@ -33,7 +33,7 @@ test("viewer: requests go to one worker, and painting needs a document", async (
   await assert.rejects(viewer.paint({ index: 0 }), /no document is loaded/);
   assert.equal(workers.length, 0);
   assert.deepEqual(await viewer.load("abc"), { pages: 3 });
-  assert.deepEqual(await Promise.all([viewer.paint({ index: 1 }), viewer.paint({ index: 2 })]), [{ index: 1 }, { index: 2 }]);
+  assert.deepEqual(await Promise.all([viewer.paint({ index: 1 }), viewer.text(2)]), [{ index: 1 }, { index: 2 }]);
   assert.equal(workers.length, 1);
 });
 
@@ -117,6 +117,23 @@ test("CpuViewer: lays out, paints opaque regions, finds blocks, and writes the P
   for (const { page, target } of inside) assert.deepEqual([page, target.page, target.x, target.y], [0, 1, 10, 10]);
   for (const { x, width } of links) assert.ok(x >= 10 && x + width <= 190.5);
   assert.deepEqual(links.filter(({ target }) => !target).map(({ href }) => href), ["https://a.test/?a=1&b=2", "#nowhere"]);
+
+  // the text of a page: a note is painted before the text it belongs to, the page number is not part of the text
+  viewer.load(`<!DOCTYPE html><style>@page { size: 200px 200px; margin: 20px; @bottom-center { content: counter(page) } }
+    body, p { margin: 0; font: 16px/20px serif } .note { float: footnote }</style>
+    <p>Some <b>words</b> that go on in a second line.<span class="note">A note.</span></p><p style="break-before: page">End</p>`);
+  const runs = viewer.text(0);
+  const textOf = (found) => found.map((run) => run.words.map(([text]) => text).join("")).join("|");
+  const note = runs.filter(({ words }) => /note/.test(words.map(([text]) => text).join("")));
+  const text = runs.filter(({ block }) => block !== note[0].block);
+  assert.match(textOf(text), /^Some \|words\|\|? ?that go/);
+  assert.ok(runs.indexOf(note[0]) < runs.indexOf(text[0]) && note[0].slot > text[0].slot);
+  assert.ok(text.every(({ node, role }) => node === text[0].node && role === "P"));
+  assert.deepEqual([text[0].words[0][1], text[0].size], [20, 16]);
+  assert.ok(text[0].y > 20 && text[0].y < 40 && text.at(-1).y > 40);
+  for (const { words } of text) for (const [, x, width] of words) assert.ok(x >= 20 && width > 0 && x + width <= 181, `${x} ${width}`);
+  assert.equal(textOf(viewer.text(1)), "End");
+  assert.throws(() => viewer.text(2), /no such page/);
 
   viewer.load("<p>\u4e2d</p>");
   assert.deepEqual(missingCharacters(viewer.log), ["U+4E2D '\u4e2d'"]);
