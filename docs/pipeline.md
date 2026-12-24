@@ -34,9 +34,9 @@ JavaScript tooling already supports well, and does not have to match Pandoc exac
 ## Authoring syntax
 
 - **Equations:** `$…$` and `$$…$$`, converted by Temml. A `\label{eq:gauss}` inside the math is removed before
-  conversion and becomes the equation's id; `\tag` overrides the number. Math macros (`\newcommand`) come from a
-  `macros` field in the front matter or a workspace file and are passed to Temml's macro option. To verify:
-  that Temml's macro support covers the commands authors use.
+  conversion and becomes the equation's id; `\tag` overrides the number. Math macros (`\newcommand`) are
+  written at the start of a formula, hold from there on and in the title block, and are passed to Temml's macro
+  option. Not built: a `macros` field in the front matter, or macros from a workspace file.
 - **Citations:** `[@doe2024, pp. 12–14; @roe2021]`, `@doe2024` and `[-@doe2024]` (implemented, see
   "Citations and bibliographies"). The bibliography is a `.bib` (BibTeX) or CSL JSON file in the workspace,
   since LaTeX authors already have `.bib` files. The style is a CSL file.
