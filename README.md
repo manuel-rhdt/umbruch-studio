@@ -205,9 +205,7 @@ in the bibliography stays as written and is named in the log; an `@word` without
 ordinary text, and so are citations inside code, links and `\[`. A key of the bibliography wins over a
 cross-reference such as `@thm:doe`.
 
-Each work in a citation links to its entry, `<a class="xref xref-cite" href="#ref-doe2024">`, and looks like the
-text around it, as cross-references do; `a.xref-cite { color: #1a4d8f; }` in the custom CSS colours the citations.
-In a note style only the note call is a link. DOIs and web addresses that the style prints are links as well.
+The citations and the entries of the bibliography are the HTML of citeproc-js, unchanged. They have no links yet.
 
 The bibliography is added at the end of the document, headed "References" (in the language of `lang`;
 `reference-section-title` changes it). The default is a simple author–date style (`public/csl/author-date.csl`).
@@ -447,7 +445,7 @@ is found in the preview by interpolating between the blocks around it. Scrolling
 following until the editor scrolls again. The link button in the preview toolbar turns the sync off and on (it is
 remembered). The attributes are `data-` attributes, so they make no PDF destinations the way ids would.
 
-The links of the PDF work in the preview too: a cross-reference, citation or footnote call scrolls to its target, and a
+The links of the PDF work in the preview too: a cross-reference or footnote call scrolls to its target, and a
 web, mail or phone address opens in a new tab. `CpuViewer.links` returns the rectangles that go into the PDF, and
 the page puts a transparent element over each (`page-links.js`).
 
