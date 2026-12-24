@@ -206,8 +206,9 @@ ordinary text, and so are citations inside code, links and `\[`. A key of the bi
 cross-reference such as `@thm:doe`.
 
 The citations and the entries of the bibliography are the HTML of citeproc-js, unchanged. Its option for links is on,
-so a DOI or web address that the style prints is a link; an address without `https://` gets a wrong one, to doi.org.
-Citations do not link to their entries yet.
+so a DOI or web address that the style prints is a link. It has two bugs in 2.5.0: an address without `https://`
+links to doi.org, and a DOI with `<` or `>`, as in older Wiley articles, is encoded twice, which breaks its link and
+in some styles the printed DOI. Citations do not link to their entries yet.
 
 The bibliography is added at the end of the document, headed "References" (in the language of `lang`;
 `reference-section-title` changes it). The default is a simple author–date style (`public/csl/author-date.csl`).
