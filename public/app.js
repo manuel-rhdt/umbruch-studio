@@ -902,33 +902,19 @@
     paintPages();
   }
 
-  const overlap = (lo, hi, from, to) => [Math.max(lo, from), Math.min(hi, to)];
-  // [lo, hi] cut down to `max` long, around [keepLo, keepHi] as far as that fits
-  function fitSpan(lo, hi, keepLo, keepHi, max) {
-    if (hi - lo <= max) return [lo, hi];
-    const start = Math.min(hi - max, Math.max(lo, (keepLo + keepHi) / 2 - max / 2));
-    return [start, start + max];
-  }
-
   // The tile to paint next, as { slot, region, tile, visible }, or null if all are good.
   function nextTile() {
     const dpr = window.devicePixelRatio || 1;
     const view = $("pdf-viewer").getBoundingClientRect();
-    const [gx, gy] = [view.width / 2, view.height / 2]; // painted ahead of the scrolling
     const key = (slot) => `${docNumber}:${slot.scale}:${dpr}`;
 
     // for the pages near the view: what is in view, what to have painted, and how far they are from it
     const info = new Map();
-    for (let i = pageAt(view.top - gy); i < pageSlots.length; i++) {
+    for (let i = pageAt(view.top - view.height / 2); i < pageSlots.length; i++) {
       const r = pageSlots[i].box.getBoundingClientRect();
-      if (r.top > view.bottom + gy) break;
-      const part = (margin) => {
-        const [x0, x1] = overlap(0, r.width, view.left - margin[0] - r.left, view.right + margin[0] - r.left);
-        const [y0, y1] = overlap(0, r.height, view.top - margin[1] - r.top, view.bottom + margin[1] - r.top);
-        return x1 > x0 && y1 > y0 ? { x0, x1, y0, y1 } : null; // in the coordinates of the page's box
-      };
+      if (r.top > view.bottom + view.height / 2) break;
       const distance = Math.max(0, r.top - view.bottom, view.top - r.bottom);
-      info.set(i, { visible: part([0, 0]), slack: part([gx / 2, gy / 2]), ahead: part([gx, gy]), distance });
+      info.set(i, { ...HeliumTiles.plan(r, view, dpr, { side: MAX_TILE, area: MAX_TILE_AREA }), distance });
     }
 
     for (const slot of [...tiledSlots]) {
@@ -936,32 +922,22 @@
       if (Math.max(0, r.top - view.bottom, view.top - r.bottom) > 3 * view.height) dropTile(slot);
     }
 
-    const covers = (tile, want) =>
-      tile.x <= want.x0 + 0.5 && tile.y <= want.y0 + 0.5 && tile.x + tile.w >= want.x1 - 0.5 && tile.y + tile.h >= want.y1 - 0.5;
     const describe = (i) => {
       const slot = pageSlots[i];
       const { visible, ahead } = info.get(i);
-      const [x0, x1] = fitSpan(ahead.x0, ahead.x1, visible?.x0 ?? ahead.x0, visible?.x1 ?? ahead.x1, MAX_TILE / dpr);
-      // the height is what the area allows for that width, and never less than what is in view
-      const inView = visible ? (visible.x1 - visible.x0) * (visible.y1 - visible.y0) * dpr * dpr : 0;
-      const room = Math.min(MAX_TILE, Math.floor(Math.max(MAX_TILE_AREA, inView * 1.3) / Math.max(1, (x1 - x0) * dpr))) / dpr;
-      const [y0, y1] = fitSpan(ahead.y0, ahead.y1, visible?.y0 ?? ahead.y0, visible?.y1 ?? ahead.y1, room);
-      const x = Math.floor(x0 * dpr) / dpr; // on whole device pixels, so the tile is not resampled
-      const y = Math.floor(y0 * dpr) / dpr;
-      const w = Math.ceil((x1 - x) * dpr);
-      const h = Math.ceil((y1 - y) * dpr);
+      const { x, y, w, h } = HeliumTiles.tileFor(ahead, dpr);
       return {
         slot,
         visible: Boolean(visible),
-        region: { index: i, scale: slot.scale * dpr, x: x * dpr, y: y * dpr, width: w, height: h },
-        tile: { key: key(slot), scale: slot.scale, x, y, w: w / dpr, h: h / dpr },
+        region: { index: i, scale: slot.scale * dpr, x: x * dpr, y: y * dpr, width: Math.round(w * dpr), height: Math.round(h * dpr) },
+        tile: { key: key(slot), scale: slot.scale, x, y, w, h },
       };
     };
     // a page needs painting if it has no sharp tile or the view has come near the edge of its tile
     const stale = (i) => {
       const { tile } = pageSlots[i];
-      const { visible, slack } = info.get(i);
-      return !tile || tile.key !== key(pageSlots[i]) || (slack && !covers(tile, slack)) || (visible && !covers(tile, visible));
+      const { slack } = info.get(i);
+      return !tile || tile.key !== key(pageSlots[i]) || (slack && !HeliumTiles.covers(tile, slack));
     };
     const todo = [...info.keys()]
       .filter((i) => info.get(i).ahead && stale(i))

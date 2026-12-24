@@ -493,6 +493,7 @@ preview with the PDF on the template examples.
     report), each with an example document
   - `app.js`, `index.html`, `style.css` – CodeMirror editor, **Style**/**Outline** sidebar, the preview
   - `viewer.js`, `viewer-worker.js` – the worker that lays the document out and paints its pages
+  - `tiles.js` – which part of a page is painted, around what is in view
   - `page-links.js` – which links go over the pages of the preview, and where
   - `text-layer.js` – the transparent text over the pages, and what is copied from it
   - `gpu-viewer.js` – the same on the GPU, for `?gpu` (off by default)
