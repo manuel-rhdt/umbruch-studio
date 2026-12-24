@@ -206,6 +206,36 @@ test("the numbers of a numeric style are linked, also a lone number in brackets 
     ["<sup>{roe: 1}</sup>", "<sup>{roe: 1}–{poe: 3}</sup>", "<sup>{roe: 1},{doe: 2}</sup>"]);
 });
 
+test("a narrative citation has its author also in a style that cites by numbers or labels", async () => {
+  const many = { ...poe, id: "many", author: ["Poe", "Moe", "Lee"].map((family) => ({ family })) };
+  const edited = { ...poe, id: "edited", author: undefined, editor: [{ family: "van Dyke" }] };
+  const untitled = { id: "untitled", type: "book" };
+  const cited = async (layout, more = "") => {
+    const css = style("in-text", `${more}<citation>${layout}</citation>`, '<bibliography><layout><text variable="citation-number"/></layout></bibliography>');
+    const { html, errors } = await render("@doe A. @many B. @edited C. @untitled D.", { style: css, references: [doe, many, edited, untitled] });
+    assert.deepEqual(errors, []);
+    return [...readable(html).matchAll(/<span class="citation">(.*?)<\/span>/g)].map(([, text]) => text);
+  };
+  assert.deepEqual(await cited('<layout prefix="[" suffix="]"><text macro="number"/></layout>', '<macro name="number"><text variable="citation-number"/></macro>'),
+    ["{doe: Doe [1]}", "{many: Poe et al. [2]}", "{edited: van Dyke [3]}", "{untitled: [4]}"]);
+  assert.deepEqual((await cited('<layout vertical-align="sup"><text variable="citation-number"/></layout>')).slice(0, 2),
+    ["{doe: Doe<sup>1</sup>}", "{many: Poe et al.<sup>2</sup>}"]);
+  assert.match((await cited('<layout prefix="[" suffix="]"><text variable="citation-label"/></layout>'))[0], /^\{doe: Doe \[Doe24\]\}$/);
+  // a style whose citations have the author keeps its own form of the name
+  assert.deepEqual((await cited('<layout><text macro="who"/><text variable="citation-number" prefix="[" suffix="]"/></layout>',
+    '<macro name="who"><names variable="author"><name form="short" text-case="uppercase" suffix=","/></names></macro>'))[0], "{doe: Doe, [1]}");
+});
+
+test("a citation without a year is only the author, and one without anything stays as written", async () => {
+  const css = style("in-text", '<citation><layout prefix="(" suffix=")"><group delimiter=" "><names variable="author"><name form="short"/></names><text variable="locator"/></group></layout></citation>',
+    '<bibliography><layout><text variable="title"/></layout></bibliography>');
+  const { html, errors } = await render("As @doe says, @nobody and [@nobody] do not. See [@doe, p. 3].",
+    { style: css, references: [doe, { id: "nobody", type: "book", title: "Untold" }] });
+  assert.deepEqual([...readable(html).matchAll(/<span class="citation">(.*?)<\/span>/g)].map(([, text]) => text),
+    ["{doe: Doe}", "{nobody: @nobody}", "[@nobody]", "({doe: Doe 3})"]);
+  assert.deepEqual(errors, ["citation: the style prints nothing for @nobody", "citation: the style prints nothing for [@nobody]"]);
+});
+
 test("year suffixes that share a name are linked each to its own work", async () => {
   const css = style("in-text",
     `<citation collapse="year-suffix" year-suffix-delimiter=", " disambiguate-add-year-suffix="true"><layout prefix="(" suffix=")" delimiter="; ">
