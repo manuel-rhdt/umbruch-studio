@@ -92,7 +92,7 @@ test("acceptance, risky stages: .bib citations, a labelled equation and cross-re
   const { messages, io } = collect();
   const html = path.join(dir, "out.html");
   const result = await run([dir, "-o", html], io);
-  const text = fs.readFileSync(html, "utf8");
+  const text = fs.readFileSync(html, "utf8").replace(/<a class="xref xref-cite"[^>]*>(.*?)<\/a>/g, "$1");
   assert.match(text, /\(Gauß, 1809, p\. 3\)/);
   assert.match(text, /\(Gauß, 1809\)/);
   assert.match(text, /role="doc-bibliography"/);

@@ -308,7 +308,7 @@
   const cslCss = `
 :where(.csl-bib-body) { margin: 0.5em 0 0; }
 :where(.csl-entry) { margin: 0 0 var(--csl-entry-spacing, 0); }
-:where(.csl-hanging-indent) > .csl-entry { padding-left: 2em; text-indent: -2em; }
+:where(.csl-hanging-indent) .csl-entry { padding-left: 2em; text-indent: -2em; }
 :where(.csl-align-flush, .csl-align-margin) .csl-left-margin { display: inline-block; width: var(--csl-label-width, 2ch); }
 :where(.csl-align-flush, .csl-align-margin) .csl-right-inline { display: inline; }
 body main .bibliography.bibliography > h2 { counter-increment: none; }
