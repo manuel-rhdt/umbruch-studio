@@ -4,7 +4,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  const engineUrl = "https://cdn.jsdelivr.net/npm/citeproc@2.4.63/+esm";
+  const engineUrl = "https://cdn.jsdelivr.net/npm/citeproc@2.5.0/+esm";
   const localeUrl = "https://cdn.jsdelivr.net/gh/citation-style-language/locales@1d8cae8dcf374f0afc637d4b2085ccba99efde97";
   // BibTeX is converted to CSL JSON by citation-js, loaded only for a document with a .bib bibliography
   const bibtexUrls = [
@@ -139,11 +139,10 @@
     const sys = {
       retrieveItem: (id) => structuredClone(items.get(id)),
       retrieveLocale,
-      variableWrapper: true, // marks the output of every variable for the "@showid" of addLinks
     };
     const processor = new CSL.Engine(sys, style, preferred, true);
     processor.setOutputFormat("html");
-    addLinks(processor);
+    processor.opt.development_extensions.wrap_url_and_doi = true; // links DOIs and web addresses
     const term = processor.getTerm("reference", "long", 1) || "references";
     return {
       has: (id) => items.has(id),
@@ -159,89 +158,32 @@
     throw new Error("The bibliography must be a BibTeX file, a CSL JSON array or an object with an items array.");
   }
 
-  // Links a citation to its entry in the bibliography, and a DOI or web address to its page, by the functions
-  // that citeproc-js calls for its HTML. (Its own hook for this, wrapCitationEntry, drops the brackets of the style.)
-  function addLinks(processor) {
-    const { decorate } = processor.fun;
-    // Called for each variable (the name, the year, the number) of a citation. A number that is alone in its
-    // brackets has lost the `params`, but has the id of its item. The notes of a note style are references themselves.
-    const linkCitations = processor.opt.xclass !== "note";
-    decorate["@showid"].true = function (state, html) {
-      const id = this.params?.itemData.id ?? this.id;
-      if (!linkCitations || id == null || state.tmp.area !== "citation" || state.tmp.just_looking || state.tmp.suppress_decorations) return html;
-      return html.includes("<a ") ? html : `${citationLink(id)}${html}</a>`;
-    };
-    // citeproc-js has "@DOI" for the values of DOI and URL alike
-    processor.opt.development_extensions.wrap_url_and_doi = true;
-    decorate["@DOI"].true = (state, html) => {
-      const href = /^10\.\d/.test(html) ? `https://doi.org/${html}` : html;
-      return /^https?:\/\/[^"'<>\s]+$/i.test(href) ? `<a href="${href}">${html}</a>` : html;
-    };
-  }
-
-  // The key of a citation has only letters, digits and _.:/+- (CITE_KEY in markdown.js), so it needs no escaping.
-  const citationLink = (id) => `<a class="xref xref-cite" href="#ref-${id}" role="doc-biblioref">`;
-
-  // The links of one citation to the same entry become one: "Doe" and "2024" of "(Doe, 2024)", and all of the
-  // narrative "Doe (2024)". Those to works that the style leaves out of the bibliography are removed.
-  function joinLinks({ html, narrative, items }, entries) {
-    const link = /<a class="xref xref-cite" href="#ref-([^"]*)" role="doc-biblioref">((?:(?!<\/?a\b).)*)<\/a>/gs;
-    let joined = html.replace(link, (whole, id, text) => (entries.has(id) && !narrative ? whole : text));
-    if (narrative && joined !== html && entries.has(items[0].id) && !joined.includes("<a ")) {
-      return `${citationLink(items[0].id)}${joined}</a>`;
-    }
-    const adjacent = new RegExp(`(${link.source})([^<]*)<a class="xref xref-cite" href="#ref-\\2" role="doc-biblioref">`, "s");
-    while (adjacent.test(joined)) joined = joined.replace(adjacent, (_, whole, id, text, between) => whole.slice(0, -"</a>".length) + between);
-    return joined;
-  }
-
-  // Keep the formatting and classes produced by citeproc-js. Workspace data must not supply
-  // arbitrary elements or attributes to the exported HTML.
-  function safeMarkup(html) {
-    return html.replace(/<[^>]*>|</g, (tag) => {
-      if (/^<\/?(?:i|b|em|strong|sup|sub|span|div|a)>$/.test(tag)) return tag;
-      if (/^<div class="csl-(?:entry|left-margin|right-inline|block|indent)"\s*>$/.test(tag)) return tag;
-      if (/^<span style="(?:font-variant:\s*small-caps|font-style:\s*(?:normal|italic)|font-weight:\s*(?:normal|bold)|text-decoration:\s*(?:none|underline));?"\s*>$/.test(tag)) return tag;
-      if (/^<a class="xref xref-cite" href="#ref-[\p{L}\p{N}_.:\/+-]+" role="doc-biblioref">$/u.test(tag)) return tag;
-      if (/^<a href="https?:\/\/[^"'<>\s]+"\s*>$/i.test(tag)) return tag;
-      return tag.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    });
-  }
-
+  // The HTML of citeproc-js is used as it is. It has escaped the texts of the bibliography and of the style.
   function format(processor, items, clusters) {
-    const history = [];
-    const formatted = [];
     const missing = new Set();
-    for (const cluster of clusters) {
+    const known = clusters.filter((cluster) => {
       const unknown = cluster.items.filter(({ id }) => !items.has(id));
-      if (unknown.length) {
-        for (const { id } of unknown) missing.add(id);
-        continue;
-      }
-      const citationID = String(history.length + 1);
-      const citation = {
-        citationID,
-        citationItems: cluster.items,
-        properties: { noteIndex: cluster.noteIndex, ...(cluster.narrative ? { mode: "composite" } : {}) },
-      };
-      const [, updates] = processor.processCitationCluster(citation, history, []);
-      history.push([citationID, cluster.noteIndex]);
-      formatted.push(cluster);
-      for (const [index, html] of updates) formatted[index].html = html;
-    }
+      for (const { id } of unknown) missing.add(id);
+      return !unknown.length;
+    });
+    const citations = known.map((cluster, index) => ({
+      citationID: String(index + 1),
+      citationItems: cluster.items,
+      properties: { noteIndex: cluster.noteIndex },
+    }));
     const errors = [...missing].map((id) => `citation: unknown key @${id}`);
-    if (!history.length) return { bibliography: "", errors };
+    if (!known.length) return { bibliography: "", errors };
+    processor.rebuildProcessorState(citations, "html").forEach(([, , html], index) => {
+      known[index].html = html;
+    });
     const result = processor.makeBibliography();
-    const [settings, entries] = result?.[1]?.length ? result : [{ entry_ids: [] }, []];
-    const ids = settings.entry_ids.map(([id]) => String(id));
-    for (const cluster of formatted) cluster.html = safeMarkup(joinLinks(cluster, new Set(ids)));
-    if (!entries.length) return { bibliography: "", errors };
-    const entryHtml = (entry, index) => safeMarkup(entry).replace('<div class="csl-entry"', `<div class="csl-entry" id="ref-${ids[index]}"`);
+    if (!result?.[1]?.length) return { bibliography: "", errors };
+    const [settings, entries] = result;
     const hanging = settings.hangingindent ? " csl-hanging-indent" : "";
     const align = settings["second-field-align"];
     const alignment = align === "flush" || align === "margin" ? ` csl-align-${align}` : "";
     const spacing = `--csl-label-width:${Math.max(1, Number(settings.maxoffset) || 0)}ch;--csl-entry-spacing:${Math.max(0, Number(settings.entryspacing) || 0)}em;line-height:${Math.max(1, Number(settings.linespacing) || 1)}`;
-    const bibliography = `<div class="csl-bib-body${hanging}${alignment}" style="${spacing}">\n${entries.map(entryHtml).join("")}</div>\n`;
+    const bibliography = `<div class="csl-bib-body${hanging}${alignment}" style="${spacing}">\n${entries.join("")}</div>\n`;
     return { bibliography, errors };
   }
 

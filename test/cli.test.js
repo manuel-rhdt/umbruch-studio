@@ -49,8 +49,8 @@ test("cli: citations from a .bib file are formatted, with a bibliography", async
   const messages = [];
   const result = await run([dir, "-o", out], { stderr: { write: (text) => messages.push(text) } });
   const html = fs.readFileSync(out, "utf8");
-  assert.match(html, /\(<a [^>]*href="#ref-doe2024"[^>]*>Doe, 2024, p\. 3<\/a>\)/);
-  assert.match(html, /Doe \(2024\)/);
+  assert.match(html, /\(Doe, 2024, p\. 3\)/);
+  assert.match(html, /\(Doe, 2024\)/);
   assert.match(html, /role="doc-bibliography"/);
   assert.deepEqual(result.errors, ["citation: unknown key @nobody"]);
   assert.deepEqual(messages, ["[WARN markdown] citation: unknown key @nobody\n"]);

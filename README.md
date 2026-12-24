@@ -192,21 +192,23 @@ the **Files** sidebar. Put its workspace path in the front matter of `main.md`.
 bibliography: assets/references.bib   # or assets/references.json
 ---
 
-See [@doe2024, pp. 12–14; @roe2021]. As @doe2024 shows, [-@roe2021] ...
+See [@doe2024, pp. 12–14; @roe2021]. As Doe [-@doe2024] shows ...
 ```
 
 The citation key is the key of the BibTeX entry or the `id` of the CSL JSON entry. BibTeX is converted to CSL
 JSON by [citation-js](https://citation.js.org/), which turns LaTeX accents and simple math into Unicode
 (`M{\"u}ller` is Müller, `$\alpha$` is α) and `10--20` into a page range. `[@a; @b, pp. 3–4]` is a parenthetical citation (a
-locator is `p.` or `pp.` and digits, or just digits), `@a` a narrative one in an in-text style ("Doe (2024)"), and
-`[-@a]` leaves out the author. In a note style, citations become notes that are numbered together with the
-Markdown footnotes. A bracketed citation with a key that is not in the bibliography stays as written and is
-named in the log; a narrative `@word` that is not a key is ordinary text, and so are citations inside code,
-links and `\[`. A key of the bibliography wins over a cross-reference such as `@thm:doe`.
+locator is `p.` or `pp.` and digits, or just digits), and `[-@a]` leaves out the author: `Doe [-@a]` is "Doe (2024)",
+and "Doe [3]" in a numeric style. In an in-text style, `@a` is short for `[@a]`. In a note style, citations
+become notes that are numbered together with the Markdown footnotes. A bracketed citation with a key that is not
+in the bibliography stays as written and is named in the log; an `@word` without brackets that is not a key is
+ordinary text, and so are citations inside code, links and `\[`. A key of the bibliography wins over a
+cross-reference such as `@thm:doe`.
 
-Each work in a citation links to its entry, `<a class="xref xref-cite" href="#ref-doe2024">`, and looks like the
-text around it, as cross-references do; `a.xref-cite { color: #1a4d8f; }` in the custom CSS colours the citations.
-In a note style only the note call is a link. DOIs and web addresses that the style prints are links as well.
+The citations and the entries of the bibliography are the HTML of citeproc-js, unchanged. Its option for links is on,
+so a DOI or web address that the style prints is a link. It has two bugs in 2.5.0: an address without `https://`
+links to doi.org, and a DOI with `<` or `>`, as in older Wiley articles, is encoded twice, which breaks its link and
+in some styles the printed DOI. Citations do not link to their entries yet.
 
 The bibliography is added at the end of the document, headed "References" (in the language of `lang`;
 `reference-section-title` changes it). The default is a simple author–date style (`public/csl/author-date.csl`).
@@ -216,17 +218,16 @@ For a journal's or publisher's style, add an independent `.csl` file from the
 takes precedence, an unlisted dialect falls back to the language's primary one, and a language without a
 locale uses US English. Missing files and unknown keys appear in the compile log.
 
-[citeproc-js](https://citeproc-js.readthedocs.io/) is loaded when a document first has a `bibliography`, as an
-ES module from jsDelivr at the pinned version 2.4.63, and so is citation-js (0.9.0) for a `.bib` file. A module import cannot carry an integrity hash, so this
-runs code from that CDN; vendoring it into `public/` is on the to-do list. The locale files are fetched from
-jsDelivr as well, at a pinned commit of the CSL locales repository, only for the languages the document and the
-style need, so those requests tell jsDelivr which languages are used. `public/csl/locales-en-US.xml` and
-`locales.json` are kept locally. The
-[CSL locales](https://github.com/citation-style-language/locales/tree/1d8cae8dcf374f0afc637d4b2085ccba99efde97)
-are by the [Citation Style Language project](https://citationstyles.org/) and its contributors and are
-distributed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Text that the style
-produces is filtered: only formatting elements and links to the bibliography and the web are kept, so a reference cannot bring other
-elements or attributes into the document.
+[citeproc-js](https://citeproc-js.readthedocs.io/) is loaded when a document first has a `bibliography`, as an ES
+module from jsDelivr at the pinned version 2.5.0, and so is citation-js (0.9.0) for a `.bib` file. A module import
+cannot carry an integrity hash, so this runs code from that CDN; vendoring it into `public/` is on the to-do list.
+The locale files are fetched from jsDelivr as well, at a pinned commit of the CSL locales repository, only for the
+languages the document and the style need, so those requests tell jsDelivr which languages are used.
+`public/csl/locales-en-US.xml` and `locales.json` are kept locally. The [CSL
+locales](https://github.com/citation-style-language/locales/tree/1d8cae8dcf374f0afc637d4b2085ccba99efde97) are by
+the [Citation Style Language project](https://citationstyles.org/) and its contributors and are distributed under
+[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). citeproc-js escapes the texts of the bibliography
+and of the style, so a reference cannot bring other elements or attributes into the document.
 
 ### GitHub projects
 
@@ -446,7 +447,7 @@ is found in the preview by interpolating between the blocks around it. Scrolling
 following until the editor scrolls again. The link button in the preview toolbar turns the sync off and on (it is
 remembered). The attributes are `data-` attributes, so they make no PDF destinations the way ids would.
 
-The links of the PDF work in the preview too: a cross-reference, citation or footnote call scrolls to its target, and a
+The links of the PDF work in the preview too: a cross-reference or footnote call scrolls to its target, and a
 web, mail or phone address opens in a new tab. `CpuViewer.links` returns the rectangles that go into the PDF, and
 the page puts a transparent element over each (`page-links.js`).
 

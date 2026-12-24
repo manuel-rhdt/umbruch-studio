@@ -275,7 +275,7 @@
 
   const CITE_KEY = "[\\p{L}\\p{N}_](?:[\\p{L}\\p{N}_.:/+-]*[\\p{L}\\p{N}_])?";
   const citeItem = new RegExp(`^(-?)@(${CITE_KEY})(?:\\s*,\\s*(?:(?:pp?\\.)\\s*)?([0-9][0-9–—, -]*))?$`, "u");
-  const narrativeCite = new RegExp(`^@(${CITE_KEY})`, "u");
+  const bareCite = new RegExp(`^@(${CITE_KEY})`, "u");
 
   function citation(state, silent) {
     const context = state.env.citations;
@@ -283,7 +283,6 @@
     const source = state.src.slice(state.pos, state.posMax);
     let items;
     let raw;
-    let narrative = false;
     if (source.startsWith("[")) {
       const cluster = source.match(/^\[(-?@[^\[\]\n]+)\]/);
       if (!cluster) return false;
@@ -298,13 +297,12 @@
       if (items.length === 1 && !context.has(items[0].id) && XREF.test(`@${items[0].id}`)) return false;
     } else {
       if (context.noteStyle || !source.startsWith("@") || /[\p{L}\p{N}_@.\[-]/u.test(state.src[state.pos - 1] ?? "")) return false;
-      const match = source.match(narrativeCite);
+      const match = source.match(bareCite);
       if (!match || !context.has(match[1])) return false;
       [raw] = match;
       items = [{ id: match[1] }];
-      narrative = true;
     }
-    if (!silent) state.push("citation", "span", 0).meta = { items, raw, narrative };
+    if (!silent) state.push("citation", "span", 0).meta = { items, raw };
     state.pos += raw.length;
     return true;
   }
