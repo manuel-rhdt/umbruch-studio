@@ -204,6 +204,7 @@ test("the citations and the bibliography are the HTML of citeproc-js, unchanged"
   const locale = await readFile(join(__dirname, "../public/csl/locales-en-US.xml"), "utf8");
   for (const css of [authorDate, numeric]) {
     const engine = new CSL.Engine({ retrieveItem: (id) => structuredClone(references.find((item) => item.id === id)), retrieveLocale: () => locale }, css, "en-US", true);
+    engine.opt.development_extensions.wrap_url_and_doi = true;
     const expected = [];
     const before = [];
     for (const [index, ids] of [["doe"], ["doe", "roe"], ["markup"]].entries()) {
@@ -215,8 +216,19 @@ test("the citations and the bibliography are the HTML of citeproc-js, unchanged"
     assert.deepEqual(errors, []);
     for (const text of expected) assert.ok(html.includes(`<span class="citation">${text}</span>`), text);
     assert.ok(html.includes(`>\n${engine.makeBibliography()[1].join("")}</div>\n`));
-    assert.doesNotMatch(html, /<(?:script|img|a|b)\b/); // citeproc-js has escaped them
+    assert.doesNotMatch(html, /<(?:script|img|b)\b|<[^>]*(?:"javascript:|" onclick)/); // citeproc-js has escaped them
   }
+});
+
+test("a DOI and a web address of the bibliography are links", async () => {
+  const entry = async (fields) => {
+    const { html } = await render("See [@doe].", { references: [{ ...doe, ...fields }] });
+    return html.match(/<\/i>\. (.*)\.<\/div>/)[1];
+  };
+  const doi = '<a href="https://doi.org/10.1002/spe.1">https://doi.org/10.1002/spe.1</a>';
+  assert.equal(await entry({ DOI: "10.1002/spe.1" }), doi);
+  assert.equal(await entry({ DOI: "https://doi.org/10.1002/spe.1" }), doi);
+  assert.equal(await entry({ URL: "https://a.test/?a=1&b=2" }), '<a href="https://a.test/?a=1&#38;b=2">https://a.test/?a=1&#38;b=2</a>');
 });
 
 const bibtex = `% comment

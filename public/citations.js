@@ -142,6 +142,7 @@
     };
     const processor = new CSL.Engine(sys, style, preferred, true);
     processor.setOutputFormat("html");
+    processor.opt.development_extensions.wrap_url_and_doi = true; // links DOIs and web addresses
     const term = processor.getTerm("reference", "long", 1) || "references";
     return {
       has: (id) => items.has(id),
@@ -159,28 +160,22 @@
 
   // The HTML of citeproc-js is used as it is. It has escaped the texts of the bibliography and of the style.
   function format(processor, items, clusters) {
-    const history = [];
-    const formatted = [];
     const missing = new Set();
-    for (const cluster of clusters) {
+    const known = clusters.filter((cluster) => {
       const unknown = cluster.items.filter(({ id }) => !items.has(id));
-      if (unknown.length) {
-        for (const { id } of unknown) missing.add(id);
-        continue;
-      }
-      const citationID = String(history.length + 1);
-      const citation = {
-        citationID,
-        citationItems: cluster.items,
-        properties: { noteIndex: cluster.noteIndex },
-      };
-      const [, updates] = processor.processCitationCluster(citation, history, []);
-      history.push([citationID, cluster.noteIndex]);
-      formatted.push(cluster);
-      for (const [index, html] of updates) formatted[index].html = html;
-    }
+      for (const { id } of unknown) missing.add(id);
+      return !unknown.length;
+    });
+    const citations = known.map((cluster, index) => ({
+      citationID: String(index + 1),
+      citationItems: cluster.items,
+      properties: { noteIndex: cluster.noteIndex },
+    }));
     const errors = [...missing].map((id) => `citation: unknown key @${id}`);
-    if (!history.length) return { bibliography: "", errors };
+    if (!known.length) return { bibliography: "", errors };
+    processor.rebuildProcessorState(citations, "html").forEach(([, , html], index) => {
+      known[index].html = html;
+    });
     const result = processor.makeBibliography();
     if (!result?.[1]?.length) return { bibliography: "", errors };
     const [settings, entries] = result;
