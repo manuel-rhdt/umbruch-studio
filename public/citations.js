@@ -141,7 +141,7 @@
       retrieveLocale,
       variableWrapper: true, // marks the output of every variable for the "@showid" of addLinks
     };
-    const processor = new CSL.Engine(sys, withNarrativeAuthor(CSL, style), preferred, true);
+    const processor = new CSL.Engine(sys, style, preferred, true);
     processor.setOutputFormat("html");
     addLinks(processor);
     const term = processor.getTerm("reference", "long", 1) || "references";
@@ -157,31 +157,6 @@
     if (Array.isArray(data)) return data;
     if (Array.isArray(data?.items)) return data.items;
     throw new Error("The bibliography must be a BibTeX file, a CSL JSON array or an object with an items array.");
-  }
-
-  // For a narrative citation, "Doe [3]", citeproc-js prints the citation of the style twice, once with nothing but
-  // the author and once without. A style that cites by numbers or labels has no author in its citations, so the
-  // first would be empty. citeproc-js takes the author from an <intext> element if there is one: such a style gets it.
-  function withNarrativeAuthor(CSL, style) {
-    const xml = CSL.setupXml(style);
-    const seen = new Set();
-    const printsNames = (node) => {
-      if ([...xml.getNodesByName(node, "names")].length) return true;
-      return [...xml.getNodesByName(node, "text")].some((text) => {
-        const macro = xml.getAttributeValue(text, "macro");
-        if (!macro || seen.has(macro)) return false;
-        seen.add(macro);
-        return [...xml.getNodesByName(xml.dataObj, "macro", macro)].some(printsNames);
-      });
-    };
-    const layouts = [...xml.getNodesByName(xml.dataObj, "citation")].flatMap((node) => [...xml.getNodesByName(node, "layout")]);
-    if (layouts.some(printsNames)) return style;
-    const author = `<intext><layout><names variable="author">
-      <name form="short" and="text" et-al-min="3" et-al-use-first="1"/>
-      <substitute><names variable="editor"/><names variable="translator"/><text variable="title" form="short"/></substitute>
-    </names></layout></intext>`;
-    return style.replace(/<\/([\w-]+:)?style>(?![\s\S]*<\/(?:[\w-]+:)?style>)/, (end, prefix = "") =>
-      author.replace(/<(\/?)/g, `<$1${prefix}`) + end);
   }
 
   // Links a citation to its entry in the bibliography, and a DOI or web address to its page, by the functions
@@ -212,7 +187,7 @@
   function joinLinks({ html, narrative, items }, entries) {
     const link = /<a class="xref xref-cite" href="#ref-([^"]*)" role="doc-biblioref">((?:(?!<\/?a\b).)*)<\/a>/gs;
     let joined = html.replace(link, (whole, id, text) => (entries.has(id) && !narrative ? whole : text));
-    if (narrative && entries.has(items[0].id) && !joined.includes("<a ")) {
+    if (html && narrative && entries.has(items[0].id) && !joined.includes("<a ")) {
       return `${citationLink(items[0].id)}${joined}</a>`;
     }
     const adjacent = new RegExp(`(${link.source})([^<]*)<a class="xref xref-cite" href="#ref-\\2" role="doc-biblioref">`, "s");
@@ -237,15 +212,12 @@
   const EMPTY_PART = /\s*\[NO_PRINTED_FORM\]/g;
   const EMPTY = "[CSL STYLE ERROR: reference with no printed form.]";
 
-  // One part of a narrative citation can be empty: a style without years has nothing after the author, a work without
-  // an author only the year. If nothing at all is left, the citation stays as it was written.
-  function withoutEmptyParts(cluster, empty) {
-    let html = cluster.html.replace(EMPTY_PART, "").trim();
-    // citeproc-js puts a space between the parts, but a raised number follows the author directly
-    if (cluster.narrative) html = html.replace(/ (?=(?:<a [^>]*>)?<sup>)/, "");
-    if (html && !html.includes(EMPTY)) return html;
-    empty.add(cluster.raw);
-    return cluster.raw;
+  // citeproc-js prints the author of a narrative citation and the rest of it one after the other, and either can be
+  // empty: a numeric style has no author in its citations, "[3]", and MLA nothing after it, "Doe". As in Pandoc, the
+  // other part is then all of the citation, and one with neither prints nothing.
+  function withoutEmptyParts(html) {
+    const rest = html.replace(EMPTY_PART, "").trim();
+    return rest.includes(EMPTY) ? "" : rest;
   }
 
   function format(processor, items, clusters) {
@@ -271,8 +243,8 @@
     }
     const errors = [...missing].map((id) => `citation: unknown key @${id}`);
     if (!history.length) return { bibliography: "", errors };
-    const empty = new Set();
-    for (const cluster of formatted) cluster.html = withoutEmptyParts(cluster, empty);
+    for (const cluster of formatted) cluster.html = withoutEmptyParts(cluster.html);
+    const empty = new Set(formatted.filter(({ html }) => !html).map(({ raw }) => raw));
     errors.push(...[...empty].map((raw) => `citation: the style prints nothing for ${raw}`));
     const result = processor.makeBibliography();
     const [settings, entries] = result?.[1]?.length ? result : [{ entry_ids: [] }, []];

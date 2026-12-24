@@ -206,34 +206,44 @@ test("the numbers of a numeric style are linked, also a lone number in brackets 
     ["<sup>{roe: 1}</sup>", "<sup>{roe: 1}–{poe: 3}</sup>", "<sup>{roe: 1},{doe: 2}</sup>"]);
 });
 
-test("a narrative citation has its author also in a style that cites by numbers or labels", async () => {
-  const many = { ...poe, id: "many", author: ["Poe", "Moe", "Lee"].map((family) => ({ family })) };
-  const edited = { ...poe, id: "edited", author: undefined, editor: [{ family: "van Dyke" }] };
-  const untitled = { id: "untitled", type: "book" };
-  const cited = async (layout, more = "") => {
-    const css = style("in-text", `${more}<citation>${layout}</citation>`, '<bibliography><layout><text variable="citation-number"/></layout></bibliography>');
-    const { html, errors } = await render("@doe A. @many B. @edited C. @untitled D.", { style: css, references: [doe, many, edited, untitled] });
+const citedText = (html) => readable(html).match(/<p[^>]*>(.*?)<\/p>/s)[1].replace(/<span class="citation">(.*?)<\/span>/gs, "$1");
+
+// The expected texts of the next three tests are what Pandoc 3.9 prints for these citations.
+test("a narrative citation is only the number or label in a style that has no author in its citations", async () => {
+  const bibliography = '<bibliography><layout><text variable="title"/></layout></bibliography>';
+  const cited = async (layout) => {
+    const { html, errors } = await render("As @doe shows, and @roe; see [@doe; @roe].", { style: style("in-text", `<citation>${layout}</citation>`, bibliography) });
     assert.deepEqual(errors, []);
-    return [...readable(html).matchAll(/<span class="citation">(.*?)<\/span>/g)].map(([, text]) => text);
+    return citedText(unlinked(html));
   };
-  assert.deepEqual(await cited('<layout prefix="[" suffix="]"><text macro="number"/></layout>', '<macro name="number"><text variable="citation-number"/></macro>'),
-    ["{doe: Doe [1]}", "{many: Poe et al. [2]}", "{edited: van Dyke [3]}", "{untitled: [4]}"]);
-  assert.deepEqual((await cited('<layout vertical-align="sup"><text variable="citation-number"/></layout>')).slice(0, 2),
-    ["{doe: Doe<sup>1</sup>}", "{many: Poe et al.<sup>2</sup>}"]);
-  assert.match((await cited('<layout prefix="[" suffix="]"><text variable="citation-label"/></layout>'))[0], /^\{doe: Doe \[Doe24\]\}$/);
-  // a style whose citations have the author keeps its own form of the name
-  assert.deepEqual((await cited('<layout><text macro="who"/><text variable="citation-number" prefix="[" suffix="]"/></layout>',
-    '<macro name="who"><names variable="author"><name form="short" text-case="uppercase" suffix=","/></names></macro>'))[0], "{doe: Doe, [1]}");
+  assert.equal(await cited('<layout prefix="[" suffix="]" delimiter=", "><text variable="citation-number"/></layout>'), "As [1] shows, and [2]; see [1, 2].");
+  assert.equal(await cited('<layout prefix="[" suffix="]" delimiter="; "><text variable="citation-label"/></layout>'), "As [Doe24] shows, and [Roe20]; see [Doe24; Roe20].");
 });
 
-test("a citation without a year is only the author, and one without anything stays as written", async () => {
+test("a raised number follows the text without the space of the source", async () => {
+  const css = style("in-text", '<citation><layout vertical-align="sup" delimiter=","><text variable="citation-number"/></layout></citation>',
+    '<bibliography><layout><text variable="title"/></layout></bibliography>');
+  const { html } = await render("As @doe shows [@roe], *also* [@doe]\nand in the next line\n[@doe; @roe]. *[@doe]*", { style: css });
+  assert.equal(citedText(unlinked(html)),
+    "As<sup>1</sup> shows<sup>2</sup>, <em>also</em><sup>1</sup>\nand in the next line<sup>1,2</sup>. <em><sup>1</sup></em>");
+  const inText = await render("As @doe shows [@roe].");
+  assert.equal(citedText(unlinked(inText.html)), "As Doe (2024) shows (Roe, 2020).");
+});
+
+test("a citation without a year is only the author, and one without anything prints nothing and is named in the log", async () => {
   const css = style("in-text", '<citation><layout prefix="(" suffix=")"><group delimiter=" "><names variable="author"><name form="short"/></names><text variable="locator"/></group></layout></citation>',
     '<bibliography><layout><text variable="title"/></layout></bibliography>');
   const { html, errors } = await render("As @doe says, @nobody and [@nobody] do not. See [@doe, p. 3].",
     { style: css, references: [doe, { id: "nobody", type: "book", title: "Untold" }] });
-  assert.deepEqual([...readable(html).matchAll(/<span class="citation">(.*?)<\/span>/g)].map(([, text]) => text),
-    ["{doe: Doe}", "{nobody: @nobody}", "[@nobody]", "({doe: Doe 3})"]);
+  assert.equal(citedText(html), "As {doe: Doe} says,  and  do not. See ({doe: Doe 3}).");
   assert.deepEqual(errors, ["citation: the style prints nothing for @nobody", "citation: the style prints nothing for [@nobody]"]);
+});
+
+test("a note follows the text without the space of the source, but a citation in a footnote keeps it", async () => {
+  const css = style("note", '<citation><layout suffix="."><text variable="title"/></layout></citation>', '<bibliography><layout><text variable="title"/></layout></bibliography>');
+  const { html } = await render("Text [@doe] more.[^a]\n\n[^a]: See [@roe]", { style: css });
+  assert.match(html, /Text<span class="footnote" id="csl-note-1"/);
+  assert.match(html, /See <span class="citation">Writing/);
 });
 
 test("year suffixes that share a name are linked each to its own work", async () => {

@@ -198,12 +198,12 @@ See [@doe2024, pp. 12–14; @roe2021]. As @doe2024 shows, [-@roe2021] ...
 The citation key is the key of the BibTeX entry or the `id` of the CSL JSON entry. BibTeX is converted to CSL
 JSON by [citation-js](https://citation.js.org/), which turns LaTeX accents and simple math into Unicode
 (`M{\"u}ller` is Müller, `$\alpha$` is α) and `10--20` into a page range. `[@a; @b, pp. 3–4]` is a parenthetical citation (a
-locator is `p.` or `pp.` and digits, or just digits), `@a` a narrative one in an in-text style ("Doe (2024)", or
-"Doe [3]" if the style is numeric), and `[-@a]` leaves out the author. In a note style, citations become notes
-that are numbered together with the Markdown footnotes. A bracketed citation with a key that is not in the
-bibliography stays as written and is named in the log; a narrative `@word` that is not a key is ordinary text,
-and so are citations inside code, links and `\[`. A key of the bibliography wins over a cross-reference such as
-`@thm:doe`.
+locator is `p.` or `pp.` and digits, or just digits), `@a` a narrative one in an in-text style ("Doe (2024)"), and
+`[-@a]` leaves out the author. In a numeric style, `@a` prints just "[3]", as in Pandoc: write "Doe @a" for the
+name. In a note style, citations become notes that are numbered together with the Markdown footnotes. The space
+before a note or a raised number is left out. A bracketed citation with a key that is not in the bibliography
+stays as written and is named in the log; a narrative `@word` that is not a key is ordinary text, and so are
+citations inside code, links and `\[`. A key of the bibliography wins over a cross-reference such as `@thm:doe`.
 
 Each work in a citation links to its entry, `<a class="xref xref-cite" href="#ref-doe2024">`, and looks like the
 text around it, as cross-references do; `a.xref-cite { color: #1a4d8f; }` in the custom CSS colours the citations.
