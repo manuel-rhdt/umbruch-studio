@@ -194,6 +194,21 @@ test("a key without brackets is the same citation as with them, in every in-text
   assert.deepEqual(await cited("A [@doe] and @doe.", author), ["(Doe)", "(Doe)"]);
 });
 
+test("numbers in a CSL JSON file give the same as text, also where a style sorts by them", async () => {
+  const sorted = style("in-text", '<citation><layout><text variable="citation-number"/></layout></citation>',
+    `<bibliography><sort><key variable="volume"/></sort><layout><group delimiter=", ">
+      <text variable="title"/><number variable="volume"/><text variable="issue"/><text variable="page"/><text variable="DOI"/></group></layout></bibliography>`);
+  const article = (id, fields) => ({ ...doe, id, type: "article-journal", ...fields });
+  const numbers = [article("a", { title: 1984, volume: 11, issue: 2, page: 7 }), article("b", { volume: 9, DOI: 10.1002 }), article(3, { volume: 100 })];
+  const text = [article("a", { title: "1984", volume: "11", issue: "2", page: "7" }), article("b", { volume: "9", DOI: "10.1002" }), article("3", { volume: "100" })];
+  for (const css of [sorted, undefined]) {
+    const [fromNumbers, fromText] = await Promise.all([numbers, text].map((references) => render("See [@a; @b; @3].", { style: css, references })));
+    assert.deepEqual(fromNumbers.errors, []);
+    assert.match(fromNumbers.html, /1984/);
+    assert.equal(fromNumbers.html, fromText.html);
+  }
+});
+
 test("the citations and the bibliography are the HTML of citeproc-js, unchanged", async () => {
   const markup = { ...doe, id: "markup", DOI: "10.1002/43:3<338::AID>3.0", URL: 'https://a.test/" onclick="a()',
     title: '<script>alert(1)</script><img src=x onerror=alert(1)> <i>In vivo</i> <a href="javascript:alert(1)">x</a>' };

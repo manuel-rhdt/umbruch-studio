@@ -115,6 +115,12 @@
     }
   }
 
+  // CSL JSON allows numbers in fields such as `volume`, but citeproc-js expects text, for example where a style sorts
+  // by the volume. The numbers inside dates stay numbers.
+  function withTextFields(item) {
+    return Object.fromEntries(Object.entries(item).map(([field, value]) => [field, typeof value === "number" ? String(value) : value]));
+  }
+
   async function prepare(meta, readFile, { loadCSL = loadEngine, load = loadResource, loadBibtex: loadBibtexParser = loadBibtex } = {}) {
     const entries = await bibliographyData(meta.bibliography, workspaceText(readFile, meta.bibliography, "bibliography"), loadBibtexParser);
     const items = new Map();
@@ -125,7 +131,7 @@
       }
       const id = String(item.id);
       if (items.has(id)) throw new Error(`Duplicate citation key ${id}.`);
-      items.set(id, item);
+      items.set(id, withTextFields(item));
     }
 
     const style = meta.csl == null ? await load("csl/author-date.csl") : workspaceText(readFile, meta.csl, "csl");
