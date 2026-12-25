@@ -113,6 +113,8 @@ Besides math, the Markdown follows [Pandoc](https://pandoc.org/MANUAL.html) and
 [Quarto](https://quarto.org/docs/authoring/cross-references.html) where they have a syntax for something:
 
 - headings without an id get one from their text, as in Pandoc: `## Main result` can be linked to as `#main-result`
+- appendices: `## Derivation {.appendix}` on a section of the top level gives it a letter instead of a number, and what is
+  in it counts as A.1. References to it say “Appendix A”.
 - attributes: `## Intro {#sec-intro .unnumbered}`, `[link](url){target=_blank}`, and spans `[text]{.smallcaps}`
 - fenced divs: `::: {.theorem #thm-main title="Gauss"}` … `:::` become `<div>` with that id, class and
   attributes; the first paragraph starts with an empty `<span class="head">` (carrying the title) for the
@@ -353,8 +355,8 @@ the example of the current template.
 
 - **Book or thesis**: a title page, the abstract, the table of contents and chapters (the sections of the top level), with
   running headers, page numbers that begin with the text, and figures, equations and theorems numbered by chapter. With
-  **Left and right pages** the margins are mirrored and every chapter starts on a right page. There are no parts,
-  appendices with letters, or lists of figures.
+  **Left and right pages** the margins are mirrored and every chapter starts on a right page. There are no parts
+  or lists of figures.
 - **Slides**: a title slide, then a slide for every section, in 16:9 or 4:3. `---` starts a slide without a title,
   `## Part two {.section}` makes one with nothing but the heading, and what does not fit goes on to the next page. The
   pages are as small as those of LaTeX's beamer, so the font sizes are those of a text. There are no steps within a

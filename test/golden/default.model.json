@@ -18,25 +18,29 @@
       "level": 2,
       "id": "introduction",
       "html": "Introduction",
-      "unnumbered": false
+      "unnumbered": false,
+      "appendix": false
     },
     {
       "level": 2,
       "id": "main-result",
       "html": "Main result",
-      "unnumbered": false
+      "unnumbered": false,
+      "appendix": false
     },
     {
       "level": 2,
       "id": "html-and-print-css",
       "html": "HTML and print CSS",
-      "unnumbered": false
+      "unnumbered": false,
+      "appendix": false
     },
     {
       "level": 2,
       "id": "things-to-try",
       "html": "Things to try",
-      "unnumbered": false
+      "unnumbered": false,
+      "appendix": false
     }
   ],
   "errors": []

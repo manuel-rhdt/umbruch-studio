@@ -18,6 +18,8 @@
     "eq-master": "div",
     "eq-diffusion": "div",
     "eq-solution": "div",
+    "sec-gauss": "h2.appendix",
+    "eq-gauss": "div.appendix",
     "preface": "h2.unnumbered",
     "the-model": "h3",
     "from-the-walk-to-an-equation": "h3",
@@ -28,43 +30,57 @@
       "level": 2,
       "id": "preface",
       "html": "Preface",
-      "unnumbered": true
+      "unnumbered": true,
+      "appendix": false
     },
     {
       "level": 2,
       "id": "sec-walk",
       "html": "The random walk",
-      "unnumbered": false
+      "unnumbered": false,
+      "appendix": false
     },
     {
       "level": 3,
       "id": "the-model",
       "html": "The model",
-      "unnumbered": false
+      "unnumbered": false,
+      "appendix": false
     },
     {
       "level": 3,
       "id": "sec-variance",
       "html": "Mean and variance",
-      "unnumbered": false
+      "unnumbered": false,
+      "appendix": false
     },
     {
       "level": 2,
       "id": "sec-diffusion",
       "html": "Diffusion",
-      "unnumbered": false
+      "unnumbered": false,
+      "appendix": false
     },
     {
       "level": 3,
       "id": "from-the-walk-to-an-equation",
       "html": "From the walk to an equation",
-      "unnumbered": false
+      "unnumbered": false,
+      "appendix": false
     },
     {
       "level": 3,
       "id": "its-solution",
       "html": "Its solution",
-      "unnumbered": false
+      "unnumbered": false,
+      "appendix": false
+    },
+    {
+      "level": 2,
+      "id": "sec-gauss",
+      "html": "The variance of a Gaussian",
+      "unnumbered": false,
+      "appendix": true
     }
   ],
   "errors": []

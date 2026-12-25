@@ -10,6 +10,7 @@
 //   [text]{.smallcaps}          bracketed spans
 //   $$ x $$ {#eq-x}             a labelled equation: <div class="equation" id="eq-x">
 //   # Heading                   a section like ##, if the title is in the front matter (see sectionLevels)
+//   ## Heading {.appendix}      an appendix, which has a letter (see appendices)
 //   @thm-x                      a cross-reference to the element with that id (see xrefs below)
 //   text[^1] / [^1]: note       native paged-media footnotes
 //   Term\n: definition          definition lists
@@ -353,7 +354,7 @@
 
   // Cross-references in the manner of Quarto: @fig-x, @tbl-x, @eq-x, @sec-x, @thm-x, ... become
   //   <a class="xref xref-thm" href="#thm-x"><span class="xref-id">thm-x</span></a>
-  // (xref-level-<n> for a heading, xref-missing if there is no such id), and the style sheet writes
+  // (xref-level-<n> for a heading, xref-appendix for what is in an appendix, xref-missing if there is no such id), and the style sheet writes
   // the text with target-counter(). The prefix is the kind of the element, as in Quarto.
   const XREF_KINDS = ["fig", "tbl", "eq", "sec", "thm", "lem", "cor", "prp", "cnj", "def", "exm", "exr"];
   const XREF = new RegExp(`^@((?:${XREF_KINDS.join("|")})[-:][\\w:.-]*[\\w])`);
@@ -412,17 +413,46 @@
     for (const token of headings) token.tag = `h${Math.min(Number(token.tag.slice(1)) + 1, 6)}`;
   }
 
+  // An appendix, a section of the top level with the class `appendix`, becomes an element with everything up to the
+  // next such heading: <section class="appendix">. In it the style sheet writes a letter for the number of the section.
+  function appendices(state) {
+    if (!state.env.isText) return;
+    const tokens = [];
+    let open = false;
+    const add = (nesting) => {
+      const token = new state.Token(nesting === 1 ? "appendix_open" : "appendix_close", "section", nesting);
+      token.block = true;
+      if (nesting === 1) token.attrs = [["class", "appendix"], ["role", "doc-appendix"]];
+      tokens.push(token);
+      open = nesting === 1;
+    };
+    for (const token of state.tokens) {
+      // the notes are after the text here (see native_footnotes)
+      if (token.type === "footnote_block_open" && open) add(-1);
+      if (token.type === "heading_open" && token.level === 0 && /^h[12]$/.test(token.tag)) {
+        if (open) add(-1);
+        if (token.tag === "h2" && /(^| )appendix( |$)/.test(token.attrGet("class") ?? "")) add(1);
+      }
+      tokens.push(token);
+    }
+    if (open) add(-1);
+    state.tokens = tokens;
+  }
+
   const tagOf = (token) => token.tag + (/(^| )unnumbered( |$)/.test(token.attrGet("class") ?? "") ? ".unnumbered" : "");
 
-  // the ids of the document, with the tag of their element (h2.unnumbered for a section without a number), for the
-  // cross-references
+  // the ids of the document, with the tag of their element (h2.unnumbered for a section without a number, and
+  // div.appendix for what is in an appendix), for the cross-references
   // (plus `env.knownIds`, the ids of the text, when the front matter is rendered on its own)
   function collectIds(state) {
     const ids = new Map(state.env.knownIds ?? []);
+    let appendix = "";
     const visit = (tokens) => {
       for (const token of tokens) {
+        if (token.type === "appendix_open") appendix = ".appendix";
+        else if (token.type === "appendix_close") appendix = "";
         const id = token.type === "math_block" ? token.meta?.id : token.nesting === 1 ? token.attrGet("id") : null;
-        if (id && !ids.has(id)) ids.set(id, token.type === "math_block" ? "div" : tagOf(token));
+        if (id && !ids.has(id)) ids.set(id, (token.type === "math_block" ? "div" : tagOf(token)) + appendix);
         if (token.children) visit(token.children);
       }
     };
@@ -440,12 +470,15 @@
   }
   // The headings of the text that have no id get one, for the table of contents
   function headingIds(tokens, ids) {
+    let appendix = "";
     tokens.forEach((token, i) => {
+      if (token.type === "appendix_open") appendix = ".appendix";
+      else if (token.type === "appendix_close") appendix = "";
       if (token.type !== "heading_open" || token.attrGet("id")) return;
       const text = tokens[i + 1].children.filter(({ type }) => type === "text" || type === "code_inline").map(({ content }) => content).join("");
       const id = freeId(text, ids);
       token.attrSet("id", id);
-      ids.set(id, tagOf(token));
+      ids.set(id, tagOf(token) + appendix);
     });
   }
 
@@ -530,6 +563,7 @@
   md.use(deflistPlugin);
   md.use(attrsPlugin, { leftDelimiter: "{", rightDelimiter: "}", allowedAttributes: [] });
   md.core.ruler.push("section_levels", sectionLevels);
+  md.core.ruler.push("appendices", appendices);
   md.core.ruler.push("collect_ids", collectIds);
 
   // A link without text whose target is an id of a known kind, `[](#eq-gauss)`, is a cross-reference like
@@ -577,7 +611,8 @@
     const kind = id.match(/^[a-z]+/)[0];
     const classes = ["xref", `xref-${kind}`];
     if (!tag) classes.push("xref-missing");
-    else if (/^h[1-6]\b/.test(tag)) classes.push(`xref-level-${tag[1]}`, ...(tag.endsWith(".unnumbered") ? ["xref-unnumbered"] : []));
+    else if (/^h[1-6]\b/.test(tag)) classes.push(`xref-level-${tag[1]}`, ...(tag.includes(".unnumbered") ? ["xref-unnumbered"] : []));
+    if (tag?.endsWith(".appendix")) classes.push("xref-appendix");
     return `<a class="${classes.join(" ")}" href="#${escapeHtml(id)}"><span class="xref-id">${escapeHtml(id)}</span></a>`;
   };
 
@@ -739,7 +774,7 @@
       : "";
     const model = { meta: plainData(meta), ids: Object.fromEntries(env.ids ?? []) };
     model.headings = contents(tokens, env);
-    if (bibliography) model.headings.push({ level: 2, id: bibliographyId, html: escapeHtml(heading), unnumbered: true });
+    if (bibliography) model.headings.push({ level: 2, id: bibliographyId, html: escapeHtml(heading), unnumbered: true, appendix: false });
     // The title block comes before the text, but its formulas can use the macros of the text as well.
     if (env.macros.sources.length) model.macros = env.macros.sources;
     const fieldMath = () => ({ macros: macroSet(model.macros), mathErrors: env.mathErrors, mathPlace: "front matter" });
@@ -748,7 +783,7 @@
     return { body_html: main + bibliography, model, errors: [...errors, ...missing, ...(references?.errors ?? []), ...env.mathErrors] };
   }
 
-  // The sections of the text for the table of contents: [{ level, id, html, unnumbered }]. Notes are left out of
+  // The sections of the text for the table of contents: [{ level, id, html, unnumbered, appendix }]. Notes are left out of
   // the titles, and so are ids, which would be there twice.
   function contents(tokens, env) {
     const result = [];
@@ -763,6 +798,7 @@
         id: token.attrGet("id"),
         html: md.renderer.renderInline(title, md.options, env),
         unnumbered: tagOf(token).endsWith(".unnumbered"),
+        appendix: env.ids.get(token.attrGet("id"))?.endsWith(".appendix") ?? false,
       });
     });
     return result;
@@ -773,7 +809,7 @@
   function tocHtml(headings) {
     let html = "";
     const open = []; // the levels of the lists that are open
-    for (const { level, id, html: title, unnumbered } of headings) {
+    for (const { level, id, html: title, unnumbered, appendix } of headings) {
       while (open.length > 1 && level < open.at(-1)) {
         html += "</li>\n</ul>\n";
         open.pop();
@@ -783,7 +819,7 @@
         open.push(level);
       } else html += "</li>\n";
       const target = `#${escapeHtml(id)}`;
-      html += `<li class="toc-${level}${unnumbered ? " unnumbered" : ""}"><div class="toc-entry" data-target="${target}">${
+      html += `<li class="toc-${level}${unnumbered ? " unnumbered" : ""}${appendix ? " appendix" : ""}"><div class="toc-entry" data-target="${target}">${
         /<a\b/.test(title) ? `<span>${title}</span>` : `<a href="${target}">${title}</a>`}</div>`;
     }
     return html + "</li>\n</ul>\n".repeat(open.length);

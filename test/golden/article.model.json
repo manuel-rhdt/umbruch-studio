@@ -26,31 +26,36 @@
       "level": 2,
       "id": "sec-intro",
       "html": "Introduction",
-      "unnumbered": false
+      "unnumbered": false,
+      "appendix": false
     },
     {
       "level": 2,
       "id": "sec-pipeline",
       "html": "From text to page",
-      "unnumbered": false
+      "unnumbered": false,
+      "appendix": false
     },
     {
       "level": 2,
       "id": "sec-lines",
       "html": "Breaking lines",
-      "unnumbered": false
+      "unnumbered": false,
+      "appendix": false
     },
     {
       "level": 2,
       "id": "sec-writing",
       "html": "Writing",
-      "unnumbered": false
+      "unnumbered": false,
+      "appendix": false
     },
     {
       "level": 2,
       "id": "bibliography",
       "html": "References",
-      "unnumbered": true
+      "unnumbered": true,
+      "appendix": false
     }
   ],
   "errors": []

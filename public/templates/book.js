@@ -204,8 +204,8 @@ body.two-sided main h2 { break-before: recto; }
 
 main h2 { string-set: chapter content(text), section ""; }
 main h3 { string-set: section content(text); }
-body.numbered main h2:not(.unnumbered) { string-set: chapter counter(section) "  " content(text), section ""; }
-body.numbered main h3:not(.unnumbered) { string-set: section counter(section) "." counter(subsection) "  " content(text); }
+body.numbered main h2:not(.unnumbered) { string-set: chapter var(--section) "  " content(text), section ""; }
+body.numbered main h3:not(.unnumbered) { string-set: section var(--section) "." counter(subsection) "  " content(text); }
 body.numbered main .bibliography h2 { string-set: chapter content(text), section ""; }
 
 body {
@@ -248,15 +248,17 @@ h4 { font-size: calc(var(--size) * 1.1); margin: 1.2em 0 0.5em 0; }
 body.numbered main h2:not(.unnumbered)::before {
   display: block;
   margin-bottom: 4mm;
-  content: var(--word-chapter) " " counter(section);
+  content: var(--chapter-word) " " var(--section);
   font-size: calc(var(--size) * 1.3);
   font-weight: normal;
 }
-body.numbered main h3:not(.unnumbered)::before { content: counter(section) "." counter(subsection) "  "; }
-body.numbered main h4:not(.unnumbered)::before { content: counter(section) "." counter(subsection) "." counter(subsubsection) "  "; }
+body.numbered main h3:not(.unnumbered)::before { content: var(--section) "." counter(subsection) "  "; }
+body.numbered main h4:not(.unnumbered)::before { content: var(--section) "." counter(subsection) "." counter(subsubsection) "  "; }
 /* a reference to a chapter */
-a.xref-sec.xref-level-2::after { content: var(--word-chapter) " " open-quote target-text(attr(href)) close-quote; }
-body.numbered a.xref-sec.xref-level-2:not(.xref-unnumbered)::after { content: var(--word-chapter) " " target-counter(attr(href), section); }
+body { --chapter-word: var(--word-chapter); }
+section.appendix, a.xref-appendix { --chapter-word: var(--word-appendix); }
+a.xref-sec.xref-level-2::after { content: var(--chapter-word) " " open-quote target-text(attr(href)) close-quote; }
+body.numbered a.xref-sec.xref-level-2:not(.xref-unnumbered)::after { content: var(--chapter-word) " " var(--target-section); }
 
 p { margin: 0 0 var(--paragraph-spacing) 0; text-align: var(--align); }
 li { text-align: var(--align); }
@@ -363,7 +365,23 @@ $$
 P(x, t) = \frac{1}{\sqrt{4\pi D t}}\, \exp\!\left( -\frac{x^2}{4 D t} \right).
 $$ {#eq-solution}
 
-Its variance is $2Dt = a^2 t / \tau$. With $N = t / \tau$ steps this is $N a^2$, in agreement with @thm-variance.
+Its variance is $2Dt = a^2 t / \tau$, as @sec-gauss shows. With $N = t / \tau$ steps this is $N a^2$, in agreement with @thm-variance.
+
+## The variance of a Gaussian {#sec-gauss .appendix}
+
+A chapter with the class *appendix* has a letter. For $\alpha > 0$,
+
+$$
+\int_{-\infty}^{\infty} e^{-\alpha x^2}\, dx = \sqrt{\frac{\pi}{\alpha}}.
+$$ {#eq-gauss}
+
+The derivative of @eq-gauss with respect to $\alpha$ is
+
+$$
+\int_{-\infty}^{\infty} x^2 e^{-\alpha x^2}\, dx = \frac{1}{2\alpha} \sqrt{\frac{\pi}{\alpha}},
+$$
+
+so that $\langle x^2 \rangle = 1 / (2\alpha)$. In @eq-solution, $\alpha = 1 / (4Dt)$, and therefore $\langle x^2 \rangle = 2Dt$.
 `,
   });
 })(typeof self !== "undefined" ? self : globalThis);

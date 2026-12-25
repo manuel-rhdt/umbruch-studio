@@ -187,9 +187,9 @@ main h1 { margin: 0 0 4mm 0; font-size: calc(var(--size) * var(--title-size)); }
 h2 { margin: 0 0 4mm 0; font-size: calc(var(--size) * var(--section-size)); }
 h3 { margin: 0.8em 0 0.3em 0; font-size: calc(var(--size) * 1.05); }
 h4 { margin: 0.6em 0 0.2em 0; font-size: var(--size); }
-body.numbered main h2:not(.unnumbered)::before { content: counter(section) "  "; }
-body.numbered main h3:not(.unnumbered)::before { content: counter(section) "." counter(subsection) "  "; }
-body.numbered main h4:not(.unnumbered)::before { content: counter(section) "." counter(subsection) "." counter(subsubsection) "  "; }
+body.numbered main h2:not(.unnumbered)::before { content: var(--section) "  "; }
+body.numbered main h3:not(.unnumbered)::before { content: var(--section) "." counter(subsection) "  "; }
+body.numbered main h4:not(.unnumbered)::before { content: var(--section) "." counter(subsection) "." counter(subsubsection) "  "; }
 
 p { margin: 0 0 var(--paragraph-spacing) 0; }
 ul, ol { margin: 0 0 var(--paragraph-spacing) 0; padding-left: 1.3em; }

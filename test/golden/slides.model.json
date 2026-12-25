@@ -20,25 +20,29 @@
       "level": 2,
       "id": "the-problem",
       "html": "The problem",
-      "unnumbered": false
+      "unnumbered": false,
+      "appendix": false
     },
     {
       "level": 2,
       "id": "the-trick",
       "html": "The trick",
-      "unnumbered": false
+      "unnumbered": false,
+      "appendix": false
     },
     {
       "level": 2,
       "id": "a-numerical-check",
       "html": "A numerical check",
-      "unnumbered": false
+      "unnumbered": false,
+      "appendix": false
     },
     {
       "level": 2,
       "id": "how-these-slides-are-written",
       "html": "How these slides are written",
-      "unnumbered": false
+      "unnumbered": false,
+      "appendix": false
     }
   ],
   "errors": []

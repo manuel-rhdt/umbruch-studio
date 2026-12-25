@@ -349,3 +349,19 @@ test("the report has a table of contents if the option is on", needsWasm, async 
   assert.doesNotMatch(await textOf(CHAPTERS, "report"), /Contents/);
   assert.match(await textOf(CHAPTERS, "report", { contents: true }), /Contents Pre .*1 Aa .*1\.1 Bb/);
 });
+
+const APPENDICES = "---\ntitle: T\n---\n\n# Aa\n\nSee @sec-b, @sec-c, @eq-x, @thm-x, @sec-d.\n\n# Bb {.appendix #sec-b}\n\n# Cc {.appendix}\n\n## Sub {#sec-c}\n\n$$ x $$ {#eq-x}\n\n::: {.theorem #thm-x}\nX\n:::\n\n# Dd {#sec-d}\n";
+
+test("appendices have letters, in headings, references, numbers and the table of contents", needsWasm, async () => {
+  const book = await textOf(APPENDICES, "book");
+  assert.match(book, /Contents 1 Aa .*1 A Bb .*3 B Cc .*5 B\.1 Sub .*5 2 Dd .*7 /);
+  assert.match(book, /See Appendix A, Appendix B\.1, \(B\.1\), Theorem B\.1, Chapter 2\./);
+  assert.match(book, /Appendix B Cc B\.1 Sub/);
+  assert.match(book, /Chapter 2 Dd/);
+  const german = await textOf(APPENDICES.replace("title: T", "title: T\nlang: de"), "book");
+  assert.match(german, /See Anhang A, Anhang B\.1, /);
+  const report = await textOf(APPENDICES, "report", { contents: true });
+  assert.match(report, /A Bb .*B Cc .*B\.1 Sub .*2 Dd/);
+  assert.match(report, /See Appendix A, Appendix B\.1, \(1\), Theorem 1, Section 2\./);
+  assert.match(await textOf(APPENDICES, "article", { numbered: true }), /A\. Bb B\. Cc B\.1 Sub/);
+});

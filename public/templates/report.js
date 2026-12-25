@@ -242,9 +242,9 @@ body:not(.contents) .toc { display: none; }
 .toc-4 { display: none; }
 
 /* headings */
-body.numbered main h2:not(.unnumbered)::before { content: counter(section) "  "; }
-body.numbered main h3:not(.unnumbered)::before { content: counter(section) "." counter(subsection) "  "; }
-body.numbered main h4:not(.unnumbered)::before { content: counter(section) "." counter(subsection) "." counter(subsubsection) "  "; }
+body.numbered main h2:not(.unnumbered)::before { content: var(--section) "  "; }
+body.numbered main h3:not(.unnumbered)::before { content: var(--section) "." counter(subsection) "  "; }
+body.numbered main h4:not(.unnumbered)::before { content: var(--section) "." counter(subsection) "." counter(subsubsection) "  "; }
 body.chapters main h2 { break-before: page; }
 body.chapters main > h2:first-child { break-before: auto; }
 

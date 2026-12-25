@@ -366,3 +366,18 @@ test("the table of contents has the sections in nested lists, without notes and 
   assert.match(toc, /<span>Proof of <a class="xref/);
   assert.equal(markdown.templateVariables(markdown.renderBody("---\ntoc: true\n---\n\nText\n")).toc, undefined);
 });
+
+test("an appendix is an element from its heading to the next one of the top level", () => {
+  const source = "---\ntitle: T\n---\n\n# A\n\n# B {.appendix #sec-b}\n\n## b\n\n$$ x $$ {#eq-x}\n\n# C {.appendix .unnumbered #sec-c}\n\n# D {#sec-d}\n\n@sec-b @eq-x @sec-c @sec-d\n\n## no {.appendix}\n";
+  const { body_html, model } = markdown.renderBody(source);
+  assert.equal(body_html.match(/<section class="appendix" role="doc-appendix">/g).length, 2);
+  assert.match(body_html, /<h2 id="a">A<\/h2>\n<section class="appendix" role="doc-appendix">\n<h2 class="appendix" id="sec-b">/);
+  assert.match(body_html, /<\/section>\n<h2 id="sec-d">/);
+  assert.deepEqual([model.ids["sec-b"], model.ids.b, model.ids["eq-x"], model.ids["sec-c"], model.ids["sec-d"]],
+    ["h2.appendix", "h3.appendix", "div.appendix", "h2.unnumbered.appendix", "h2"]);
+  assert.deepEqual([...body_html.matchAll(/<a class="([^"]*)"/g)].map((m) => m[1]),
+    ["xref xref-sec xref-level-2 xref-appendix", "xref xref-eq xref-appendix", "xref xref-sec xref-level-2 xref-unnumbered xref-appendix", "xref xref-sec xref-level-2"]);
+  assert.deepEqual(model.headings.map(({ appendix }) => appendix), [false, true, true, true, false, false]);
+  const noted = markdown.renderBody("---\ntitle: T\n---\n\n# A {.appendix}\n\nText[^1]\n\n[^1]: Note\n").body_html;
+  assert.match(noted, /Note<\/span><\/p>\n<\/section>\n/, "the element ends before the notes, which are taken out of the end of the text");
+});
