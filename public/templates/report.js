@@ -33,7 +33,7 @@ $if(date)$
 $endif$
 $if(abstract)$
 <div class="abstract">
-<div class="abstract-title">Summary</div>
+<div class="abstract-title"></div>
 $abstract$
 </div>
 $endif$
@@ -245,6 +245,7 @@ header .abstract {
   font-family: var(--font);
 }
 header .abstract-title { float: none; margin-right: 0; font-family: var(--heading-font); font-weight: bold; color: var(--accent); margin-bottom: 1.5mm; }
+header .abstract-title::before { content: var(--word-summary); }
 header .abstract p { margin: 0 0 0.5em 0; text-align: var(--align); }
 
 p { margin: 0 0 var(--report-paragraph-spacing) 0; text-align: var(--align); }

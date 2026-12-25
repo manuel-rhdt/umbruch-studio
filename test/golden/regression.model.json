@@ -8,12 +8,12 @@
     "abstract": "The abstract is **block** Markdown with $x^2$ math.\n"
   },
   "ids": {
-    "sec-text": "h1",
-    "sec-math": "h2",
+    "sec-text": "h2",
+    "sec-math": "h3",
     "eq-system": "div",
     "eq:energy": "div",
     "thm-main": "div",
-    "sec-figures": "h2",
+    "sec-figures": "h3",
     "fig-box": "div",
     "tbl-values": "div"
   },

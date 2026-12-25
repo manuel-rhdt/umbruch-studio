@@ -252,8 +252,16 @@ test("a link with text, or to an id without a known kind, stays an ordinary link
 test("link-form cross-references work in the title block, in footnotes and in lists", () => {
   const { abstract, body } = markdown.templateVariables(markdown.renderBody("---\ntitle: T\nabstract: |\n  See [](#sec-a).\n---\n\n# A {#sec-a}\n\n- item [](#sec-a)[^n]\n\n[^n]: note [](#sec-a)\n"));
   const html = abstract + body;
-  assert.equal((html.match(/class="xref xref-sec xref-level-1"/g) ?? []).length, 3);
+  assert.equal((html.match(/class="xref xref-sec xref-level-2"/g) ?? []).length, 3);
   assert.doesNotMatch(html, /xref-missing/);
+});
+
+test("# is a section when the title is in the front matter or there are several, and else the title", () => {
+  const tags = (source) => markdown.renderBody(source).body_html.match(/<h\d/g).join("");
+  assert.equal(tags("---\ntitle: T\n---\n# A\n\n## B\n\n###### C\n"), "<h2<h3<h6");
+  assert.equal(tags("# A\n\n## a\n\n# B\n"), "<h2<h3<h2");
+  assert.equal(tags("# Title\n\n## A\n\n### a\n"), "<h1<h2<h3");
+  assert.equal(tags("---\ntitle: T\n---\n## A\n\n### a\n"), "<h2<h3");
 });
 
 test("both cross-reference forms produce the same element", () => {

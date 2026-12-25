@@ -150,7 +150,7 @@ test("the built-in templates show a title block only when there is one", async (
     for (const [name, text] of Object.entries({ title: "T", subtitle: "S", date: "D", name: "A", affiliation: "C" })) {
       assert.match(full.html, new RegExp(`class="${name}">${text}<`), `${id} ${name}`);
     }
-    assert.match(full.html, /<div class="abstract-title">(Abstract\.|Summary)<\/div>\nShort\.\n<\/div>/, id);
+    assert.match(full.html, /<div class="abstract-title"><\/div>\nShort\.\n<\/div>/, id);
     assert.deepEqual(full.errors, []);
   }
 });

@@ -115,22 +115,26 @@ defaults:
   line-height: 1.2
   space-before: 1
 settings:
+  - id: numbered
+    title: Number the sections
+    type: class-toggle
+    default: false
   - id: h1-scale
-    title: Heading 1 size
+    title: Title size
     type: variable-number
     default: 2
     min: 0.5
     max: 5
     step: 0.05
   - id: h2-scale
-    title: Heading 2 size
+    title: Section size
     type: variable-number
     default: 1.45
     min: 0.5
     max: 4
     step: 0.05
   - id: h3-scale
-    title: Heading 3 size
+    title: Subsection size
     type: variable-number
     default: 1.2
     min: 0.5
@@ -227,6 +231,10 @@ h3 { font-size: calc(var(--body-size, 12pt) * var(--h3-scale)); }
 h4 { font-size: calc(var(--body-size, 12pt) * 1.15); }
 h5 { font-size: var(--body-size, 12pt); }
 h6 { font-size: calc(var(--body-size, 12pt) * 0.9); }
+
+body.numbered main h2::before { content: counter(section) " "; }
+body.numbered main h3::before { content: counter(section) "." counter(subsection) " "; }
+body.numbered main h4::before { content: counter(section) "." counter(subsection) "." counter(subsubsection) " "; }
 
 ul, ol { margin-top: 0; margin-bottom: var(--paragraph-gap); }
 

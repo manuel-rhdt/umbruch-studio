@@ -173,6 +173,7 @@ a.xref, sup.footnote-ref a { color: inherit; }
 /* headings (the counters are those of the blocks at the end) */
 body.numbered main h2::before { content: counter(section) ". "; }
 body.numbered main h3::before { content: counter(section) "." counter(subsection) " "; }
+body.numbered main h4::before { content: counter(section) "." counter(subsection) "." counter(subsubsection) " "; }
 h2, h3, h4 { font-weight: bold; text-align: left; line-height: 1.2; break-after: avoid; }
 h2 { font-size: calc(var(--size) * 1.15); margin: 1.1em 0 0.45em 0; }
 h3 { font-size: var(--size); margin: 0.9em 0 0.35em 0; }

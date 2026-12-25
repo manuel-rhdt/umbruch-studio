@@ -250,3 +250,44 @@ test("word spacing, justification and a font from the group change the layout", 
     assert.notDeepEqual(Buffer.from(result.pdf), Buffer.from(base.pdf), `${JSON.stringify(values)} has an effect`);
   }
 });
+
+// The text of the pages as the engine laid it out, generated numbers and labels included
+async function textOf(source, templateId, styleValues = {}) {
+  await renderer();
+  const { CpuViewer } = await import(pathToFileURL(path.join(pkg, "umbruch_wasm.js")).href);
+  require("../public/default-template.js");
+  for (const name of ["letter", "article", "report"]) require(`../public/templates/${name}.js`);
+  const { css, html: templateHtml } = globalThis.HELIUM_TEMPLATES.find(({ id }) => id === templateId);
+  const { html } = await require("../public/pipeline.js").build({ source, name: "t", template: css, templateHtml, styleValues });
+  const viewer = new CpuViewer();
+  const pages = viewer.load(html);
+  const runs = Array.from({ length: pages }, (_, i) => viewer.text(i)).flat();
+  viewer.free();
+  return runs.map(({ words }) => words.map(([word]) => word).join("")).join(" ").replace(/\s+/g, " ").replace(/ (?=[.,])/g, "");
+}
+const SECTIONS = "---\ntitle: T\n---\n\n# Aa {#sec-a}\n\n## Bb {#sec-b}\n\n### Cc {#sec-c}\n\n# Dd\n\n## Ee {#sec-e}\n\nSee @sec-a, @sec-b, @sec-c, @sec-e.\n";
+
+test("sections are numbered from 1 in every section, and references show the same numbers", needsWasm, async () => {
+  for (const id of ["default", "article", "report"]) {
+    const text = await textOf(SECTIONS, id, { numbered: true });
+    for (const heading of [/\b1\.? Aa/, /1\.1 Bb/, /1\.1\.1 Cc/, /\b2\.? Dd/, /2\.1 Ee/]) assert.match(text, heading, id);
+    assert.match(text, /See Section 1, Section 1\.1, Section 1\.1\.1, Section 2\.1\./, id);
+  }
+});
+
+test("a reference shows the title of a section that has no number on the page", needsWasm, async () => {
+  for (const id of ["default", "article", "report", "letter"]) {
+    const text = await textOf(SECTIONS, id, { numbered: false });
+    assert.match(text, /See Section “Aa”, Section “Bb”, Section “Cc”, Section “Ee”\./, id);
+    assert.doesNotMatch(text, /\d/, id);
+  }
+});
+
+test("the labels are in the language of the document, and English where it is unknown", needsWasm, async () => {
+  const source = (lang) => `---\ntitle: T\nabstract: X\nlang: ${lang}\n---\n\n::: {.theorem #thm-a title="G"}\nY\n:::\n\n::: proof\nZ\n:::\n\n@thm-a\n`;
+  for (const [lang, pattern] of Object.entries({
+    "de-AT": /Zusammenfassung\. .*Satz 1 \(G\)\. .*Beweis\. .*Satz 1/,
+    fr: /Résumé\. .*Théorème 1 \(G\)\. .*Démonstration\. .*Théorème 1/,
+    sv: /Abstract\. .*Theorem 1 \(G\)\. .*Proof\. .*Theorem 1/,
+  })) assert.match(await textOf(source(lang), "article"), pattern, lang);
+});

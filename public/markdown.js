@@ -9,6 +9,7 @@
 //   ::: {.theorem #thm-x}       fenced divs (classes, id, attributes), which nest with longer fences
 //   [text]{.smallcaps}          bracketed spans
 //   $$ x $$ {#eq-x}             a labelled equation: <div class="equation" id="eq-x">
+//   # Heading                   a section like ##, if the title is in the front matter (see sectionLevels)
 //   @thm-x                      a cross-reference to the element with that id (see xrefs below)
 //   text[^1] / [^1]: note       native paged-media footnotes
 //   Term\n: definition          definition lists
@@ -400,6 +401,17 @@
     return true;
   }
 
+  // The sections of the text are <h2>, since the title is the <h1>. A document can write them as `##` or, as usual
+  // with Pandoc, as `#`: then every heading goes one level down. `#` is a section if the title is in the front
+  // matter or if there are several; a single `#` without such a title is the title of the document and stays.
+  function sectionLevels(state) {
+    if (!state.env.isText) return;
+    const headings = state.tokens.filter((token) => /^heading_(open|close)$/.test(token.type));
+    const top = headings.filter((token) => token.type === "heading_open" && token.tag === "h1").length;
+    if (!(top > 1 || (top === 1 && state.env.hasTitle))) return;
+    for (const token of headings) token.tag = `h${Math.min(Number(token.tag.slice(1)) + 1, 6)}`;
+  }
+
   // the ids of the document, with the tag of their element, for the cross-references
   // (plus `env.knownIds`, the ids of the text, when the front matter is rendered on its own)
   function collectIds(state) {
@@ -495,6 +507,7 @@
   md.use(footnotePlugin);
   md.use(deflistPlugin);
   md.use(attrsPlugin, { leftDelimiter: "{", rightDelimiter: "}", allowedAttributes: [] });
+  md.core.ruler.push("section_levels", sectionLevels);
   md.core.ruler.push("collect_ids", collectIds);
 
   // A link without text whose target is an id of a known kind, `[](#eq-gauss)`, is a cross-reference like
@@ -678,7 +691,7 @@
   // `options.sourceLines` marks the blocks with the lines they came from (see `source_lines`).
   function renderBody(source, options = {}) {
     const { meta, body, errors } = options.frontMatter ?? splitFrontMatter(source);
-    const env = { sourceLines: Boolean(options.sourceLines), resolveImage: options.resolveImage, citations: options.citations };
+    const env = { sourceLines: Boolean(options.sourceLines), resolveImage: options.resolveImage, citations: options.citations, isText: true, hasTitle: Boolean(scalar(meta.title)) };
     const tokens = md.parse(body, env);
     // An abstract with citations is part of the text for their order (it comes first) and is rendered here, with
     // the ids of the text known; templateVariables takes the HTML from the model. Without citations it is

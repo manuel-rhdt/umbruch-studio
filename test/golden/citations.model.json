@@ -6,7 +6,7 @@
     "abstract": "Symmetries and conservation laws [@noether1918] with the least-squares\nmethod of @gauss1809.\n"
   },
   "ids": {
-    "sec-prior": "h1",
+    "sec-prior": "h2",
     "eq:energy": "div"
   },
   "rendered": {
