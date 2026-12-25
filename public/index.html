@@ -66,7 +66,6 @@
             <img id="template-image" alt="" width="60" height="85">
             <span><strong id="template-name"></strong><small id="template-description"></small><span class="template-change">Change…</span></span>
           </button>
-          <button class="link-btn edit-template" id="edit-template" type="button">Edit its HTML and CSS</button>
           <section id="front-matter" aria-labelledby="front-matter-heading">
             <h2 class="side-heading" id="front-matter-heading">Front matter</h2>
             <p class="side-note">Fields between two lines <code>---</code> at the top of the text. Choose one to go to it or to add it. <button class="link-btn inline" id="front-matter-help" type="button">How it works</button></p>
@@ -113,13 +112,8 @@
         <span class="tab active" id="source-tab">main.md</span>
         <div class="source-switch" role="group" aria-label="Source view">
           <button data-source="markdown" class="active" title="Edit document content">Content</button>
-          <button data-source="template" title="The HTML and the style sheet of this document's template">Template</button>
-          <button data-source="custom-css" title="Your own rules and styles, applied after the template">Custom CSS</button>
+          <button data-source="custom-css" title="Your own rules and styles, applied after the template and kept when you change it">Custom CSS</button>
           <button data-source="html" title="View the generated HTML (read-only)">Generated HTML</button>
-        </div>
-        <div class="source-switch" id="template-files" role="group" aria-label="File of the template" hidden>
-          <button data-template-file="html" title="template.html: where the fields and the text go">HTML</button>
-          <button data-template-file="css" title="style.css: the look and the options">CSS</button>
         </div>
         <span class="pane-hint" id="source-hint"></span>
         <details class="editor-settings" id="editor-settings">
@@ -233,12 +227,12 @@
 title: On *Gaussian* integrals
 date: 1 May 2027
 ---</pre>
-    <p>A template is two files, both under <b>Template</b> above the editor. Its HTML names the fields, and <code>$body$</code> is your text:</p>
+    <p>A template is HTML and CSS. Its HTML names the fields, and <code>$body$</code> is your text:</p>
     <pre>$if(title)$
 &lt;h1 class="title"&gt;$title$&lt;/h1&gt;
 $endif$
 &lt;main&gt;$body$&lt;/main&gt;</pre>
-    <p>Its CSS sets the look, here with a rule for <code>.title</code>. Only fields that the template names appear on the page. To show one of your own, such as <code>version</code>, write <code>$version$</code> into the HTML. The <a href="https://github.com/manuel-rhdt/umbruch-studio#front-matter-and-templates" target="_blank" rel="noopener">README</a> has the rest: lists, authors and loops.</p>
+    <p>Its CSS sets the look, here with a rule for <code>.title</code>. Only fields that the template names appear on the page. The <b>Style</b> panel lists them. Your own rules go into <b>Custom CSS</b>. The template itself cannot be edited here yet, only in an exported project. The <a href="https://github.com/manuel-rhdt/umbruch-studio#front-matter-and-templates" target="_blank" rel="noopener">README</a> has the rest: lists, authors and loops.</p>
 
     <h3>Limits</h3>
     <ul>

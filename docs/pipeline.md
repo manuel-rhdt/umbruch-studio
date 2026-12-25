@@ -203,7 +203,7 @@ The goal for now is a complete prototype; performance work comes last.
    - [x] YAML 1.2 core schema (a date stays the text that was written), inline Markdown in strings (math in titles)
    - [x] the plain-text title for `<title>` (math as its TeX source)
    - [x] the Pandoc template subset (`public/template.js`)
-   - [x] a template is `template.html` and `style.css`, both edited in the Studio; only the fields it names are shown
+   - [x] a template is `template.html` and `style.css`; only the fields it names are shown
    - [x] the fields of the template in the sidebar, with unused ones and typing errors (`public/front-matter.js`)
 5. **Resources**
    - [x] the Files sidebar lists references that do not resolve (images, the bibliography, the citation style), from `build`'s `references`; a missing image is also an error in the log
@@ -214,6 +214,7 @@ The goal for now is a complete prototype; performance work comes last.
    - [ ] a virtual file map in umbruch's `render` (a change in the umbruch repository), replacing the `data:` URI adapter
    - [ ] performance: cache each stage by input hash (citations first); a worker only if the measured main-thread time needs it
    - [ ] math copied from the preview as its TeX source (the text layer has the characters only)
+   - [ ] editing the template in the Studio (left out for now: one more view above the editor was confusing)
    - [ ] plugins (hast document transforms, run in a sandboxed iframe)
 
 ## Backlog beyond the three core needs

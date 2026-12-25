@@ -202,12 +202,9 @@
   };
   applyEditorFont();
   const markdownDoc = editor.getDoc();
-  const cssDoc = plainEditor ? HeliumPlainEditor.Doc(state.template) : CodeMirror.Doc(state.template, "css");
-  const templateDoc = plainEditor ? HeliumPlainEditor.Doc(state.templateHtml) : CodeMirror.Doc(state.templateHtml, "htmlmixed");
   const customCssDoc = plainEditor ? HeliumPlainEditor.Doc(state.customCss) : CodeMirror.Doc(state.customCss, "css");
   const htmlDoc = plainEditor ? HeliumPlainEditor.Doc("") : CodeMirror.Doc("", "htmlmixed");
   let sourceView = "markdown";
-  let templateFile = "html"; // the file that the view "template" shows
 
   // The shared HTML for export and layout, with diagnostics for the compile log (public/pipeline.js, which the
   // command line uses too). It takes a snapshot, so that an edit during the await cannot change it.
@@ -258,18 +255,14 @@
     contentChanged();
   });
 
-  templateDoc.on("change", () => {
-    state.templateHtml = templateDoc.getValue();
-    showTemplate();
+  // The template is not edited here: it is chosen, or comes with a project.
+  function setTemplate(html, css) {
+    state.templateHtml = html;
+    state.template = css;
+    buildStylePanel();
     showFrontMatter();
     contentChanged();
-  });
-
-  cssDoc.on("change", () => {
-    state.template = cssDoc.getValue();
-    buildStylePanel();
-    contentChanged();
-  });
+  }
 
   customCssDoc.on("change", () => {
     state.customCss = customCssDoc.getValue();
@@ -283,8 +276,8 @@
     inputFormat.value = state.markdownPreprocessing ? "markdown" : direct ? "complete" : "fragment";
     if (sourceView === "markdown") editor.setOption("mode", state.markdownPreprocessing ? "helium-markdown" : "htmlmixed");
     $("template-controls").hidden = direct;
-    for (const view of ["template", "custom-css"]) document.querySelector(`[data-source="${view}"]`).disabled = direct;
-    if (direct && ["template", "custom-css"].includes(sourceView)) setSourceView("markdown");
+    document.querySelector('[data-source="custom-css"]').disabled = direct;
+    if (direct && sourceView === "custom-css") setSourceView("markdown");
     $("front-matter").hidden = !state.markdownPreprocessing;
     $("input-description").hidden = !direct;
   }
@@ -312,28 +305,20 @@
   function setSourceView(view) {
     sourceView = view;
     for (const b of document.querySelectorAll("[data-source]")) b.classList.toggle("active", b.dataset.source === view);
-    for (const b of document.querySelectorAll("[data-template-file]")) b.classList.toggle("active", b.dataset.templateFile === templateFile);
-    $("template-files").hidden = view !== "template";
     const isHtml = view === "html";
-    $("source-tab").textContent = { markdown: "main.md", template: templateFile === "html" ? "template.html" : "style.css", "custom-css": "custom.css", html: "document.html" }[view];
+    $("source-tab").textContent = { markdown: "main.md", "custom-css": "custom.css", html: "document.html" }[view];
     $("source-hint").textContent = isHtml
       ? "Read-only"
       : view === "custom-css"
-          ? "Applied after the template"
+          ? "Kept when you change the template"
         : GITHUB_CLIENT_ID && state.githubProject ? "Ctrl/⌘ + S to save" : "";
     editor.setOption("readOnly", isHtml);
-    editor.swapDoc({ markdown: markdownDoc, template: templateFile === "html" ? templateDoc : cssDoc, "custom-css": customCssDoc, html: htmlDoc }[view]);
+    editor.swapDoc({ markdown: markdownDoc, "custom-css": customCssDoc, html: htmlDoc }[view]);
     if (view === "markdown") editor.setOption("mode", state.markdownPreprocessing ? "helium-markdown" : "htmlmixed");
     if (isHtml) refreshHtmlView();
     editor.refresh();
   }
   for (const b of document.querySelectorAll("[data-source]")) b.onclick = () => setSourceView(b.dataset.source);
-  for (const b of document.querySelectorAll("[data-template-file]")) {
-    b.onclick = () => {
-      templateFile = b.dataset.templateFile;
-      setSourceView("template");
-    };
-  }
 
   document.addEventListener("keydown", (e) => {
     if (!e.defaultPrevented && (e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === "s" || e.key === "Enter")) {
@@ -436,14 +421,6 @@
     goTo(added.line, added.ch);
   }
   $("front-matter-help").onclick = () => openAbout("about-front-matter");
-  $("edit-template").onclick = () => {
-    if (narrow.matches) {
-      workspace.classList.remove("drawer-open");
-      if (workspace.dataset.layout === "pdf") setLayout("editor");
-    }
-    setSourceView("template");
-  };
-
   function setSideTab(tab) {
     state.sideTab = tab;
     for (const b of document.querySelectorAll("[data-side-tab]")) b.classList.toggle("active", b.dataset.sideTab === tab);
@@ -657,9 +634,7 @@
     if (next.css === state.template && next.html === state.templateHtml) return;
     if (templateIsEdited() && !confirm(`Switch to “${next.name}”? The template of this document was modified, and the modified version is replaced.`)) return;
     state.templateId = next.id;
-    // these update the state and the sidebar through the change handlers
-    templateDoc.setValue(next.html);
-    cssDoc.setValue(next.css);
+    setTemplate(next.html, next.css);
     persist();
   }
 
@@ -1264,8 +1239,7 @@
       state.completeHtml = changes.completeHtml ?? (changes.markdownPreprocessing === false);
       updateInputControls();
     }
-    if (changes.templateHtml !== undefined) templateDoc.setValue(changes.templateHtml);
-    if (changes.template !== undefined) cssDoc.setValue(changes.template);
+    setTemplate(changes.templateHtml ?? state.templateHtml, changes.template ?? state.template);
     if (changes.customCss !== undefined) customCssDoc.setValue(changes.customCss);
     if (changes.source !== undefined) markdownDoc.setValue(changes.source);
     rebuildStylePanel();

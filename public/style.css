@@ -303,7 +303,6 @@ svg {
 .link-btn { margin: 6px 12px 0; padding: 2px 0; border: 0; background: none; color: var(--muted); font-size: 12px; text-decoration: underline; cursor: pointer; }
 .link-btn:hover { color: var(--text); }
 .link-btn.inline { margin: 0; padding: 0; }
-.link-btn.edit-template { margin: -6px 12px 12px; }
 
 /* the fields of the front matter */
 #front-matter { border-top: 1px solid var(--panel-border); }
@@ -865,7 +864,6 @@ svg {
   border-radius: 4px;
   overflow: hidden;
 }
-.source-switch[hidden] { display: none; }
 .source-switch button {
   flex: none;
   white-space: nowrap;
@@ -880,7 +878,6 @@ svg {
 @media (max-width: 760px) {
   #source-tab { display: none; }
   .source-switch { margin-left: 0; overflow-x: auto; }
-  #template-files { flex: none; }
   .source-switch button { padding-inline: 6px; font-size: 12px; }
 }
 

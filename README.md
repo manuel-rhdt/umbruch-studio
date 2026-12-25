@@ -44,6 +44,7 @@ the first step is in [docs/pipeline.md](docs/pipeline.md).
 
 ## Roadmap
 
+- [ ] Edit the template of a document in the Studio
 - [ ] Open projects from GitHub and commit changes to them. The code is here
   ([GitHub projects](#github-projects)), but the public site has it switched off, since the sign-in needs a server
   route that is not deployed.
@@ -247,8 +248,9 @@ App configuration; it is not part of this hosting migration.
 
 A template sets the look of the whole document, as a LaTeX document class does. It is two files: `template.html` says
 where the text and the fields of the front matter go, and `style.css` sets the look and declares the options. A document
-has a copy of both, so it does not change when a built-in template does. **Template** above the editor shows them for
-editing. Choosing a template again under **Change…** brings the original back.
+has a copy of both, so it does not change when a built-in template does. The Studio does not edit them yet. To change
+them, edit the files of an exported project and import it again; your own rules go into the **Custom CSS** instead, which
+is applied after the template and stays when you change it.
 
 ### template.html
 
@@ -288,8 +290,7 @@ Both files, and the custom CSS, can use an image of the workspace by its path: `
 
 The `/* @settings ... */` comments declare the options that the **Style** sidebar shows, in the format of Obsidian's
 [Style Settings](https://github.com/mgmeyers/obsidian-style-settings) plugin: each comment is a YAML document with a
-`name`, an `id`, optionally `collapsed: true`, and a list of `settings`. Rules that should stay when you change the
-template go into the **Custom CSS**, which is applied after it.
+`name`, an `id`, optionally `collapsed: true`, and a list of `settings`.
 
 ```css
 /* @settings
