@@ -384,7 +384,7 @@ svg {
 .about-dialog li { margin: 4px 0; }
 .about-dialog a { color: inherit; text-underline-offset: 2px; }
 .about-links { display: flex; flex-wrap: wrap; gap: 4px 16px; padding-top: 10px; border-top: 1px solid var(--panel-border); }
-#about-link { display: none; } /* narrow screens have no About button in the toolbar */
+#about-link, #examples-link { display: none; } /* narrow screens have no buttons for them in the toolbar */
 .template-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
 .template-grid .template-card { padding: 10px; display: flex; flex-direction: column; justify-content: flex-start; }
 .template-grid .template-card img { width: 100%; height: auto; margin-bottom: 8px; }
@@ -776,8 +776,8 @@ svg {
 /* ---------- narrow screens: one pane at a time, the sidebar as a drawer ---------- */
 
 @media (max-width: 760px) {
-  .brand-name, .pane-hint, .umbruch-version, #about-btn, #reset-doc, .zoom .icon-btn { display: none; }
-  #about-link { display: block; flex-basis: 100%; margin: 0; padding: 6px 0; text-align: left; font-size: 14px; }
+  .brand-name, .pane-hint, .umbruch-version, #about-btn, #examples-btn, .zoom .icon-btn { display: none; }
+  #about-link, #examples-link { display: block; flex-basis: 100%; margin: 0; padding: 6px 0; text-align: left; font-size: 14px; }
   .toolbar { gap: 6px; }
   .toolbar-left, .toolbar-right { flex: none; }
   .project-name { flex: 1 1 0; min-width: 0; }

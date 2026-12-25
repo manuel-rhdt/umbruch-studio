@@ -27,7 +27,7 @@
     <div class="toolbar-right">
       <a class="umbruch-version" id="umbruch-version" target="_blank" rel="noopener" title="The version of the typesetter" hidden></a>
       <button class="toolbar-btn" id="about-btn" title="What this is and how it works" aria-haspopup="dialog">About</button>
-      <button class="toolbar-btn" id="reset-doc" title="Replace the editor contents with the example document">Example</button>
+      <button class="toolbar-btn" id="examples-btn" title="Open an example document" aria-haspopup="dialog">Examples</button>
       <div class="layout-switch" role="group" aria-label="Layout">
         <button data-layout="editor" title="Editor only">Editor</button>
         <button data-layout="split" class="active" title="Editor &amp; PDF">Split</button>
@@ -103,6 +103,7 @@
         </select>
         <button class="reset-btn" id="import-btn">Import…</button>
         <input type="file" id="import-input" accept=".zip,.md,.markdown,.qmd,.txt,.css,.json,.html" multiple hidden>
+        <button class="link-btn" id="examples-link" type="button" aria-haspopup="dialog">Examples</button>
         <button class="link-btn" id="about-link" type="button" aria-haspopup="dialog">About Umbruch Studio</button>
       </div>
     </aside>
@@ -200,6 +201,13 @@
     <h2 id="template-dialog-title">Choose a template</h2>
     <p>A template sets the look of the whole document, like a LaTeX document class, and brings its own options and front matter fields. Your text and your custom CSS stay.</p>
     <div class="template-grid" id="template-grid"></div>
+    <form method="dialog"><button class="reset-btn">Cancel</button></form>
+  </dialog>
+
+  <dialog class="template-dialog" id="examples-dialog" aria-labelledby="examples-dialog-title">
+    <h2 id="examples-dialog-title">Open an example</h2>
+    <p>A finished document for each template. It opens in place of the current document, with its own template, options and files.</p>
+    <div class="template-grid" id="examples-grid"></div>
     <form method="dialog"><button class="reset-btn">Cancel</button></form>
   </dialog>
 
