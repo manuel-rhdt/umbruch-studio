@@ -18,12 +18,11 @@
     id: "article",
     name: "Article (two columns)",
     description: "A scientific article in one to three columns, with authors, affiliations and an abstract across the page.",
+    html: root.HELIUM_TITLE_BLOCK_HTML,
     css: String.raw`/* @settings
 name: Layout
 id: layout
 settings:
-  - title: "The front matter holds the title, the authors (with affiliation and email) and the abstract; they span the page above the columns."
-    type: info-text
   - id: article-page-size
     title: Page size
     type: variable-select
@@ -143,7 +142,7 @@ body {
 }
 body.hyphenate p, body.hyphenate li { hyphens: auto; }
 
-/* the front matter (title, authors, abstract) spans the page; the text in <main> is in columns */
+/* the title block spans the page; the text in <main> is in columns */
 main {
   columns: var(--columns);
   column-gap: var(--column-gap);

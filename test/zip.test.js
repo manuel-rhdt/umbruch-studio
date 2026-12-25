@@ -13,7 +13,7 @@ const { readWorkspace } = require("../scripts/helium.js");
 const bytes = (text) => new TextEncoder().encode(text);
 const text = (data) => new TextDecoder().decode(data);
 const python = (code, ...args) => execFileSync("python3", ["-I", "-c", code, ...args], { encoding: "utf8" });
-const doc = { name: "Paper", source: "# Ä\n", template: "p {}", templateId: "article", styleValues: { x: 1 }, markdownPreprocessing: true, completeHtml: false, customCss: "h1 { color: red }\n" };
+const doc = { name: "Paper", source: "# Ä\n", templateHtml: "<main>$body$</main>", template: "p {}", templateId: "article", styleValues: { x: 1 }, markdownPreprocessing: true, completeHtml: false, customCss: "h1 { color: red }\n" };
 const image = Uint8Array.from({ length: 300 }, (_, i) => i % 256);
 
 test("a .zip is read back, and other programs read it", async () => {
@@ -43,8 +43,8 @@ test("a compressed .zip from another program is read, a damaged one is refused",
 
 test("a project comes back from its .zip, also from inside a folder", async () => {
   const files = workspace.projectFiles(doc, [{ path: "assets/a.png", data: image }]);
-  assert.deepEqual(files.map(({ name }) => name), ["main.md", "style.css", "custom.css", "settings.json", "assets/a.png"]);
-  assert.doesNotMatch(files[3].data, /customCss/);
+  assert.deepEqual(files.map(({ name }) => name), ["main.md", "template.html", "style.css", "custom.css", "settings.json", "assets/a.png"]);
+  assert.doesNotMatch(files[4].data, /customCss/);
   for (const folder of ["", "paper/"]) {
     const entries = await zip.read(zip.create([...files.map(({ name, data }) => ({ name: folder + name, data })),
       { name: `__MACOSX/${folder}main.md`, data: "x" }, { name: `${folder}assets/.DS_Store`, data: "x" }]));
@@ -59,12 +59,12 @@ test("the command line reads the folder of the .zip", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "helium-zip-"));
   for (const { name, data } of workspace.projectFiles(doc)) fs.writeFileSync(path.join(dir, name), data);
   const read = await readWorkspace(dir);
-  assert.deepEqual([read.source, read.template, read.customCss, read.styleValues], [doc.source, doc.template, doc.customCss, doc.styleValues]);
+  assert.deepEqual([read.source, read.templateHtml, read.template, read.customCss, read.styleValues], [doc.source, doc.templateHtml, doc.template, doc.customCss, doc.styleValues]);
 });
 
 test("the HTML export links the images of the workspace", async () => {
-  const files = new Map([["assets/a b.svg", await assets.asset("assets/a b.svg", bytes("<svg/>"))], ["assets/x.css", await assets.asset("assets/x.css", bytes("p { background: url(a%20b.svg) }"))]]);
-  const input = { source: "---\ncss: assets/x.css\n---\n\n![A](assets/a%20b.svg)\n", name: "n", template: "", styleValues: {}, files };
+  const files = new Map([["assets/a b.svg", await assets.asset("assets/a b.svg", bytes("<svg/>"))]]);
+  const input = { source: "![A](assets/a%20b.svg)\n", name: "n", template: "", customCss: 'p { background: url("assets/a%20b.svg") }', styleValues: {}, files };
   const linked = await pipeline.build(input, { stylesheetHref: "style.css", linkFiles: true });
   assert.match(linked.html, /<img src="assets\/a%20b\.svg"/);
   assert.match(linked.css, /url\("assets\/a%20b\.svg"\)/);

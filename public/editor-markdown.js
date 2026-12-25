@@ -29,10 +29,9 @@
     const overlay = {
       startState: () => ({ firstLine: true, frontMatter: false, yaml: CodeMirror.startState(yaml), fence: null, displayMath: false }),
       copyState: (state) => ({ ...state, yaml: CodeMirror.copyState(yaml, state.yaml) }),
-      blankLine(state) { state.firstLine = false; },
       token(stream, state) {
         if (stream.sol()) {
-          if (state.firstLine) {
+          if (state.firstLine && stream.string.trim()) {
             state.firstLine = false;
             if (/^---\s*$/.test(stream.string)) {
               state.frontMatter = true;

@@ -3,8 +3,8 @@
 //
 //   node scripts/helium.js <folder> [-o <file.html|file.pdf>]
 //
-// The folder is what the Studio exports: main.md (required), style.css, custom.css and settings.json
-// (optional; the built-in default style without them) and the files under assets/ (images, the bibliography, a .csl style).
+// The folder is what the Studio exports: main.md (required), template.html, style.css, custom.css
+// and settings.json (optional; without them the template that settings.json names, or the default one) and the files under assets/ (images, the bibliography, a .csl style).
 // The PDF needs the umbruch package in public/umbruch (scripts/fetch-umbruch.sh); the citations need
 // `npm ci` (citeproc and citation-js) and, for a language other than English, the network (CSL locales).
 "use strict";
@@ -50,24 +50,25 @@ const citationLoaders = {
   },
 };
 
-// the workspace of a folder, as the page has it: { source, name, template, styleValues, files }
+// the workspace of a folder, as the page has it: { source, name, templateHtml, template, styleValues, files }
 async function readWorkspace(folder) {
   const workspace = require(pub("workspace.js"));
   const assets = require(pub("workspace-assets.js"));
   require(pub("default-template.js"));
   for (const file of ["letter", "article", "report"]) require(pub(`templates/${file}.js`));
 
-  const list = ["main.md", "style.css", "settings.json", "custom.css"]
+  const list = ["main.md", "template.html", "style.css", "settings.json", "custom.css"]
     .filter((name) => fs.existsSync(path.join(folder, name)))
     .map((name) => ({ name, text: fs.readFileSync(path.join(folder, name), "utf8") }));
   if (!list.some(({ name }) => name === "main.md")) throw new Error(`${folder} has no main.md`);
   const changes = workspace.parse(list);
-  const templates = globalThis.HELIUM_TEMPLATES ?? [];
-  const template = changes.template ?? templates.find((t) => t.id === (changes.templateId ?? "default"))?.css ?? globalThis.HELIUM_DEFAULT_TEMPLATE;
+  const templates = globalThis.HELIUM_TEMPLATES;
+  const builtIn = templates.find((t) => t.id === changes.templateId) ?? templates.find((t) => t.id === "default");
   return {
     source: changes.source,
     name: changes.name || path.basename(path.resolve(folder)),
-    template,
+    templateHtml: changes.templateHtml ?? builtIn.html,
+    template: changes.template ?? builtIn.css,
     styleValues: changes.styleValues ?? {},
     markdownPreprocessing: changes.markdownPreprocessing ?? true,
     completeHtml: changes.completeHtml ?? (changes.markdownPreprocessing === false),
@@ -107,6 +108,8 @@ async function run(argv, { stderr = process.stderr } = {}) {
   const pipeline = require(pub("pipeline.js"));
   const { html, errors } = await pipeline.build(workspace, { citationLoaders });
   for (const error of errors) stderr.write(`[WARN markdown] ${error}\n`);
+  const { unused } = require(pub("front-matter.js")).check(workspace.markdownPreprocessing ? workspace.source : "", workspace.templateHtml);
+  for (const { name, meant } of unused) stderr.write(`[NOTE] front matter: the template does not use ${name}${meant ? ` (${meant}?)` : ""}\n`);
 
   if (/\.html$/i.test(out)) {
     fs.writeFileSync(out, html);

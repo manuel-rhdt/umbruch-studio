@@ -9,7 +9,7 @@ to a server.
 ## Why
 
 LaTeX and [Typst](https://typst.app) set good pages from languages of their own. Here the document is HTML and its
-design is CSS. What you know from the web carries over, a template is a style sheet, and the text is Markdown, which
+design is CSS. What you know from the web carries over, a template is HTML with a style sheet, and the text is Markdown, which
 other tools read too. Browsers can print HTML, but they fill a paragraph line by line by default, and have neither
 footnotes nor floats that go to the top of a page.
 
@@ -44,10 +44,11 @@ the first step is in [docs/pipeline.md](docs/pipeline.md).
 
 ## Roadmap
 
+- [ ] Edit the template of a document in the Studio
 - [ ] Open projects from GitHub and commit changes to them. The code is here
   ([GitHub projects](#github-projects)), but the public site has it switched off, since the sign-in needs a server
   route that is not deployed.
-- [ ] Templates that bring their own HTML, for example for the title block
+- [x] Templates that bring their own HTML, for example for the title block
 - [ ] Fonts for more scripts, loaded when a document needs them
 - [ ] Reference numbers in exported HTML
 
@@ -68,35 +69,43 @@ Markdown passes through.
 
 **Input** at the top of the Style sidebar says what the source is: Markdown, HTML that is placed in the template, or
 a complete HTML document that is sent to Umbruch as it is, with its own CSS. The sidebar holds only what belongs to
-the document: the template and its options. The settings of the editor itself (its font) are in the
+the document: the template, the front matter and the options. The settings of the editor itself (its font) are in the
 **Aa** menu above the editor and stay in the browser.
 
 ## Writing
 
 ### Document structure
 
-A document may begin with YAML front matter between two lines `---`. It becomes `<header>`, the text
-`<main>`, so that a template can treat the title block on its own (a title page, a title above the columns):
+A document may begin with fields in YAML between two lines `---`, the front matter. It holds what the document says,
+and the [template](#front-matter-and-templates) decides where and how it is shown:
 
 ```yaml
 ---
-title: On Gaussian integrals        # <h1 class="title">
-subtitle: A short note              # <p class="subtitle">
-author:                             # <div class="authors"> with <span class="author">
-  - name: Ada Example               #   <span class="name">
+title: On *Gaussian* integrals
+subtitle: A short note
+author:
+  - name: Ada Example
     affiliation: University of Examples
     email: ada@example.org
-date: 28 November 2026              # <p class="date">
-abstract: |                         # <div class="abstract">, block Markdown, last in the header
+  - Bo Example
+date: 28 November 2026
+abstract: |
   We compute ...
-lang: en                            # <html lang>, for hyphenation; not shown
-to: |                               # any other field: <div class="to">, one line per line
-  Erika Mustermann
-  Musterstraße 12
+lang: en
+bibliography: assets/refs.bib
 ---
 ```
 
-A document without front matter has only `<main>`. Errors in the YAML appear in the log.
+- One line is inline Markdown, so math and emphasis work in a title. A text of several lines, written with `|`, is block
+  Markdown (paragraphs, lists). A list is a list, and every item follows the same rule.
+- `author` is one author or a list, and each is a name or has a `name`, an `affiliation` and an `email`.
+- A value with a colon needs quotes: `title: "Gauss: a note"`.
+- The Studio reads `lang` (for hyphenation), `bibliography`, `csl` and `reference-section-title` itself, whatever the
+  template.
+
+The **Style** sidebar lists the fields that the template knows. Choose one to go to it, or to add it if the document does
+not have it. Fields that nothing uses are listed too, with the name that was probably meant; the page does not show them.
+The command line prints a note for each. Errors in the YAML appear in the log.
 
 ### Markdown extensions
 
@@ -138,13 +147,13 @@ the templates decide whether to show the numbers.
 The document is saved in the browser's `localStorage`. A tab does not overwrite a newer version that another
 tab saved: it says so and offers to download its copy, reload or overwrite. Below the sidebar, **Export** offers:
 
-- **Project (.zip)**: everything, as the folder that the command line reads: `main.md`, `style.css` (the template),
-  `custom.css`, `settings.json` (the options) and `assets/`. **Import** opens it again and replaces the document.
+- **Project (.zip)**: everything, as the folder that the command line reads: `main.md`, `template.html` and
+  `style.css` (the template), `custom.css`, `settings.json` (the options) and `assets/`. **Import** opens it again and replaces the document.
 - **HTML and CSS (.zip)**: the document as umbruch gets it: `index.html`, `style.css` (with the values of the options
   and embedded Google Fonts) and the images it uses. Browsers do not show the numbers of cross-references (see above).
 - **Markdown (.md)**: the source alone.
 
-**Import** also reads a single `.md` or `.css` file (into the custom CSS) and the `.json` files of older versions.
+**Import** also reads a single `.md` or `.css` file (into the custom CSS), a `template.html` and the `.json` files of older versions.
 The **Generated HTML** switch shows the `index.html` of the export.
 
 ### Workspace files
@@ -162,29 +171,6 @@ Workspace files are cached in the browser alongside the local draft. **Export �
 them. In a linked GitHub project, **Save** commits the files as ordinary binaries
 under its `assets/` directory, and **Open project** restores them from the same commit as the document.
 A file you remove from the workspace is removed from the GitHub project on the next Save.
-
-### Shell templates, defaults and extra style sheets
-
-Three front matter keys name files of the workspace (all under `assets/`; a file that is missing is reported in
-the log and listed in the Files panel under "Referenced by the document but not in the workspace").
-
-- `template: assets/shell.html` replaces the HTML around the text. The template language is a subset of
-  Pandoc's (`public/template.js`): `$var$`, `${var}`, `$author.name$`, `$if(x)$ … $elseif(y)$ … $else$ … $endif$`,
-  `$for(x)$ … $sep$ … $endfor$`, partials `$name()$`, `$-- comments`, and `$$` for a dollar sign. A control
-  directive alone on its line takes the line with it. Not implemented: pipes (`$x/uppercase$`) and
-  `$x:partial()$`. A partial is `name.html` in the folder of the template; `$header()$` (the title block, as
-  without a template) is built in unless that folder has a `header.html`. The default shell is
-  `$header()$<main>\n$body$</main>\n`.
-- The variables are HTML: strings are inline Markdown (so math works in a title), `abstract` is block Markdown,
-  lists and maps keep their shape. Every field of the front matter is a variable under its own name, and these
-  are set by Umbruch Studio: `body`, `pagetitle` (the title as plain text, escaped), `author` (always a list of maps),
-  `fields` (a list of `{key, html}` for the fields the default title block shows beneath the date), `lang`.
-  The template inserts values as they are and does no escaping of its own.
-- `defaults: assets/defaults.yaml` (or a list of files, the first winning) holds fields that stand beneath the
-  front matter, for example `bibliography`, `csl`, `css`, `lang`, `template`. A field of the document replaces
-  the field of the same name as a whole.
-- `css: [assets/print.css]` appends style sheets after the template's own, in order. A relative `url(...)` is
-  read from the folder of the sheet and an image of the workspace is embedded.
 
 ### Citations and bibliographies
 
@@ -246,8 +232,8 @@ to start a project in an unused location. The project lives in the repository ro
 The branch needs an initial commit, such as a README added when creating the repository.
 
 Click **Save** or press **Ctrl/⌘ + S** to commit changed project files together. The status shows a link to
-the commit. Umbruch Studio uses `main.md` for the Markdown, `style.css` for the stylesheet, and
-`settings.json` for the name and style settings. These are ordinary files you can edit outside Studio.
+the commit. Umbruch Studio uses `main.md` for the Markdown, `template.html` and `style.css` for the
+template, and `settings.json` for the name and style settings. These are ordinary files you can edit outside Studio.
 Typing saves a browser draft. If the project files changed on GitHub, compare the two versions before
 opening the GitHub copy or saving the local draft over the version you reviewed.
 
@@ -258,17 +244,53 @@ GitHub project storage is currently disabled in the public deployment. The Cloud
 does not include an active OAuth exchange endpoint. Re-enabling it requires a separate Worker route and GitHub
 App configuration; it is not part of this hosting migration.
 
-## Style templates
+## Front matter and templates
 
-A template sets the look of the whole document and brings its options, as a LaTeX document class does. It is one style
-sheet, which the Studio does not edit: what you add goes into the **Custom CSS**, which is applied after it and stays
-when you change the template. Its `/* @settings ... */` comments declare the options that the **Style** sidebar shows,
-in the format of Obsidian's [Style Settings](https://github.com/mgmeyers/obsidian-style-settings) plugin: each comment
-is a YAML document with a `name`, an `id`, optionally `collapsed: true`, and a list of `settings`.
+A template sets the look of the whole document, as a LaTeX document class does. It is two files: `template.html` says
+where the text and the fields of the front matter go, and `style.css` sets the look and declares the options. A document
+has a copy of both, so it does not change when a built-in template does. The Studio does not edit them yet. To change
+them, edit the files of an exported project and import it again; your own rules go into the **Custom CSS** instead, which
+is applied after the template and stays when you change it.
 
-CSS covers the page, the fonts, numbering, running headers, floats and columns. What it cannot do is change the HTML: the
-order and grouping of the title block, or text that is computed from the content. That is the part of a document class
-that the shell template (`template:` in the front matter, see above) covers, and a template cannot bring its own yet.
+### template.html
+
+It is the content of `<body>`:
+
+```html
+$if(title)$
+<header>
+<h1 class="title">$title$</h1>
+$if(author)$
+<p>$for(author)$$author.name$$sep$, $endfor$</p>
+$endif$
+</header>
+$endif$
+<main>
+$body$
+</main>
+```
+
+- `$title$` is a field of the front matter as HTML, and `$author.name$` a part of it. `$body$` is the text.
+- `$if(x)$ … $elseif(y)$ … $else$ … $endif$` asks whether the document has a field.
+- `$for(x)$ … $sep$ … $endfor$` goes through a list. Inside, `$x$` is the item, and `$sep$` starts what goes between
+  two items. A single value counts as a list of one.
+- `$-- text` is a comment, and `$$` a dollar sign. A line that has only `$if…$`, `$for…$` or an end leaves no empty line.
+
+This is a subset of [Pandoc's template language](https://pandoc.org/MANUAL.html#templates) (`public/template.js`). It
+cannot run code. Pipes (`$x/uppercase$`) and partials (`$name()$`) are not implemented. A template with an error is
+reported in the log, and the page then shows the text alone.
+
+To show a field of your own, name it: with `$if(version)$<p class="version">Version $version$</p>$endif$` in the HTML,
+`version: 3` in the front matter appears on the page, and the sidebar lists it.
+
+Both files, and the custom CSS, can use an image of the workspace by its path: `<img src="assets/logo.svg">`,
+`url(assets/logo.svg)`.
+
+### style.css
+
+The `/* @settings ... */` comments declare the options that the **Style** sidebar shows, in the format of Obsidian's
+[Style Settings](https://github.com/mgmeyers/obsidian-style-settings) plugin: each comment is a YAML document with a
+`name`, an `id`, optionally `collapsed: true`, and a list of `settings`.
 
 ```css
 /* @settings
@@ -307,20 +329,21 @@ the page numbers: `body.page-numbers-right { page: numbered-right; }` with `@pag
 ### The templates
 
 **Change…** in the Style sidebar shows the templates with the first page of their examples. Choosing one replaces the
-style sheet and leaves the text and the custom CSS as they are; the **Example** button in the toolbar loads
+HTML and the style sheet and leaves the text and the custom CSS as they are; the **Example** button in the toolbar loads
 the example of the current template.
 
 - **Default**: the plain style the studio started with.
-- **Letter (DIN 5008)**: the sender (name, address, contact) is set in the sidebar; the front matter holds the
-  recipient (`to`, placed in the window of a DL envelope), the place and date (`date`) and the `subject`.
-  Fold and punch marks, a return address line.
-- **Article (two columns)**: the front matter spans the page, the text is set in one to three columns.
-- **Report**: the front matter becomes a title page (the abstract as the summary), the sections are numbered
+- **Letter (DIN 5008)**: the front matter holds the sender (`from`, with `name`, `address`, `phone` and `email`), the
+  recipient (`to`, a list of lines, placed in the window of a DL envelope), the place and date (`date`) and the
+  `subject`. Fold and punch marks, a return address line.
+- **Article (two columns)**: the title block spans the page, the text is set in one to three columns.
+- **Report**: a title page (with the abstract as the summary), the sections are numbered
   (optionally each on a new page), with a running header from the sidebar.
 
-To write one, add a file to `public/templates/` that pushes `{ id, name, description, css, example }`
+To write one, add a file to `public/templates/` that pushes `{ id, name, description, html, css, example }`
 onto `HELIUM_TEMPLATES`, and a `<script>` for it to `index.html`; then run `node scripts/template-previews.js`, which
-paints the pictures of the chooser (a test fails when they are out of date). Append `root.HELIUM_BLOCKS_CSS` to the CSS to get
+paints the pictures of the chooser (a test fails when they are out of date). The sidebar adds a missing field with its
+value from `example`. Append `root.HELIUM_BLOCKS_CSS` to the CSS to get
 the shared blocks; its rules use `:where()`, so any rule of the template overrides them.
 
 ### Style groups
@@ -367,9 +390,6 @@ as `::: {.remark}` (a block) or `[text]{.remark}` (a span):
 .remark { font-size: 0.9em; color: #336699; }
 ```
 
-Older versions could make such styles in the sidebar. They become rules of the custom CSS when a document that has
-them is opened (`public/legacy-styles.js`).
-
 ## Fonts
 
 The style sidebar offers the fonts built into umbruch: TeX Gyre Termes (Times-like serif), TeX Gyre Heros
@@ -405,8 +425,8 @@ node scripts/helium.js my-paper -o my-paper.html
 ```
 
 The folder is what **Export → Project (.zip)** unpacks to, or any folder laid out the same way: `main.md`
-(required), `style.css`, `custom.css` and `settings.json` (without them the built-in default style, or the template that
-`settings.json` names), and the files under `assets/` (images, the bibliography, a `.csl` style). It runs the same
+(required), `template.html`, `style.css`, `custom.css` and `settings.json` (without them the template that
+`settings.json` names, or the default one), and the files under `assets/` (images, the bibliography, a `.csl` style). It runs the same
 `build` as the page (`public/pipeline.js`), so the HTML is the same; the PDF is made from it by the umbruch
 package in `public/umbruch`. Problems of the document and the umbruch log go to standard error. citeproc-js and
 citation-js come from `node_modules`; the CSL locales of a language other than English are fetched from jsDelivr.
@@ -498,8 +518,10 @@ preview with the PDF on the template examples.
     extensions listed below
   - `templates/blocks.js` – the CSS shared by all templates for those extensions (theorems, figures, numbered
     equations, cross-references, footnotes)
-  - `styles.js` – style templates: reads the `@settings` of a style sheet and builds the document's CSS
-  - `default-template.js`, `templates/*.js` – the style templates (default, letter, two-column article,
+  - `template.js` – the language of `template.html`
+  - `front-matter.js` – which fields the document has and the template uses, for the sidebar
+  - `styles.js` – reads the `@settings` of a style sheet and builds the document's CSS
+  - `default-template.js`, `templates/*.js` – the templates (default, letter, two-column article,
     report), each with an example document
   - `app.js`, `index.html`, `style.css` – CodeMirror editor, **Style**/**Outline** sidebar, the preview
   - `viewer.js`, `viewer-worker.js` – the worker that lays the document out and paints its pages

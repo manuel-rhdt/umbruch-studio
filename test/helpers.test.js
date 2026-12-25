@@ -11,10 +11,10 @@ const diff = require("../public/pixel-diff.js");
 const { version } = require("../scripts/version-umbruch.js");
 
 test("an exported workspace is imported again", () => {
-  const doc = { name: "n", source: "# a", template: "p {}", templateId: "default", styleValues: { x: 1 } };
+  const doc = { name: "n", source: "# a", templateHtml: "$body$", template: "p {}", templateId: "default", styleValues: { x: 1 } };
   const files = workspace.files(doc);
   assert.deepEqual(workspace.parse([{ name: "n-workspace.json", text: files["workspace.json"] }]), doc);
-  const separate = ["main.md", "style.css", "settings.json"].map((name) => ({ name, text: files[name] }));
+  const separate = ["main.md", "template.html", "style.css", "settings.json"].map((name) => ({ name, text: files[name] }));
   assert.deepEqual(workspace.parse(separate), doc);
   assert.throws(() => workspace.parse([{ name: "x.json", text: "{}" }]));
 });
@@ -22,9 +22,10 @@ test("an exported workspace is imported again", () => {
 test("the editor imports CSS as custom rules while retaining older workspace imports", () => {
   const css = { name: "style.css", text: "p { color: red }" };
   assert.deepEqual(workspace.parse([css], { cssAsCustom: true }), { customCss: css.text });
-  const doc = { name: "n", source: "# a", template: css.text, templateId: "default", styleValues: {}, customCss: "h1 { color: blue }" };
+  assert.deepEqual(workspace.parse([css, { name: "template.html", text: "$body$" }], { cssAsCustom: true }), { template: css.text, templateHtml: "$body$" });
+  const doc = { name: "n", source: "# a", templateHtml: "$body$", template: css.text, templateId: "default", styleValues: {}, customCss: "h1 { color: blue }" };
   const files = workspace.files(doc);
-  const oldExport = ["main.md", "style.css", "settings.json"].map((name) => ({ name, text: files[name] }));
+  const oldExport = ["main.md", "template.html", "style.css", "settings.json"].map((name) => ({ name, text: files[name] }));
   assert.deepEqual(workspace.parse(oldExport, { cssAsCustom: true }), doc);
   assert.deepEqual(workspace.parse([{ name: "workspace.json", text: files["workspace.json"] }], { cssAsCustom: true }), doc);
 });

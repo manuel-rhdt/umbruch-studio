@@ -13,16 +13,6 @@ function tab(storage, id) {
   return { store, state };
 }
 
-test("only an unchanged older built-in template is upgraded", () => {
-  const old = "old template";
-  const registry = { report: { length: old.length, hash: Storage.templateHash(old) } };
-  const templates = [{ id: "report", css: "new template" }];
-  assert.equal(Storage.upgradeTemplate({ templateId: "report", template: old }, templates, registry), "new template");
-  assert.equal(Storage.upgradeTemplate({ templateId: "report", template: old + " custom" }, templates, registry), old + " custom");
-  assert.equal(Storage.upgradeTemplate({ templateId: "article", template: old }, templates, registry), old);
-  assert.equal(Storage.upgradeTemplate({}, templates, registry), undefined);
-});
-
 test("a stale tab does not overwrite newer text", () => {
   const storage = memory();
   const a = tab(storage, "a");

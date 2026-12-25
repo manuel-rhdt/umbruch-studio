@@ -162,7 +162,7 @@ test("a key of the bibliography is a citation even if it looks like a cross-refe
 });
 
 test("with citations the boundary still carries everything: the bibliography is in body_html", async () => {
-  const { renderBody, assemble } = require("../public/markdown.js");
+  const { renderBody, templateVariables } = require("../public/markdown.js");
   const source = "---\nbibliography: assets/refs.json\ntitle: T\n---\n\nSee [@doe].\n";
   const frontMatter = splitFrontMatter(source);
   const citations = await prepare(frontMatter.meta, () => JSON.stringify([doe]), {
@@ -174,8 +174,7 @@ test("with citations the boundary still carries everything: the bibliography is 
   assert.match(parts.body_html, /<section class="bibliography" role="doc-bibliography">/);
   assert.equal(parts.model.meta.bibliography, "assets/refs.json");
   const sent = JSON.parse(JSON.stringify({ body_html: parts.body_html, model: parts.model }));
-  assert.equal(assemble(sent), renderDocument(source, { frontMatter, citations }).html);
-  assert.doesNotMatch(assemble(sent), /class="bibliography">|assets\/refs/); // the field names are not shown in the header
+  assert.deepEqual(templateVariables(sent), templateVariables(parts));
 });
 
 test("a key without brackets is the same citation as with them, in every in-text style", async () => {
@@ -308,11 +307,11 @@ test("citations in the abstract come first in the order and are formatted", asyn
   const files = new Map([["assets/r.json", { contents: Buffer.from(bibJson).toString("base64") }]]);
   const r = await pipeline.build({
     source: "---\ntitle: T\nbibliography: assets/r.json\nabstract: We follow @a and cite [@b].\n---\n\n# H {#sec-h}\n\nBody cites @b.\n",
-    name: "n", template: "", styleValues: {}, files,
+    name: "n", templateHtml: "<div>$abstract$</div>\n<main>$body$</main>\n", template: "", styleValues: {}, files,
   }, { citationLoaders: require("../scripts/helium.js").citationLoaders });
   assert.deepEqual(r.errors, []);
   const text = unlinked(r.html);
-  assert.match(text, /<div class="abstract">\n<p>We follow <span class="citation">\(Alpha, 2000\)<\/span> and cite <span class="citation">\(Beta, 2001\)<\/span>\.<\/p>/);
+  assert.match(text, /<div>We follow <span class="citation">\(Alpha, 2000\)<\/span> and cite <span class="citation">\(Beta, 2001\)<\/span>\.<\/div>/);
   assert.match(text, /Body cites <span class="citation">\(Beta, 2001\)<\/span>\./);
   const bib = r.html.slice(r.html.indexOf('role="doc-bibliography"'));
   assert.ok(bib.indexOf("Alpha") < bib.indexOf("Beta"));

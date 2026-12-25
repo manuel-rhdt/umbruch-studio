@@ -6,7 +6,7 @@ date: 28 November 2026
 abstract: |
   The project computed the integrals it set out to compute, two weeks ahead of plan. This report
   collects the results (@tbl-milestones), the open questions and the plan for the next quarter.
-  The front matter forms the title page; switch it off, number the sections or start each one on
+  The fields at the top form the title page; switch it off, number the sections or start each one on
   a new page in the **Style** panel.
 ---
 

@@ -1,6 +1,18 @@
 {
   "meta": {
-    "to": "Erika Mustermann\nMusterstraße 12\n12345 Musterstadt\n",
+    "from": {
+      "name": "Max Mustermann",
+      "address": [
+        "Beispielweg 3",
+        "10115 Berlin"
+      ],
+      "email": "max@example.org"
+    },
+    "to": [
+      "Erika Mustermann",
+      "Musterstraße 12",
+      "12345 Musterstadt"
+    ],
     "date": "Berlin, 28 November 2026",
     "subject": "Your enquiry of 14 November 2026"
   },

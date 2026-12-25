@@ -6,9 +6,9 @@ const adapter = import("../public/github.js");
 const projects = import("../public/github-project.js");
 const token = "TOKEN_PLACEHOLDER";
 const target = { owner: "owner", repo: "book", branch: "writing/draft", dir: "paper", legacyPath: "paper/workspace.json" };
-const doc = { name: "Paper", templateId: "default", styleValues: { size: 12 }, source: "# Grüße\n10 € and $x^2$", template: "p { color: red }" };
+const doc = { name: "Paper", templateId: "default", styleValues: { size: 12 }, source: "# Grüße\n10 € and $x^2$", templateHtml: "<main>$body$</main>", template: "p { color: red }" };
 const files = workspace.files(doc);
-const paths = ["main.md", "style.css", "settings.json"];
+const paths = ["main.md", "template.html", "style.css", "settings.json"];
 const head = "current-head";
 
 function remoteFiles(values = files) {
@@ -65,12 +65,12 @@ test("opening the same GitHub project restores Markdown, CSS, and settings from 
   const opened = await openProject(target, token);
   assert.equal(opened.head, head);
   assert.deepEqual(workspace.parse(opened.files), doc);
-  assert.equal(remote.loads().length, 4);
+  assert.equal(remote.loads().length, 5);
   assert.ok(remote.loads().every(({ arguments: [url] }) => url.searchParams.get("ref") === head));
   assert.equal(remote.writes().length, 0);
 });
 
-test("one save writes all three separate files in one commit, preserving UTF-8", async (t) => {
+test("one save writes all separate files in one commit, preserving UTF-8", async (t) => {
   const { saveProject } = await projects;
   const remote = mockGitHub(t);
   const result = await saveProject({ target, head }, token, files);

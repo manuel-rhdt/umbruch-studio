@@ -66,6 +66,11 @@
             <img id="template-image" alt="" width="60" height="85">
             <span><strong id="template-name"></strong><small id="template-description"></small><span class="template-change">Change…</span></span>
           </button>
+          <section id="front-matter" aria-labelledby="front-matter-heading">
+            <h2 class="side-heading" id="front-matter-heading">Front matter</h2>
+            <p class="side-note">Fields between two lines <code>---</code> at the top of the text. Choose one to go to it or to add it. <button class="link-btn inline" id="front-matter-help" type="button">How it works</button></p>
+            <div id="front-matter-fields"></div>
+          </section>
           <div class="side-heading-row">
             <h2 class="side-heading">Template options</h2>
             <button class="link-btn" id="reset-style" type="button" title="Set all options of the template back to their defaults">Reset</button>
@@ -97,7 +102,7 @@
           <option value="markdown">Markdown (.md)</option>
         </select>
         <button class="reset-btn" id="import-btn">Import…</button>
-        <input type="file" id="import-input" accept=".zip,.md,.markdown,.qmd,.txt,.css,.json" multiple hidden>
+        <input type="file" id="import-input" accept=".zip,.md,.markdown,.qmd,.txt,.css,.json,.html" multiple hidden>
         <button class="link-btn" id="about-link" type="button" aria-haspopup="dialog">About Umbruch Studio</button>
       </div>
     </aside>
@@ -107,7 +112,7 @@
         <span class="tab active" id="source-tab">main.md</span>
         <div class="source-switch" role="group" aria-label="Source view">
           <button data-source="markdown" class="active" title="Edit document content">Content</button>
-          <button data-source="custom-css" title="Your own rules and styles, applied after the template">Custom CSS</button>
+          <button data-source="custom-css" title="Your own rules and styles, applied after the template and kept when you change it">Custom CSS</button>
           <button data-source="html" title="View the generated HTML (read-only)">Generated HTML</button>
         </div>
         <span class="pane-hint" id="source-hint"></span>
@@ -193,7 +198,7 @@
 
   <dialog class="template-dialog" id="template-dialog" aria-labelledby="template-dialog-title">
     <h2 id="template-dialog-title">Choose a template</h2>
-    <p>A template sets the look of the whole document, like a LaTeX document class, and brings its own options. Your text and your custom CSS stay.</p>
+    <p>A template sets the look of the whole document, like a LaTeX document class, and brings its own options and front matter fields. Your text and your custom CSS stay.</p>
     <div class="template-grid" id="template-grid"></div>
     <form method="dialog"><button class="reset-btn">Cancel</button></form>
   </dialog>
@@ -216,6 +221,19 @@
     </ol>
     <p>The same engine is a <a href="https://github.com/manuel-rhdt/umbruch#install" target="_blank" rel="noopener">command-line program and a Python package</a>, and an exported project can be built outside the browser.</p>
 
+    <h3 id="about-front-matter">Front matter and templates</h3>
+    <p>A document can start with fields in YAML. They hold what the document says, and the template decides where and how it is shown:</p>
+    <pre>---
+title: On *Gaussian* integrals
+date: 1 May 2027
+---</pre>
+    <p>A template is HTML and CSS. Its HTML names the fields, and <code>$body$</code> is your text:</p>
+    <pre>$if(title)$
+&lt;h1 class="title"&gt;$title$&lt;/h1&gt;
+$endif$
+&lt;main&gt;$body$&lt;/main&gt;</pre>
+    <p>Its CSS sets the look, here with a rule for <code>.title</code>. Only fields that the template names appear on the page. The <b>Style</b> panel lists them. Your own rules go into <b>Custom CSS</b>. The template itself cannot be edited here yet, only in an exported project. The <a href="https://github.com/manuel-rhdt/umbruch-studio#front-matter-and-templates" target="_blank" rel="noopener">README</a> has the rest: lists, authors and loops.</p>
+
     <h3>Limits</h3>
     <ul>
       <li>Your document is stored only in this browser, which may clear it: Safari does after about a week without a visit. <b>Export → Project</b> saves a copy.</li>
@@ -229,7 +247,6 @@
     <h3>Planned</h3>
     <ul>
       <li>Open projects from GitHub and commit changes to them. Most of this is written, but it is not switched on yet.</li>
-      <li>Templates that bring their own HTML, for example for the title block.</li>
       <li>Fonts for more scripts, loaded when a document needs them.</li>
       <li>Reference numbers in exported HTML.</li>
     </ul>
@@ -272,10 +289,10 @@
   <script src="markdown.js"></script>
   <script src="citations.js"></script>
   <script src="template.js"></script>
+  <script src="front-matter.js"></script>
   <script src="google-fonts.js"></script>
   <script src="style-groups.js"></script>
   <script src="styles.js"></script>
-  <script src="legacy-styles.js"></script>
   <script src="templates/blocks.js"></script>
   <script src="default-template.js"></script>
   <script src="templates/letter.js"></script>

@@ -1,4 +1,4 @@
-// A subset of Pandoc's template language (doctemplates), for the HTML of the document shell:
+// The language of template.html, the HTML of a template: a subset of Pandoc's (doctemplates).
 //
 //   $name$  ${name}  $author.name$    a variable, or a field of one; the value is inserted as it is (the
 //                                     variables are prepared as HTML, see markdown.js: templateVariables)
@@ -8,11 +8,10 @@
 //                                     x is true unless it is missing, false, empty text or an empty list
 //   $for(x)$ ... $sep$ ... $endfor$   once for each item of a list (once for a single value, or a map), with
 //                                     the separator between items; inside, `x` and `it` are the item
-//   $name()$                          a partial: the template `name.html` next to this one, or a built-in
 //
 // A control directive (`if`, `elseif`, `else`, `endif`, `for`, `endfor`, a comment) alone on its line takes the
 // line with it, so that a template can be laid out as it reads. Not implemented: pipes (`$x/uppercase$`),
-// `$x:partial()$`, partials with a different name for the variable. A `$` that is not a directive is an error;
+// partials (`$name()$`). A `$` that is not a directive is an error;
 // write `$$`.
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
@@ -23,9 +22,7 @@
   const PATH = "[A-Za-z][\\w-]*(?:\\.[A-Za-z][\\w-]*)*";
   const CONTROL_CALL = new RegExp(`^(if|elseif|for)\\((${PATH})\\)$`);
   const VARIABLE = new RegExp(`^${PATH}$`);
-  const PARTIAL = new RegExp(`^(${PATH})\\(\\)$`);
   const CONTROL = new Set(["if", "elseif", "else", "endif", "for", "endfor"]);
-  const MAX_DEPTH = 20;
 
   class TemplateError extends Error {
     constructor(name, line, message) {
@@ -34,7 +31,7 @@
     }
   }
 
-  // text -> nodes: { text }, { variable }, { partial }, { if: [{ test, body }], else }, { for, body, sep }
+  // text -> nodes: { text }, { variable }, { if: [{ test, body }], else }, { for, body, sep }
   function parse(text, name) {
     const lineAt = (offset) => text.slice(0, offset).split("\n").length;
     const root = { body: [] };
@@ -130,9 +127,6 @@
         flush();
         if (top().kind !== "for") throw new TemplateError(name, here, "`endfor` without a matching `for`");
         stack.pop();
-      } else if ((m = directive.match(PARTIAL))) {
-        flush();
-        top().body.push({ partial: m[1], line: here });
       } else if (VARIABLE.test(directive)) {
         flush();
         top().body.push({ variable: directive });
@@ -159,6 +153,8 @@
   }
 
   function lookup(path, scopes) {
+    // inside `$for(from.address)$`, `$from.address$` is the item
+    for (let i = scopes.length - 1; i > 0; i--) if (Object.hasOwn(scopes[i], path)) return scopes[i][path];
     const [head, ...rest] = path.split(".");
     let value;
     for (let i = scopes.length - 1; i >= 0; i--) {
@@ -174,40 +170,72 @@
     return value;
   }
 
-  // `options.partial(name)` returns { text } (a template, rendered with the variables at that place) or
-  // { html } (inserted as it is) or nothing, which is an error; `options.name` names the template in errors.
+  // `options.name` names the template in errors
   function render(text, variables, options = {}) {
-    const name = options.name ?? "";
-    const run = (nodes, scopes, depth, templateName) => {
+    const run = (nodes, scopes) => {
       let out = "";
       for (const node of nodes) {
         if (node.text !== undefined) out += node.text;
         else if (node.variable !== undefined) out += show(lookup(node.variable, scopes));
         else if (node.if) {
           const branch = node.if.find(({ test }) => truthy(lookup(test, scopes)));
-          if (branch) out += run(branch.body, scopes, depth, templateName);
-          else if (node.else) out += run(node.else, scopes, depth, templateName);
-        } else if (node.for !== undefined) {
+          out += run(branch ? branch.body : node.else ?? [], scopes);
+        } else {
           const value = lookup(node.for, scopes);
           const items = Array.isArray(value) ? value : truthy(value) ? [value] : [];
           items.forEach((item, index) => {
-            if (index && node.sep) out += run(node.sep, scopes, depth, templateName);
-            out += run(node.body, [...scopes, { [node.for]: item, it: item }], depth, templateName);
+            if (index && node.sep) out += run(node.sep, scopes);
+            out += run(node.body, [...scopes, { [node.for]: item, it: item }]);
           });
-        } else if (node.partial !== undefined) {
-          const found = options.partial?.(node.partial);
-          if (!found) throw new TemplateError(templateName, node.line, `no partial \`${node.partial}()\``);
-          if (found.html !== undefined) out += found.html;
-          else {
-            if (depth >= MAX_DEPTH) throw new TemplateError(templateName, node.line, `partial \`${node.partial}()\` includes itself`);
-            out += run(parse(found.text, found.name ?? `${node.partial}.html`), scopes, depth + 1, found.name ?? `${node.partial}.html`);
-          }
         }
       }
       return out;
     };
-    return run(parse(text, name), [variables], 0, name);
+    return run(parse(text, options.name ?? ""), [variables]);
   }
 
-  return { render, parse, TemplateError };
+  // The variables that a template uses, in its order: [{ name, keys, needs }]. `keys` are the parts it takes of a
+  // map (`$author.email$`: "email"), and `needs` the other variables without which it never shows this one
+  // (`$if(title)$ ... $date$ ... $endif$`: "title").
+  function variables(text, name = "") {
+    const found = new Map();
+    const use = (path, scopes, within) => {
+      let full = path;
+      for (let i = scopes.length - 1; i >= 0; i--) {
+        const { item, of } = scopes[i];
+        const key = [item, "it"].find((own) => path === own || path.startsWith(`${own}.`));
+        if (!key) continue;
+        full = of + path.slice(key.length);
+        break;
+      }
+      const [top, key] = full.split(".");
+      const needs = within.filter((test) => test !== top);
+      const entry = found.get(top);
+      if (!entry) found.set(top, { name: top, keys: key ? [key] : [], needs });
+      else {
+        if (key && !entry.keys.includes(key)) entry.keys.push(key);
+        entry.needs = entry.needs.filter((test) => needs.includes(test));
+      }
+      return full;
+    };
+    const walk = (nodes, scopes, within) => {
+      for (const node of nodes) {
+        if (node.variable !== undefined) use(node.variable, scopes, within);
+        else if (node.if) {
+          node.if.forEach(({ test, body }) => {
+            const [top] = use(test, scopes, within).split(".");
+            walk(body, scopes, [...within, top]);
+          });
+          walk(node.else ?? [], scopes, within);
+        } else if (node.for !== undefined) {
+          const of = use(node.for, scopes, within);
+          walk([...node.body, ...(node.sep ?? [])], [...scopes, { item: node.for, of }], within);
+        }
+      }
+    };
+    walk(parse(text, name), [], []);
+    return [...found.values()];
+  }
+
+  return { render, parse, variables, TemplateError };
 });

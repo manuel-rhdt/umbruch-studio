@@ -634,86 +634,34 @@
 
   // ---------- front matter ----------
 
-  // A YAML block between --- lines at the very start. Its lines are blanked rather than removed, so
+  // A YAML block between --- lines at the start (empty lines may come before it). Its lines are blanked rather than removed, so
   // that the line numbers of the rest (for the outline) stay right.
-  const FRONT_MATTER = /^---[ \t]*\r?\n([\s\S]*?)\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/;
+  const FRONT_MATTER = /^(?:[ \t]*\r?\n)*---[ \t]*\r?\n([\s\S]*?)\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/;
   function splitFrontMatter(source) {
     const m = String(source).match(FRONT_MATTER);
     if (!m) return { meta: {}, body: String(source), errors: [] };
+    const firstLine = m[0].slice(0, m[0].indexOf("---")).split("\n").length + 1;
     let meta;
     try {
       meta = yaml.load(m[1], { schema: yaml.CORE_SCHEMA }); // YAML 1.2 core: a date stays the text that was written
     } catch (err) {
-      return { meta: {}, body: blank(source, m[0]), errors: [`front matter: ${err.reason || err.message}${err.mark ? ` (line ${err.mark.line + 2})` : ""}`] };
+      return { meta: {}, body: blank(source, m[0]), errors: [yamlProblem(err, m[1], firstLine)] };
     }
     if (meta == null) meta = {};
     if (typeof meta !== "object" || Array.isArray(meta)) return { meta: {}, body: String(source), errors: [] }; // not front matter
     return { meta, body: blank(source, m[0]), errors: [] };
   }
-  // A YAML file that is a map (a defaults file): { meta, errors }, the errors naming the file.
-  function parseYamlMap(text, name) {
-    let meta;
-    try {
-      meta = yaml.load(String(text), { schema: yaml.CORE_SCHEMA });
-    } catch (err) {
-      return { meta: {}, errors: [`${name}: ${err.reason || err.message}${err.mark ? ` (line ${err.mark.line + 1})` : ""}`] };
-    }
-    if (meta == null) return { meta: {}, errors: [] };
-    if (typeof meta !== "object" || Array.isArray(meta)) return { meta: {}, errors: [`${name}: expected a map of fields`] };
-    return { meta, errors: [] };
+  // The parser's message, with what to do about the most common mistake: a value with ": " in it
+  function yamlProblem(err, text, firstLine) {
+    const line = err.mark?.line;
+    const [, key, value] = text.split("\n")[line]?.match(/^\s*(?:- +)?([\w-]+):[ \t]+([^\s"'[{|>].*:(?:[ \t].*)?)$/) ?? [];
+    const advice = key ? `: a value with a colon needs quotes, ${key}: ${JSON.stringify(value.trim())}` : "";
+    return `front matter: ${err.reason || err.message}${line === undefined ? "" : ` (line ${line + firstLine})`}${advice}`;
   }
   const blank = (source, block) => "\n".repeat(block.split("\n").length - 1) + String(source).slice(block.length);
 
   const scalar = (value) =>
     value instanceof Date ? value.toISOString().slice(0, 10) : typeof value === "string" || typeof value === "number" || typeof value === "boolean" ? String(value) : null;
-  // inline Markdown, one line per line of the value (or per item of a list)
-  function inlineLines(value, env) {
-    const lines = Array.isArray(value) ? value.map(scalar).filter((v) => v != null) : (scalar(value) ?? "").split("\n");
-    return lines.map((line) => md.renderInline(line.trim(), { ...env })).filter(Boolean).join("<br>\n");
-  }
-
-  function renderAuthors(value, env) {
-    const list = Array.isArray(value) ? value : [value];
-    const authors = list
-      .map((author) => {
-        if (scalar(author) != null) return `<span class="author"><span class="name">${md.renderInline(scalar(author), { ...env })}</span></span>`;
-        if (!author || typeof author !== "object") return "";
-        const parts = ["name", "affiliation", "email"]
-          .filter((key) => scalar(author[key]) != null)
-          .map((key) => `<span class="${key}">${md.renderInline(scalar(author[key]), { ...env })}</span>`);
-        return parts.length ? `<span class="author">${parts.join("")}</span>` : "";
-      })
-      .filter(Boolean);
-    return authors.length ? `<div class="authors">${authors.join("\n")}</div>\n` : "";
-  }
-
-  // The front matter as <header>: title (h1.title), subtitle, authors, date, then every other field
-  // with a text value as <div class="field">, in the order written, and the abstract last. `lang` is
-  // the language of the document (for hyphenation) and not shown.
-  function shownKeys(meta) {
-    const used = new Set(["title", "subtitle", "author", "authors", "date", "abstract", "lang", "template", "defaults"]);
-    if (Object.hasOwn(meta, "bibliography")) {
-      for (const key of ["bibliography", "csl", "reference-section-title"]) used.add(key);
-    }
-    return used;
-  }
-
-  function renderHeader(meta, env = {}) {
-    const parts = [];
-    const used = shownKeys(meta);
-    if (scalar(meta.title) != null) parts.push(`<h1 class="title">${inlineLines(meta.title, env)}</h1>\n`);
-    if (scalar(meta.subtitle) != null) parts.push(`<p class="subtitle">${inlineLines(meta.subtitle, env)}</p>\n`);
-    if (meta.author != null || meta.authors != null) parts.push(renderAuthors(meta.author ?? meta.authors, env));
-    if (scalar(meta.date) != null) parts.push(`<p class="date">${inlineLines(meta.date, env)}</p>\n`);
-    for (const [key, value] of Object.entries(meta)) {
-      if (used.has(key) || !/^[A-Za-z][\w-]*$/.test(key)) continue;
-      const html = Array.isArray(value) || scalar(value) != null ? inlineLines(value, env) : "";
-      if (html) parts.push(`<div class="${key}">${html}</div>\n`);
-    }
-    if (scalar(meta.abstract) != null) parts.push(`<div class="abstract">\n${env.abstractHtml ?? md.render(scalar(meta.abstract), { ...env })}</div>\n`);
-    return parts.length ? `<header>\n${parts.join("")}</header>\n` : "";
-  }
-
   // The boundary of the Markdown stage: { body_html, model, errors }.
   //   body_html  the converted text (what goes inside <main>), without the title block
   //   model      plain data about the document, serializable as JSON:
@@ -726,20 +674,20 @@
   // `options.frontMatter` is a splitFrontMatter() result made earlier (the page needs the front matter to
   // prepare the citations, see citations.js), and `options.citations` the prepared citations.
   // The bibliography is the last element of body_html.
-  // Everything after it (the title block, the shell, the style sheets) takes only these three.
+  // Everything after it (the template and its style sheet) takes only these three.
   // `options.sourceLines` marks the blocks with the lines they came from (see `source_lines`).
   function renderBody(source, options = {}) {
     const { meta, body, errors } = options.frontMatter ?? splitFrontMatter(source);
     const env = { sourceLines: Boolean(options.sourceLines), resolveImage: options.resolveImage, citations: options.citations };
     const tokens = md.parse(body, env);
     // An abstract with citations is part of the text for their order (it comes first) and is rendered here, with
-    // the ids of the text known; the header then takes the HTML from the model. Without citations it is
-    // rendered by the header on its own.
+    // the ids of the text known; templateVariables takes the HTML from the model. Without citations it is
+    // rendered there like any other field.
     let abstractTokens;
     let abstractEnv;
-    if (env.citations && scalar(meta.abstract) != null) {
+    if (env.citations && typeof meta.abstract === "string") {
       abstractEnv = { citations: env.citations, knownIds: env.ids, resolveImage: options.resolveImage };
-      abstractTokens = md.parse(scalar(meta.abstract), abstractEnv);
+      abstractTokens = parseValue(meta.abstract, abstractEnv);
       if (!hasCitation(abstractTokens)) abstractTokens = undefined;
     }
     const missing = missingTargets(tokens, env, scalar(meta.abstract)).map((id) => `cross-reference: no element has the id ${id}`);
@@ -755,16 +703,16 @@
     const model = { meta: plainData(meta), ids: Object.fromEntries(env.ids ?? []) };
     // The title block comes before the text, but its formulas can use the macros of the text as well.
     if (env.macros.sources.length) model.macros = env.macros.sources;
-    const headerMath = () => ({ macros: macroSet(model.macros), mathErrors: env.mathErrors, mathPlace: "front matter" });
-    if (abstractTokens) model.rendered = { abstract: md.renderer.render(abstractTokens, md.options, Object.assign(abstractEnv, headerMath())) };
-    if (JSON.stringify(model.meta).includes("$")) renderHeader(model.meta, { ...headerMath(), abstractHtml: model.rendered?.abstract }); // for its errors
+    const fieldMath = () => ({ macros: macroSet(model.macros), mathErrors: env.mathErrors, mathPlace: "front matter" });
+    if (abstractTokens) model.rendered = { abstract: md.renderer.render(abstractTokens, md.options, Object.assign(abstractEnv, fieldMath())) };
+    if (JSON.stringify(model.meta).includes("$")) templateVariables({ body_html: "", model }, fieldMath()); // for its errors
     return { body_html: main + bibliography, model, errors: [...errors, ...missing, ...(references?.errors ?? []), ...env.mathErrors] };
   }
 
   const hasCitation = (tokens) => tokens.some((token) => token.type === "citation" || (token.children && hasCitation(token.children)));
 
   // The model must survive JSON unchanged, so a date that YAML parsed (`date: 2026-12-05`) becomes the
-  // string the header would show for it (JSON would turn the Date into a full timestamp).
+  // string a template would show for it (JSON would turn the Date into a full timestamp).
   function plainData(value) {
     if (value instanceof Date) return value.toISOString().slice(0, 10);
     if (Array.isArray(value)) return value.map(plainData);
@@ -772,67 +720,42 @@
     return value;
   }
 
-  // The HTML document of a { body_html, model }: the <header> made from the front matter (if any) and
-  // <main> with the text, so that a style sheet can treat the title block on its own. The header is
-  // rendered from the model alone, so it can refer to the text (e.g. "see @tbl-results").
-  const DEFAULT_SHELL = "$header()$<main>\n$body$</main>\n";
-  function assemble({ body_html, model }) {
-    return `${headerHtml({ model })}<main>\n${body_html}</main>\n`;
-  }
+  // Markdown in a field: a text of several lines (written with `|`) is block Markdown, and one line is inline.
+  const parseValue = (text, env) => (text.includes("\n") ? md.parse(text, env) : md.parseInline(text.trim(), env));
 
-  // The variables of a shell template (template.js) for a { body_html, model }. All text is HTML: strings are
-  // inline Markdown (so they are escaped), `abstract` is block Markdown, lists and maps keep their shape, and
-  // booleans stay booleans (`$if(toc)$`). Every field of the front matter is a variable by its own name, then
-  // these are set over them:
-  //   body        body_html
-  //   title, subtitle, date   inline HTML (with <br> between the lines)
-  //   pagetitle   the title as plain text, escaped, for <title>
-  //   author      a list of maps ({ name, affiliation, email, ... }), also for `authors` and for a bare name
-  //   abstract    block HTML
-  //   fields      [{ key, html }] for the other fields with a text value, in the order written
-  //   lang        the language code
-  function templateVariables({ body_html, model }) {
-    const env = { knownIds: new Map(Object.entries(model.ids ?? {})), macros: macroSet(model.macros) };
-    const meta = model.meta ?? {};
+  // The variables of template.html (template.js) for a { body_html, model }: every field of the front matter under
+  // its own name, and `body`. Texts become HTML (see parseValue), lists and maps keep their shape with every item
+  // treated the same way, and booleans stay booleans (`$if(draft)$`). The one exception is `author`, which is a list
+  // of maps for a bare name as well. The variables are made from the model alone, so a field can refer to the text
+  // (e.g. "see @tbl-results").
+  function templateVariables({ body_html, model }, options = {}) {
+    const env = { knownIds: new Map(Object.entries(model.ids ?? {})), macros: macroSet(model.macros), ...options };
     const prepare = (value) => {
       if (Array.isArray(value)) return value.map(prepare).filter((v) => v !== undefined);
       if (typeof value === "boolean") return value;
       if (value && typeof value === "object") {
-        return Object.fromEntries(Object.entries(value).filter(([k]) => /^[A-Za-z][\w-]*$/.test(k)).map(([k, v]) => [k, prepare(v)]).filter(([, v]) => v !== undefined));
+        return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, prepare(v)]).filter(([, v]) => v !== undefined));
       }
-      return scalar(value) == null ? undefined : inlineLines(value, env);
+      if (scalar(value) == null) return undefined;
+      const own = { ...env };
+      return md.renderer.render(parseValue(scalar(value), own), md.options, own);
     };
-    const variables = {};
-    for (const [key, value] of Object.entries(meta)) {
-      const prepared = /^[A-Za-z][\w-]*$/.test(key) ? prepare(value) : undefined;
-      if (prepared !== undefined) variables[key] = prepared;
-    }
-    const authors = meta.author ?? meta.authors;
-    if (authors != null) {
-      variables.author = (Array.isArray(authors) ? authors : [authors])
+    const { author, abstract, ...rest } = model.meta ?? {};
+    const variables = prepare(rest);
+    if (abstract != null) variables.abstract = model.rendered?.abstract ?? prepare(abstract);
+    if (author != null) {
+      variables.author = (Array.isArray(author) ? author : [author])
         .map((a) => (scalar(a) != null ? { name: prepare(a) } : prepare(a)))
-        .filter((a) => a && typeof a === "object" && !Array.isArray(a) && Object.keys(a).length);
+        .filter((a) => a && !Array.isArray(a) && Object.keys(a).length);
     }
-    if (scalar(meta.abstract) != null) variables.abstract = model.rendered?.abstract ?? md.render(scalar(meta.abstract), { ...env });
-    const used = shownKeys(meta);
-    variables.fields = Object.entries(meta)
-      .filter(([key, value]) => !used.has(key) && /^[A-Za-z][\w-]*$/.test(key) && (Array.isArray(value) || scalar(value) != null))
-      .map(([key, value]) => ({ key, html: inlineLines(value, env) }))
-      .filter(({ html }) => html);
-    variables.pagetitle = scalar(meta.title) != null ? escapeHtml(plainText(scalar(meta.title))) : "";
-    variables.lang = typeof meta.lang === "string" ? meta.lang : "";
     variables.body = body_html;
     return variables;
   }
 
-  // The default title block as HTML: what `$header()$` inserts.
-  const headerHtml = ({ model }) =>
-    renderHeader(model.meta, { knownIds: new Map(Object.entries(model.ids ?? {})), macros: macroSet(model.macros), abstractHtml: model.rendered?.abstract });
-
-  // The document: { html, meta, errors }, the two steps above in one.
+  // The text alone, without a template: { html, meta, errors }
   function renderDocument(source, options = {}) {
-    const parts = renderBody(source, options);
-    return { html: assemble(parts), meta: parts.model.meta, errors: parts.errors };
+    const { body_html, model, errors } = renderBody(source, options);
+    return { html: `<main>\n${body_html}</main>\n`, meta: model.meta, errors };
   }
 
   function imageDestination(source, state, start) {
@@ -958,5 +881,5 @@
     return result;
   }
 
-  return { render: (source) => md.render(source), renderBody, assemble, DEFAULT_SHELL, parseYamlMap, templateVariables, headerHtml, renderDocument, splitFrontMatter, plainText, headings, renderMath, webImages, rewriteImages };
+  return { FRONT_MATTER, render: (source) => md.render(source), renderBody, templateVariables, renderDocument, splitFrontMatter, plainText, headings, renderMath, webImages, rewriteImages };
 });

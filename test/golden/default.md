@@ -38,7 +38,7 @@ Substitute $y = \sqrt{a}\,x$ in @eq-gauss.
 ## Things to try
 
 ::: tip
-The lines between `---` at the top are the *front matter*. Templates place its fields.
+The lines between `---` at the top are the *front matter*. The **Style** panel lists its fields.
 :::
 
 - Number an equation with `$$ ... $$ {#eq-name}` and refer to it as `@eq-name`.

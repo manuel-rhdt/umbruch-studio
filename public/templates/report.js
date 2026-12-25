@@ -6,12 +6,47 @@
     id: "report",
     name: "Report",
     description: "A longer text with a title page, numbered sections and a running header.",
+    html: String.raw`$-- The title block. $name$ is a field of the front matter, $if(name)$ asks whether the document has it.
+$if(title)$
+<header>
+<h1 class="title">$title$</h1>
+$if(subtitle)$
+<p class="subtitle">$subtitle$</p>
+$endif$
+$if(author)$
+<div class="authors">
+$for(author)$
+<span class="author">
+<span class="name">$author.name$</span>
+$if(author.affiliation)$
+<span class="affiliation">$author.affiliation$</span>
+$endif$
+$if(author.email)$
+<span class="email">$author.email$</span>
+$endif$
+</span>
+$endfor$
+</div>
+$endif$
+$if(date)$
+<p class="date">$date$</p>
+$endif$
+$if(abstract)$
+<div class="abstract">
+<div class="abstract-title">Summary</div>
+$abstract$
+</div>
+$endif$
+</header>
+$endif$
+<main>
+$body$
+</main>
+`,
     css: String.raw`/* @settings
 name: Title page
 id: title
 settings:
-  - title: "The title page holds the front matter: title, subtitle, author, date and the abstract (set as the summary)."
-    type: info-text
   - id: title-page
     title: Title page of its own
     type: class-toggle
@@ -209,9 +244,8 @@ header .abstract {
   background-color: #f3f3f2;
   font-family: var(--font);
 }
-header .abstract::before { content: "Summary"; display: block; font-family: var(--heading-font); font-weight: bold; color: var(--accent); margin-bottom: 1.5mm; }
+header .abstract-title { float: none; margin-right: 0; font-family: var(--heading-font); font-weight: bold; color: var(--accent); margin-bottom: 1.5mm; }
 header .abstract p { margin: 0 0 0.5em 0; text-align: var(--align); }
-header .abstract > p:first-child::before { content: none; }
 
 p { margin: 0 0 var(--report-paragraph-spacing) 0; text-align: var(--align); }
 body.report-hyphenate p { hyphens: auto; }
@@ -276,7 +310,7 @@ date: 28 November 2026
 abstract: |
   The project computed the integrals it set out to compute, two weeks ahead of plan. This report
   collects the results (@tbl-milestones), the open questions and the plan for the next quarter.
-  The front matter forms the title page; switch it off, number the sections or start each one on
+  The fields at the top form the title page; switch it off, number the sections or start each one on
   a new page in the **Style** panel.
 ---
 

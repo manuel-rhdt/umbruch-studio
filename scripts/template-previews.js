@@ -16,11 +16,11 @@ globalThis.window ??= globalThis;
 require(path.join(pub, "example.js"));
 require(path.join(pub, "default-template.js"));
 for (const file of ["letter", "article", "report"]) require(path.join(pub, "templates", `${file}.js`));
-const templates = globalThis.HELIUM_TEMPLATES.map(({ id, name, css, example = globalThis.HELIUM_EXAMPLE, files = {} }) => ({ id, name, css, example, files }));
+const templates = globalThis.HELIUM_TEMPLATES.map(({ id, name, html, css, example = globalThis.HELIUM_EXAMPLE, files = {} }) => ({ id, name, html, css, example, files }));
 
 // what the pictures were made from, to notice when they are out of date
-const sources = () => Object.fromEntries(templates.map(({ id, css, example, files }) =>
-  [id, crypto.createHash("sha256").update(`${css}\n${example}\n${Object.values(files).join("\n")}`).digest("hex").slice(0, 16)]));
+const sources = () => Object.fromEntries(templates.map(({ id, html, css, example, files }) =>
+  [id, crypto.createHash("sha256").update(`${html}\n${css}\n${example}\n${Object.values(files).join("\n")}`).digest("hex").slice(0, 16)]));
 
 async function main() {
   const umbruch = await import(pathToFileURL(path.join(pub, "umbruch/umbruch_wasm.js")).href);
@@ -29,9 +29,9 @@ async function main() {
   fs.mkdirSync(dir, { recursive: true });
   const assets = require(path.join(pub, "workspace-assets.js"));
   const { citationLoaders } = require("./helium.js");
-  for (const { id, name, css, example, files: texts } of templates) {
+  for (const { id, name, html: templateHtml, css, example, files: texts } of templates) {
     const files = new Map((await assets.fromTexts(texts)).map((file) => [file.path, file]));
-    const { html } = await build({ source: example, name, template: css, styleValues: {}, files }, { citationLoaders });
+    const { html } = await build({ source: example, name, templateHtml, template: css, styleValues: {}, files }, { citationLoaders });
     const result = umbruch.render_png(html, 1, (WIDTH / 210) * 25.4); // A4 is 210 mm wide
     if (result.error) throw new Error(`${id}: ${result.error}`);
     fs.writeFileSync(path.join(dir, `${id}.png`), result.png);

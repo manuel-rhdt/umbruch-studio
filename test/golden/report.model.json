@@ -4,7 +4,7 @@
     "subtitle": "Status report for the third quarter",
     "author": "Ada Example",
     "date": "28 November 2026",
-    "abstract": "The project computed the integrals it set out to compute, two weeks ahead of plan. This report\ncollects the results (@tbl-milestones), the open questions and the plan for the next quarter.\nThe front matter forms the title page; switch it off, number the sections or start each one on\na new page in the **Style** panel.\n"
+    "abstract": "The project computed the integrals it set out to compute, two weeks ahead of plan. This report\ncollects the results (@tbl-milestones), the open questions and the plan for the next quarter.\nThe fields at the top form the title page; switch it off, number the sections or start each one on\na new page in the **Style** panel.\n"
   },
   "ids": {
     "eq-gauss": "div",
