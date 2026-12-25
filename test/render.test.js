@@ -116,7 +116,7 @@ test("the example of every template renders without warnings", needsWasm, async 
   global.window ??= {};
   require("../public/example.js");
   require("../public/default-template.js");
-  for (const file of ["letter", "article", "report", "slides", "sheet"]) require(`../public/templates/${file}.js`);
+  for (const file of ["letter", "article", "report", "book", "slides", "sheet"]) require(`../public/templates/${file}.js`);
   const assets = require("../public/workspace-assets.js");
   const pipeline = require("../public/pipeline.js");
   const { citationLoaders } = require("../scripts/helium.js");
@@ -136,7 +136,7 @@ test("the example of every template renders without warnings", needsWasm, async 
 
 test("template page-size options reach every page of the rendered PDF", needsWasm, async () => {
   require("../public/default-template.js");
-  for (const file of ["letter", "article", "report", "slides", "sheet"]) require(`../public/templates/${file}.js`);
+  for (const file of ["letter", "article", "report", "book", "slides", "sheet"]) require(`../public/templates/${file}.js`);
   const styles = require("../public/styles.js");
   for (const id of ["default", "article", "report"]) {
     const template = globalThis.HELIUM_TEMPLATES.find((t) => t.id === id);
@@ -262,7 +262,7 @@ async function textOf(source, templateId, styleValues = {}) {
   await renderer();
   const { CpuViewer } = await import(pathToFileURL(path.join(pkg, "umbruch_wasm.js")).href);
   require("../public/default-template.js");
-  for (const name of ["letter", "article", "report", "slides", "sheet"]) require(`../public/templates/${name}.js`);
+  for (const name of ["letter", "article", "report", "book", "slides", "sheet"]) require(`../public/templates/${name}.js`);
   const { css, html: templateHtml } = globalThis.HELIUM_TEMPLATES.find(({ id }) => id === templateId);
   const { html } = await require("../public/pipeline.js").build({ source, name: "t", template: css, templateHtml, styleValues });
   const viewer = new CpuViewer();
@@ -330,4 +330,22 @@ test("a problem sheet: exercises count on their own, and one option shows the so
   assert.doesNotMatch(sheet, /Geheim|Lösung/);
   assert.match(await textOf(source, "sheet", { solutions: true }), /Lösung\. Geheim/);
   assert.match(await textOf(source, "article"), /Lösung\. Geheim/);
+});
+
+const CHAPTERS = "---\ntitle: T\n---\n\n# Pre {.unnumbered}\n\n# Aa {#sec-a}\n\n## Bb\n\n$$ x $$ {#eq-x}\n\n# Cc\n\n$$ y $$ {#eq-y}\n\n::: {.theorem #thm-y}\nY\n:::\n\nSee @sec-a, @eq-x, @eq-y, @thm-y.\n";
+
+test("a book has a table of contents and numbers by chapter", needsWasm, async () => {
+  const text = await textOf(CHAPTERS, "book");
+  assert.match(text, /Contents Pre .*1 1 Aa .*3 1\.1 Bb .*3 2 Cc .*5 /, "the pages of the text begin with 1, and chapters are on right pages");
+  assert.match(text, /Chapter 1 Aa/);
+  assert.match(text, /Theorem 2\.1/);
+  assert.match(text, /See Chapter 1, \(1\.1\), \(2\.1\), Theorem 2\.1\./);
+  assert.match(await textOf(CHAPTERS, "book", { "two-sided": false }), /Contents Pre .*1 1 Aa .*2 1\.1 Bb .*2 2 Cc .*3 /);
+  assert.match(await textOf(CHAPTERS, "book", { "chapter-numbers": false }), /See Chapter 1, \(1\), \(2\), Theorem 1\./);
+  assert.doesNotMatch(await textOf(CHAPTERS, "book", { contents: false }), /Contents/);
+});
+
+test("the report has a table of contents if the option is on", needsWasm, async () => {
+  assert.doesNotMatch(await textOf(CHAPTERS, "report"), /Contents/);
+  assert.match(await textOf(CHAPTERS, "report", { contents: true }), /Contents Pre .*1 Aa .*1\.1 Bb/);
 });

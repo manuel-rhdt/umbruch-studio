@@ -112,6 +112,7 @@ The command line prints a note for each. Errors in the YAML appear in the log.
 Besides math, the Markdown follows [Pandoc](https://pandoc.org/MANUAL.html) and
 [Quarto](https://quarto.org/docs/authoring/cross-references.html) where they have a syntax for something:
 
+- headings without an id get one from their text, as in Pandoc: `## Main result` can be linked to as `#main-result`
 - attributes: `## Intro {#sec-intro .unnumbered}`, `[link](url){target=_blank}`, and spans `[text]{.smallcaps}`
 - fenced divs: `::: {.theorem #thm-main title="Gauss"}` … `:::` become `<div>` with that id, class and
   attributes; the first paragraph starts with an empty `<span class="head">` (carrying the title) for the
@@ -280,6 +281,7 @@ $body$
 
 - `$title$` is a field of the front matter as HTML, and `$author.name$` a part of it. `$body$` is the text.
 - `$if(x)$ … $elseif(y)$ … $else$ … $endif$` asks whether the document has a field.
+- `$toc$` is the table of contents: nested lists of the sections, for which the style sheet writes the numbers and pages.
 - `$for(x)$ … $sep$ … $endfor$` goes through a list. Inside, `$x$` is the item, and `$sep$` starts what goes between
   two items. A single value counts as a list of one.
 - `$-- text` is a comment, and `$$` a dollar sign. A line that has only `$if…$`, `$for…$` or an end leaves no empty line.
@@ -347,7 +349,12 @@ the example of the current template.
 - **Article (two columns)**: the title block spans the page, the text is set in one to three columns.
 - **Report**: a title page (with the abstract as the summary), the sections are numbered
   (optionally each on a new page), and the running header shows the current section or the title.
+  A table of contents is an option.
 
+- **Book or thesis**: a title page, the abstract, the table of contents and chapters (the sections of the top level), with
+  running headers, page numbers that begin with the text, and figures, equations and theorems numbered by chapter. With
+  **Left and right pages** the margins are mirrored and every chapter starts on a right page. There are no parts,
+  appendices with letters, or lists of figures.
 - **Slides**: a title slide, then a slide for every section, in 16:9 or 4:3. `---` starts a slide without a title,
   `## Part two {.section}` makes one with nothing but the heading, and what does not fit goes on to the next page. The
   pages are as small as those of LaTeX's beamer, so the font sizes are those of a text. There are no steps within a

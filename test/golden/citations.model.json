@@ -9,6 +9,20 @@
     "sec-prior": "h2",
     "eq:energy": "div"
   },
+  "headings": [
+    {
+      "level": 2,
+      "id": "sec-prior",
+      "html": "Prior work",
+      "unnumbered": false
+    },
+    {
+      "level": 2,
+      "id": "bibliography",
+      "html": "References",
+      "unnumbered": true
+    }
+  ],
   "rendered": {
     "abstract": "<p>Symmetries and conservation laws <span class=\"citation\">(<a class=\"xref xref-cite\" href=\"#ref-noether1918\" role=\"doc-biblioref\">Noether</a>, <a class=\"xref xref-cite\" href=\"#ref-noether1918\" role=\"doc-biblioref\">1918</a>)</span> with the least-squares\nmethod of <span class=\"citation\">(<a class=\"xref xref-cite\" href=\"#ref-gauss1809\" role=\"doc-biblioref\">Gauß</a>, <a class=\"xref xref-cite\" href=\"#ref-gauss1809\" role=\"doc-biblioref\">1809</a>)</span>.</p>\n"
   },

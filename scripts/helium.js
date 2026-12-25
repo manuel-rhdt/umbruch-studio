@@ -55,7 +55,7 @@ async function readWorkspace(folder) {
   const workspace = require(pub("workspace.js"));
   const assets = require(pub("workspace-assets.js"));
   require(pub("default-template.js"));
-  for (const file of ["letter", "article", "report", "slides", "sheet"]) require(pub(`templates/${file}.js`));
+  for (const file of ["letter", "article", "report", "book", "slides", "sheet"]) require(pub(`templates/${file}.js`));
 
   const list = ["main.md", "template.html", "style.css", "settings.json", "custom.css"]
     .filter((name) => fs.existsSync(path.join(folder, name)))

@@ -7,7 +7,37 @@
   },
   "ids": {
     "eq-gauss": "div",
-    "thm-scaled": "div"
+    "thm-scaled": "div",
+    "introduction": "h2",
+    "main-result": "h2",
+    "html-and-print-css": "h2",
+    "things-to-try": "h2"
   },
+  "headings": [
+    {
+      "level": 2,
+      "id": "introduction",
+      "html": "Introduction",
+      "unnumbered": false
+    },
+    {
+      "level": 2,
+      "id": "main-result",
+      "html": "Main result",
+      "unnumbered": false
+    },
+    {
+      "level": 2,
+      "id": "html-and-print-css",
+      "html": "HTML and print CSS",
+      "unnumbered": false
+    },
+    {
+      "level": 2,
+      "id": "things-to-try",
+      "html": "Things to try",
+      "unnumbered": false
+    }
+  ],
   "errors": []
 }

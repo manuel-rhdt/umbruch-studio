@@ -39,6 +39,12 @@ $abstract$
 $endif$
 </header>
 $endif$
+$if(toc)$
+<nav class="toc" role="doc-toc">
+<p class="toc-title"></p>
+$toc$
+</nav>
+$endif$
 <main>
 $body$
 </main>
@@ -59,6 +65,10 @@ ${root.HELIUM_PAGE_OPTIONS({ top: 25, bottom: 25, left: 28, right: 22, numbers: 
     title: Title page of its own
     type: class-toggle
     default: true
+  - id: contents
+    title: Table of contents
+    type: class-toggle
+    default: false
 */
 
 /* @settings
@@ -221,6 +231,15 @@ strong, b { font-weight: bold; }
 em, i { font-style: italic; }
 a { color: var(--accent); text-decoration: none; }
 a.xref, sup.footnote-ref a { color: inherit; }
+
+/* the table of contents: sections and subsections, on pages of their own */
+body:not(.contents) .toc { display: none; }
+.toc { break-after: page; }
+.toc-title { margin: 0 0 1em 0; font-family: var(--heading-font); font-size: calc(var(--size) * 1.45); font-weight: bold; color: var(--accent); text-align: left; }
+.toc-2 { margin-bottom: 0.5em; }
+.toc-2 > .toc-entry { font-weight: bold; }
+.toc-3 { margin-left: 1.6em; }
+.toc-4 { display: none; }
 
 /* headings */
 body.numbered main h2:not(.unnumbered)::before { content: counter(section) "  "; }

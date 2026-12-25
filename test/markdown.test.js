@@ -101,7 +101,7 @@ test("the front matter is data, and the text goes into <main>", () => {
   const doc = markdown.renderDocument("---\ntitle: T\ndate: 2026-11-28\n---\n\n## One\n\ntext\n");
   assert.deepEqual(doc.errors, []);
   assert.deepEqual(doc.meta, { title: "T", date: "2026-11-28" });
-  assert.equal(doc.html, "<main>\n<h2>One</h2>\n<p>text</p>\n</main>\n");
+  assert.equal(doc.html, "<main>\n<h2 id=\"one\">One</h2>\n<p>text</p>\n</main>\n");
 });
 
 test("empty lines may come before the front matter", () => {
@@ -119,7 +119,7 @@ test("a colon in a value is explained", () => {
 });
 
 test("bad front matter is reported and keeps line numbers", () => {
-  assert.equal(markdown.renderDocument("Text\n\n# Later\n").html, "<main>\n<p>Text</p>\n<h1>Later</h1>\n</main>\n");
+  assert.equal(markdown.renderDocument("Text\n\n# Later\n").html, "<main>\n<p>Text</p>\n<h1 id=\"later\">Later</h1>\n</main>\n");
   assert.equal(markdown.renderDocument("").html, "<main>\n</main>\n");
   const bad = markdown.renderDocument("---\ntitle: [unclosed\n---\n# H\n");
   assert.equal(bad.errors.length, 1);
@@ -186,7 +186,7 @@ test("blocks carry their source lines only when asked, also the ones drawn by cu
   const plain = markdown.renderDocument(source).html;
   assert.doesNotMatch(plain, /data-src/);
   const { html } = markdown.renderDocument(source, { sourceLines: true });
-  assert.match(html, /<h1 data-src-line="0" data-src-end="1">Title<\/h1>/);
+  assert.match(html, /<h1 id="title" data-src-line="0" data-src-end="1">Title<\/h1>/);
   assert.match(html, /<p data-src-line="2" data-src-end="4">A paragraph/);
   assert.match(html, /<ul data-src-line="5" data-src-end="8">/);
   assert.match(html, /<li data-src-line="6" data-src-end="8">two/);
@@ -346,4 +346,23 @@ Text.[^n]
     "math: Double superscript (line 18)",
     String.raw`math: Unsupported function name: \nope (front matter)`,
   ]);
+});
+
+test("headings without an id get one from their text, which no other element has", () => {
+  const { body_html, model } = markdown.renderBody("## Main *result*!\n\n## Main result\n\n## 2. Über `x` {.unnumbered}\n\n## $x$\n\n## Own {#main-result-2}\n\n::: {#section}\nA\n:::\n");
+  assert.deepEqual([...body_html.matchAll(/<h2 [^>]*id="([^"]*)"/g)].map((m) => m[1]), ["main-result", "main-result-1", "über-x", "section-1", "main-result-2"]);
+  assert.equal(model.ids["über-x"], "h2.unnumbered");
+});
+
+test("the table of contents has the sections in nested lists, without notes and links in links", () => {
+  const source = "---\ntitle: T\n---\n\n# A[^n]\n\n### deep\n\n## b $x$\n\n# Proof of @sec-c {.unnumbered}\n\n# C {#sec-c}\n\n[^n]: note\n";
+  const { toc } = markdown.templateVariables(markdown.renderBody(source));
+  assert.equal((toc.match(/<ul>/g) ?? []).length, (toc.match(/<\/ul>/g) ?? []).length);
+  assert.equal((toc.match(/<li\b/g) ?? []).length, (toc.match(/<\/li>/g) ?? []).length);
+  assert.deepEqual([...toc.matchAll(/<li class="([^"]*)"><div class="toc-entry" data-target="([^"]*)">/g)].map((m) => m.slice(1)),
+    [["toc-2", "#a"], ["toc-4", "#deep"], ["toc-3", "#b"], ["toc-2 unnumbered", "#proof-of"], ["toc-2", "#sec-c"]]);
+  assert.doesNotMatch(toc, /footnote|note/);
+  assert.match(toc, /<a href="#b">b <math/);
+  assert.match(toc, /<span>Proof of <a class="xref/);
+  assert.equal(markdown.templateVariables(markdown.renderBody("---\ntoc: true\n---\n\nText\n")).toc, undefined);
 });

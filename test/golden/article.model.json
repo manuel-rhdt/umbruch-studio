@@ -21,5 +21,37 @@
     "sec-writing": "h2",
     "tbl-syntax": "div"
   },
+  "headings": [
+    {
+      "level": 2,
+      "id": "sec-intro",
+      "html": "Introduction",
+      "unnumbered": false
+    },
+    {
+      "level": 2,
+      "id": "sec-pipeline",
+      "html": "From text to page",
+      "unnumbered": false
+    },
+    {
+      "level": 2,
+      "id": "sec-lines",
+      "html": "Breaking lines",
+      "unnumbered": false
+    },
+    {
+      "level": 2,
+      "id": "sec-writing",
+      "html": "Writing",
+      "unnumbered": false
+    },
+    {
+      "level": 2,
+      "id": "bibliography",
+      "html": "References",
+      "unnumbered": true
+    }
+  ],
   "errors": []
 }

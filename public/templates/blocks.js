@@ -11,15 +11,15 @@
   // The words that the style sheet writes, as custom properties (--word-theorem), so that the custom CSS can
   // change them: `body { --word-figure: "Fig."; }`. Languages that are not here get the English words. The
   // mathematical ones follow the LaTeX packages cleveref, translator and babel.
-  const WORDS = "theorem lemma corollary proposition conjecture definition example exercise remark proof figure table section abstract summary note tip warning important solution due points point".split(" ");
+  const WORDS = "theorem lemma corollary proposition conjecture definition example exercise remark proof figure table section abstract summary note tip warning important solution due points point chapter contents".split(" ");
   const LANGUAGES = {
-    en: "Theorem Lemma Corollary Proposition Conjecture Definition Example Exercise Remark Proof Figure Table Section Abstract Summary Note Tip Warning Important Solution Due points point",
-    de: "Satz Lemma Korollar Proposition Vermutung Definition Beispiel Aufgabe Bemerkung Beweis Abbildung Tabelle Abschnitt Zusammenfassung Zusammenfassung Hinweis Tipp Warnung Wichtig Lösung Abgabe Punkte Punkt",
-    fr: "Théorème Lemme Corollaire Proposition Conjecture Définition Exemple Exercice Remarque Démonstration Figure Tableau Section Résumé Résumé Note Astuce Attention Important Solution Échéance points point",
-    es: "Teorema Lema Corolario Proposición Conjetura Definición Ejemplo Ejercicio Observación Demostración Figura Tabla Sección Resumen Resumen Nota Consejo Advertencia Importante Solución Entrega puntos punto",
-    it: "Teorema Lemma Corollario Proposizione Congettura Definizione Esempio Esercizio Osservazione Dimostrazione Figura Tabella Sezione Sommario Sommario Nota Suggerimento Attenzione Importante Soluzione Consegna punti punto",
-    nl: "Stelling Lemma Gevolg Propositie Vermoeden Definitie Voorbeeld Opgave Opmerking Bewijs Figuur Tabel Paragraaf Samenvatting Samenvatting Noot Tip Waarschuwing Belangrijk Oplossing Inleveren punten punt",
-    pt: "Teorema Lema Corolário Proposição Conjectura Definição Exemplo Exercício Observação Demonstração Figura Tabela Seção Resumo Resumo Nota Dica Aviso Importante Solução Entrega pontos ponto",
+    en: "Theorem Lemma Corollary Proposition Conjecture Definition Example Exercise Remark Proof Figure Table Section Abstract Summary Note Tip Warning Important Solution Due points point Chapter Contents",
+    de: "Satz Lemma Korollar Proposition Vermutung Definition Beispiel Aufgabe Bemerkung Beweis Abbildung Tabelle Abschnitt Zusammenfassung Zusammenfassung Hinweis Tipp Warnung Wichtig Lösung Abgabe Punkte Punkt Kapitel Inhalt",
+    fr: "Théorème Lemme Corollaire Proposition Conjecture Définition Exemple Exercice Remarque Démonstration Figure Tableau Section Résumé Résumé Note Astuce Attention Important Solution Échéance points point Chapitre Sommaire",
+    es: "Teorema Lema Corolario Proposición Conjetura Definición Ejemplo Ejercicio Observación Demostración Figura Tabla Sección Resumen Resumen Nota Consejo Advertencia Importante Solución Entrega puntos punto Capítulo Índice",
+    it: "Teorema Lemma Corollario Proposizione Congettura Definizione Esempio Esercizio Osservazione Dimostrazione Figura Tabella Sezione Sommario Sommario Nota Suggerimento Attenzione Importante Soluzione Consegna punti punto Capitolo Indice",
+    nl: "Stelling Lemma Gevolg Propositie Vermoeden Definitie Voorbeeld Opgave Opmerking Bewijs Figuur Tabel Paragraaf Samenvatting Samenvatting Noot Tip Waarschuwing Belangrijk Oplossing Inleveren punten punt Hoofdstuk Inhoud",
+    pt: "Teorema Lema Corolário Proposição Conjectura Definição Exemplo Exercício Observação Demonstração Figura Tabela Seção Resumo Resumo Nota Dica Aviso Importante Solução Entrega pontos ponto Capítulo Índice",
   };
   const words = Object.entries(LANGUAGES).map(([lang, text]) => {
     const values = text.split(" ").map((word, i) => `--word-${WORDS[i]}: "${word}";`).join(" ");
@@ -52,7 +52,7 @@
   const head = (cls) => `:where(.${cls}) > :first-child > .head::before`;
 
   const environments = ENVIRONMENTS.map(([cls, numbered, italic]) => {
-    const number = numbered ? ` " " counter(theorem)` : "";
+    const number = numbered ? ` " " var(--chapter) counter(theorem)` : "";
     return [
       numbered ? `:where(.${cls}) { counter-increment: theorem; }` : "",
       `${head(cls)} { content: var(--word-${cls})${number} ". "; }`,
@@ -64,7 +64,7 @@
   }).join("\n");
 
   const references = REFERENCES.map(
-    ([prefix, cls]) => `:where(a.xref-${prefix})::after { content: var(--word-${cls}) " " target-counter(attr(href), theorem); }`,
+    ([prefix, cls]) => `:where(a.xref-${prefix})::after { content: var(--word-${cls}) " " var(--target-chapter) target-counter(attr(href), theorem); }`,
   ).join("\n");
 
   root.HELIUM_BLOCKS_CSS = `
@@ -80,6 +80,12 @@ ${words}
 :where(main h2:not(.unnumbered)) { counter-increment: section; counter-set: subsection 0 subsubsection 0; }
 :where(main h3:not(.unnumbered)) { counter-increment: subsection; counter-set: subsubsection 0; }
 :where(main h4:not(.unnumbered)) { counter-increment: subsubsection; }
+/* with the option \`chapter-numbers\` figures, tables, equations and theorems count within their chapter: Figure 2.1 */
+:where(body) { --chapter: ""; --target-chapter: ""; }
+:where(body.chapter-numbers) { --chapter: counter(section) "."; --target-chapter: target-counter(attr(href), section) "."; }
+:where(body.chapter-numbers main h2:not(.unnumbered)) {
+  counter-set: subsection 0 subsubsection 0 theorem 0 figure 0 table 0 equation 0;
+}
 
 /* Fenced divs start with an empty span.head, which carries the run-in label. */
 :where(.head) { font-weight: bold; font-style: normal; }
@@ -102,11 +108,11 @@ ${environments}
 :where(.figure) { counter-increment: figure; margin: 1em 0; text-align: center; break-inside: avoid; }
 :where(.figure) > p { text-align: center; }
 :where(.figure) > p:last-child { font-size: 0.9em; margin-top: 0.4em; }
-:where(.figure) > p:last-child::before { content: var(--word-figure) " " counter(figure) ". "; font-weight: bold; }
+:where(.figure) > p:last-child::before { content: var(--word-figure) " " var(--chapter) counter(figure) ". "; font-weight: bold; }
 :where(.figure) > p:only-child::before { content: none; }
 :where(.table) { counter-increment: table; margin: 1em 0; break-inside: avoid; }
 :where(.table) > p:first-child { font-size: 0.9em; text-align: center; margin-bottom: 0.4em; }
-:where(.table) > p:first-child::before { content: var(--word-table) " " counter(table) ". "; font-weight: bold; }
+:where(.table) > p:first-child::before { content: var(--word-table) " " var(--chapter) counter(table) ". "; font-weight: bold; }
 :where(.table) table { margin-left: auto; margin-right: auto; }
 
 /* $$ ... $$ {#eq-name}: the number at the right margin */
@@ -118,7 +124,7 @@ ${environments}
   margin: 0.6em 0;
 }
 :where(.equation)::before { content: ""; }
-:where(.equation)::after { content: "(" counter(equation) ")"; justify-self: end; }
+:where(.equation)::after { content: "(" var(--chapter) counter(equation) ")"; justify-self: end; }
 
 /* ::: note, ::: tip, ::: warning, ::: important */
 :where(.note, .tip, .warning, .important) {
@@ -142,9 +148,9 @@ ${environments}
 :where(a.xref) { color: inherit; text-decoration: none; }
 :where(a.xref) .xref-id { display: none; }
 ${references}
-:where(a.xref-fig)::after { content: var(--word-figure) " " target-counter(attr(href), figure); }
-:where(a.xref-tbl)::after { content: var(--word-table) " " target-counter(attr(href), table); }
-:where(a.xref-eq)::after { content: "(" target-counter(attr(href), equation) ")"; }
+:where(a.xref-fig)::after { content: var(--word-figure) " " var(--target-chapter) target-counter(attr(href), figure); }
+:where(a.xref-tbl)::after { content: var(--word-table) " " var(--target-chapter) target-counter(attr(href), table); }
+:where(a.xref-eq)::after { content: "(" var(--target-chapter) target-counter(attr(href), equation) ")"; }
 /* a section is referred to by its number if the page shows one (the option \`numbered\`; h2 to h4 without
    the class unnumbered), else by its title */
 :where(a.xref-sec)::after { content: var(--word-section) " " target-counter(attr(href), section); }
@@ -165,6 +171,25 @@ ${references}
 :where(.columns) { display: flex; gap: 1.5em; }
 :where(.column) { flex: 1; }
 :where(.columns, .column) > .head-only { display: none; }
+
+/* the table of contents, $toc$ in template.html */
+:where(.toc) ul { margin: 0; padding: 0; list-style: none; }
+:where(.toc-title)::before { content: var(--word-contents); }
+:where(.toc-entry) { text-align: left; }
+:where(.toc-entry) a { color: inherit; text-decoration: none; }
+:where(.toc-entry)::before { display: inline-block; }
+:where(.toc-entry)::after { content: leader(". ") " " target-counter(attr(data-target), page); }
+:where(body.numbered .toc-2:not(.unnumbered)) > .toc-entry::before {
+  content: target-counter(attr(data-target), section); min-width: 1.6em;
+}
+:where(body.numbered .toc-3:not(.unnumbered)) > .toc-entry::before {
+  content: target-counter(attr(data-target), section) "." target-counter(attr(data-target), subsection); min-width: 2.4em;
+}
+:where(body.numbered .toc-4:not(.unnumbered)) > .toc-entry::before {
+  content: target-counter(attr(data-target), section) "." target-counter(attr(data-target), subsection) "."
+    target-counter(attr(data-target), subsubsection);
+  min-width: 3.2em;
+}
 
 /* definition lists */
 :where(dt) { font-weight: bold; margin-top: 0.4em; }
@@ -212,7 +237,7 @@ ${Object.entries({ top, bottom, left, right }).map(([side, value]) => `  - id: m
     min: 0
     max: 60
     format: mm
-`).join("")}${root.HELIUM_PAGE_NUMBERS_OPTION(numbers)}`;
+`).join("")}${numbers ? root.HELIUM_PAGE_NUMBERS_OPTION(numbers) : ""}`;
   // The page numbers are named pages: a page takes the name of the body's `page`.
   root.HELIUM_PAGE_NUMBERS_CSS = (style) => ["left", "center", "right"].map((side) =>
     `body.page-numbers-${side} { page: numbered-${side}; }

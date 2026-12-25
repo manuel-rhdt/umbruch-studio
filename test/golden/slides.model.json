@@ -9,7 +9,37 @@
     "date": "28 November 2026"
   },
   "ids": {
-    "eq-gauss": "div"
+    "eq-gauss": "div",
+    "the-problem": "h2",
+    "the-trick": "h2",
+    "a-numerical-check": "h2",
+    "how-these-slides-are-written": "h2"
   },
+  "headings": [
+    {
+      "level": 2,
+      "id": "the-problem",
+      "html": "The problem",
+      "unnumbered": false
+    },
+    {
+      "level": 2,
+      "id": "the-trick",
+      "html": "The trick",
+      "unnumbered": false
+    },
+    {
+      "level": 2,
+      "id": "a-numerical-check",
+      "html": "A numerical check",
+      "unnumbered": false
+    },
+    {
+      "level": 2,
+      "id": "how-these-slides-are-written",
+      "html": "How these slides are written",
+      "unnumbered": false
+    }
+  ],
   "errors": []
 }

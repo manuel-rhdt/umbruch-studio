@@ -17,6 +17,26 @@
     "fig-box": "div",
     "tbl-values": "div"
   },
+  "headings": [
+    {
+      "level": 2,
+      "id": "sec-text",
+      "html": "Headings and text",
+      "unnumbered": false
+    },
+    {
+      "level": 3,
+      "id": "sec-math",
+      "html": "Math",
+      "unnumbered": false
+    },
+    {
+      "level": 3,
+      "id": "sec-figures",
+      "html": "Figures, tables and code",
+      "unnumbered": false
+    }
+  ],
   "errors": [
     "cross-reference: no element has the id fig-missing"
   ]

@@ -63,7 +63,7 @@ test("what is added is valid, for every field of every template", () => {
   global.window ??= global;
   require("../public/example.js");
   require("../public/default-template.js");
-  for (const name of ["letter", "article", "report", "slides", "sheet"]) require(`../public/templates/${name}.js`);
+  for (const name of ["letter", "article", "report", "book", "slides", "sheet"]) require(`../public/templates/${name}.js`);
   for (const { id, html, example = global.window.HELIUM_EXAMPLE } of globalThis.HELIUM_TEMPLATES) {
     assert.deepEqual(check(example, html).unused, [], id);
     let source = "Text\n";
