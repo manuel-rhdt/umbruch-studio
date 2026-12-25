@@ -14,13 +14,15 @@
       "level": 2,
       "id": "sec-prior",
       "html": "Prior work",
-      "unnumbered": false
+      "unnumbered": false,
+      "appendix": false
     },
     {
       "level": 2,
       "id": "bibliography",
       "html": "References",
-      "unnumbered": true
+      "unnumbered": true,
+      "appendix": false
     }
   ],
   "rendered": {

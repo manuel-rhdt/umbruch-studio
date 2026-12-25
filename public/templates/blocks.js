@@ -11,15 +11,15 @@
   // The words that the style sheet writes, as custom properties (--word-theorem), so that the custom CSS can
   // change them: `body { --word-figure: "Fig."; }`. Languages that are not here get the English words. The
   // mathematical ones follow the LaTeX packages cleveref, translator and babel.
-  const WORDS = "theorem lemma corollary proposition conjecture definition example exercise remark proof figure table section abstract summary note tip warning important solution due points point chapter contents".split(" ");
+  const WORDS = "theorem lemma corollary proposition conjecture definition example exercise remark proof figure table section abstract summary note tip warning important solution due points point chapter contents appendix".split(" ");
   const LANGUAGES = {
-    en: "Theorem Lemma Corollary Proposition Conjecture Definition Example Exercise Remark Proof Figure Table Section Abstract Summary Note Tip Warning Important Solution Due points point Chapter Contents",
-    de: "Satz Lemma Korollar Proposition Vermutung Definition Beispiel Aufgabe Bemerkung Beweis Abbildung Tabelle Abschnitt Zusammenfassung Zusammenfassung Hinweis Tipp Warnung Wichtig Lösung Abgabe Punkte Punkt Kapitel Inhalt",
-    fr: "Théorème Lemme Corollaire Proposition Conjecture Définition Exemple Exercice Remarque Démonstration Figure Tableau Section Résumé Résumé Note Astuce Attention Important Solution Échéance points point Chapitre Sommaire",
-    es: "Teorema Lema Corolario Proposición Conjetura Definición Ejemplo Ejercicio Observación Demostración Figura Tabla Sección Resumen Resumen Nota Consejo Advertencia Importante Solución Entrega puntos punto Capítulo Índice",
-    it: "Teorema Lemma Corollario Proposizione Congettura Definizione Esempio Esercizio Osservazione Dimostrazione Figura Tabella Sezione Sommario Sommario Nota Suggerimento Attenzione Importante Soluzione Consegna punti punto Capitolo Indice",
-    nl: "Stelling Lemma Gevolg Propositie Vermoeden Definitie Voorbeeld Opgave Opmerking Bewijs Figuur Tabel Paragraaf Samenvatting Samenvatting Noot Tip Waarschuwing Belangrijk Oplossing Inleveren punten punt Hoofdstuk Inhoud",
-    pt: "Teorema Lema Corolário Proposição Conjectura Definição Exemplo Exercício Observação Demonstração Figura Tabela Seção Resumo Resumo Nota Dica Aviso Importante Solução Entrega pontos ponto Capítulo Índice",
+    en: "Theorem Lemma Corollary Proposition Conjecture Definition Example Exercise Remark Proof Figure Table Section Abstract Summary Note Tip Warning Important Solution Due points point Chapter Contents Appendix",
+    de: "Satz Lemma Korollar Proposition Vermutung Definition Beispiel Aufgabe Bemerkung Beweis Abbildung Tabelle Abschnitt Zusammenfassung Zusammenfassung Hinweis Tipp Warnung Wichtig Lösung Abgabe Punkte Punkt Kapitel Inhalt Anhang",
+    fr: "Théorème Lemme Corollaire Proposition Conjecture Définition Exemple Exercice Remarque Démonstration Figure Tableau Section Résumé Résumé Note Astuce Attention Important Solution Échéance points point Chapitre Sommaire Annexe",
+    es: "Teorema Lema Corolario Proposición Conjetura Definición Ejemplo Ejercicio Observación Demostración Figura Tabla Sección Resumen Resumen Nota Consejo Advertencia Importante Solución Entrega puntos punto Capítulo Índice Apéndice",
+    it: "Teorema Lemma Corollario Proposizione Congettura Definizione Esempio Esercizio Osservazione Dimostrazione Figura Tabella Sezione Sommario Sommario Nota Suggerimento Attenzione Importante Soluzione Consegna punti punto Capitolo Indice Appendice",
+    nl: "Stelling Lemma Gevolg Propositie Vermoeden Definitie Voorbeeld Opgave Opmerking Bewijs Figuur Tabel Paragraaf Samenvatting Samenvatting Noot Tip Waarschuwing Belangrijk Oplossing Inleveren punten punt Hoofdstuk Inhoud Bijlage",
+    pt: "Teorema Lema Corolário Proposição Conjectura Definição Exemplo Exercício Observação Demonstração Figura Tabela Seção Resumo Resumo Nota Dica Aviso Importante Solução Entrega pontos ponto Capítulo Índice Apêndice",
   };
   const words = Object.entries(LANGUAGES).map(([lang, text]) => {
     const values = text.split(" ").map((word, i) => `--word-${WORDS[i]}: "${word}";`).join(" ");
@@ -74,15 +74,28 @@
 /* the words, in the language of the document (\`lang\`) */
 ${words}
 
-:where(body) { counter-reset: section subsection subsubsection theorem figure table equation exercise; }
+:where(body) { counter-reset: section subsection subsubsection theorem figure table equation exercise appendix; }
 /* counter-set and not counter-reset, which would make a new counter inside the one of the body: the h3 before
    the next h2 would go on with that one, and the numbers would be 1.1, 2.2, 3.3 */
 :where(main h2:not(.unnumbered)) { counter-increment: section; counter-set: subsection 0 subsubsection 0; }
+:where(main h2.appendix:not(.unnumbered)) { counter-increment: appendix; }
 :where(main h3:not(.unnumbered)) { counter-increment: subsection; counter-set: subsubsection 0; }
 :where(main h4:not(.unnumbered)) { counter-increment: subsubsection; }
+/* the number of the section that something is in, of the target of a reference, and of an entry of the table of
+   contents: an appendix has a letter */
+:where(body) {
+  --section: counter(section);
+  --target-section: target-counter(attr(href), section);
+  --entry-section: target-counter(attr(data-target), section);
+  --section-word: var(--word-section);
+}
+:where(section.appendix) { --section: counter(appendix, upper-alpha); }
+:where(a.xref-appendix) { --target-section: target-counter(attr(href), appendix, upper-alpha); --section-word: var(--word-appendix); }
+:where(.toc .appendix) { --entry-section: target-counter(attr(data-target), appendix, upper-alpha); }
 /* with the option \`chapter-numbers\` figures, tables, equations and theorems count within their chapter: Figure 2.1 */
 :where(body) { --chapter: ""; --target-chapter: ""; }
-:where(body.chapter-numbers) { --chapter: counter(section) "."; --target-chapter: target-counter(attr(href), section) "."; }
+:where(body.chapter-numbers), :where(body.chapter-numbers section.appendix) { --chapter: var(--section) "."; }
+:where(body.chapter-numbers), :where(body.chapter-numbers a.xref-appendix) { --target-chapter: var(--target-section) "."; }
 :where(body.chapter-numbers main h2:not(.unnumbered)) {
   counter-set: subsection 0 subsubsection 0 theorem 0 figure 0 table 0 equation 0;
 }
@@ -153,16 +166,16 @@ ${references}
 :where(a.xref-eq)::after { content: "(" var(--target-chapter) target-counter(attr(href), equation) ")"; }
 /* a section is referred to by its number if the page shows one (the option \`numbered\`; h2 to h4 without
    the class unnumbered), else by its title */
-:where(a.xref-sec)::after { content: var(--word-section) " " target-counter(attr(href), section); }
+:where(a.xref-sec)::after { content: var(--section-word) " " var(--target-section); }
 :where(a.xref-sec[class*="xref-level-"])::after {
-  content: var(--word-section) " " open-quote target-text(attr(href)) close-quote;
+  content: var(--section-word) " " open-quote target-text(attr(href)) close-quote;
 }
-:where(body.numbered a.xref-sec.xref-level-2:not(.xref-unnumbered))::after { content: var(--word-section) " " target-counter(attr(href), section); }
+:where(body.numbered a.xref-sec.xref-level-2:not(.xref-unnumbered))::after { content: var(--section-word) " " var(--target-section); }
 :where(body.numbered a.xref-sec.xref-level-3:not(.xref-unnumbered))::after {
-  content: var(--word-section) " " target-counter(attr(href), section) "." target-counter(attr(href), subsection);
+  content: var(--section-word) " " var(--target-section) "." target-counter(attr(href), subsection);
 }
 :where(body.numbered a.xref-sec.xref-level-4:not(.xref-unnumbered))::after {
-  content: var(--word-section) " " target-counter(attr(href), section) "." target-counter(attr(href), subsection) "."
+  content: var(--section-word) " " var(--target-section) "." target-counter(attr(href), subsection) "."
     target-counter(attr(href), subsubsection);
 }
 :where(a.xref-missing)::after { content: "??"; font-weight: bold; }
@@ -180,13 +193,13 @@ ${references}
 :where(.toc-entry)::before { display: inline-block; }
 :where(.toc-entry)::after { content: leader(". ") " " target-counter(attr(data-target), page); }
 :where(body.numbered .toc-2:not(.unnumbered)) > .toc-entry::before {
-  content: target-counter(attr(data-target), section); min-width: 1.6em;
+  content: var(--entry-section); min-width: 1.6em;
 }
 :where(body.numbered .toc-3:not(.unnumbered)) > .toc-entry::before {
-  content: target-counter(attr(data-target), section) "." target-counter(attr(data-target), subsection); min-width: 2.4em;
+  content: var(--entry-section) "." target-counter(attr(data-target), subsection); min-width: 2.4em;
 }
 :where(body.numbered .toc-4:not(.unnumbered)) > .toc-entry::before {
-  content: target-counter(attr(data-target), section) "." target-counter(attr(data-target), subsection) "."
+  content: var(--entry-section) "." target-counter(attr(data-target), subsection) "."
     target-counter(attr(data-target), subsubsection);
   min-width: 3.2em;
 }

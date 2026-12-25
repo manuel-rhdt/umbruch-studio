@@ -20,31 +20,36 @@
       "level": 2,
       "id": "background",
       "html": "Background",
-      "unnumbered": false
+      "unnumbered": false,
+      "appendix": false
     },
     {
       "level": 2,
       "id": "results",
       "html": "Results",
-      "unnumbered": false
+      "unnumbered": false,
+      "appendix": false
     },
     {
       "level": 3,
       "id": "milestones",
       "html": "Milestones",
-      "unnumbered": false
+      "unnumbered": false,
+      "appendix": false
     },
     {
       "level": 3,
       "id": "the-multivariate-case",
       "html": "The multivariate case",
-      "unnumbered": false
+      "unnumbered": false,
+      "appendix": false
     },
     {
       "level": 2,
       "id": "sec-next",
       "html": "Next quarter",
-      "unnumbered": false
+      "unnumbered": false,
+      "appendix": false
     }
   ],
   "errors": []

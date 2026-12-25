@@ -258,13 +258,13 @@ test("word spacing, justification and a font from the group change the layout", 
 });
 
 // The text of the pages as the engine laid it out, generated numbers and labels included
-async function textOf(source, templateId, styleValues = {}) {
+async function textOf(source, templateId, styleValues = {}, files = new Map()) {
   await renderer();
   const { CpuViewer } = await import(pathToFileURL(path.join(pkg, "umbruch_wasm.js")).href);
   require("../public/default-template.js");
   for (const name of ["letter", "article", "report", "book", "slides", "sheet"]) require(`../public/templates/${name}.js`);
   const { css, html: templateHtml } = globalThis.HELIUM_TEMPLATES.find(({ id }) => id === templateId);
-  const { html } = await require("../public/pipeline.js").build({ source, name: "t", template: css, templateHtml, styleValues });
+  const { html } = await require("../public/pipeline.js").build({ source, name: "t", template: css, templateHtml, styleValues, files }, { citationLoaders: require("../scripts/helium.js").citationLoaders });
   const viewer = new CpuViewer();
   const pages = viewer.load(html);
   const runs = Array.from({ length: pages }, (_, i) => viewer.text(i)).flat();
@@ -348,4 +348,44 @@ test("a book has a table of contents and numbers by chapter", needsWasm, async (
 test("the report has a table of contents if the option is on", needsWasm, async () => {
   assert.doesNotMatch(await textOf(CHAPTERS, "report"), /Contents/);
   assert.match(await textOf(CHAPTERS, "report", { contents: true }), /Contents Pre .*1 Aa .*1\.1 Bb/);
+});
+
+const APPENDICES = "---\ntitle: T\n---\n\n# Aa\n\nSee @sec-b, @sec-c, @eq-x, @thm-x, @sec-d.\n\n# Bb {.appendix #sec-b}\n\n# Cc {.appendix}\n\n## Sub {#sec-c}\n\n$$ x $$ {#eq-x}\n\n::: {.theorem #thm-x}\nX\n:::\n\n# Dd {#sec-d}\n";
+
+test("appendices have letters, in headings, references, numbers and the table of contents", needsWasm, async () => {
+  const book = await textOf(APPENDICES, "book");
+  assert.match(book, /Contents 1 Aa .*1 A Bb .*3 B Cc .*5 B\.1 Sub .*5 2 Dd .*7 /);
+  assert.match(book, /See Appendix A, Appendix B\.1, \(B\.1\), Theorem B\.1, Chapter 2\./);
+  assert.match(book, /Appendix B Cc B\.1 Sub/);
+  assert.match(book, /Chapter 2 Dd/);
+  const german = await textOf(APPENDICES.replace("title: T", "title: T\nlang: de"), "book");
+  assert.match(german, /See Anhang A, Anhang B\.1, /);
+  const report = await textOf(APPENDICES, "report", { contents: true });
+  assert.match(report, /A Bb .*B Cc .*B\.1 Sub .*2 Dd/);
+  assert.match(report, /See Appendix A, Appendix B\.1, \(1\), Theorem 1, Section 2\./);
+  assert.match(await textOf(APPENDICES, "article", { numbered: true }), /A\. Bb B\. Cc B\.1 Sub/);
+});
+
+const BIBLIOGRAPHY = new Map([["assets/r.bib", { contents: Buffer.from("@book{doe, author = {Doe, Jane}, title = {Reading}, year = {2024}}").toString("base64") }]]);
+const CITING = "---\ntitle: T\nbibliography: assets/r.bib\n---\n\n# Aa\n\nText [@doe].\n\n# Bb\n\nMore.\n\n";
+
+test("the heading of the bibliography has no number", needsWasm, async () => {
+  for (const id of ["default", "article", "report", "slides"]) {
+    const text = await textOf(CITING, id, { numbered: true }, BIBLIOGRAPHY);
+    assert.match(text, /2\.? Bb More\./, id);
+    assert.match(text, /[^\d.] References Doe, J|More\. References Doe, J/, id);
+    assert.doesNotMatch(text, /\d\.? References/, id);
+  }
+});
+
+test("a block with the id refs puts the bibliography before an appendix, with the author's heading", needsWasm, async () => {
+  const source = `${CITING}# Works {.unnumbered}\n\n::: {#refs}\n:::\n\n# Cc {.appendix}\n\nEnd.\n`;
+  for (const id of ["article", "report"]) {
+    const text = await textOf(source, id, { numbered: true }, BIBLIOGRAPHY);
+    assert.match(text, /More\..* Works Doe, J.* Reading.* A\.? Cc End\./, id);
+    assert.doesNotMatch(text, /References|\d\.? Works/, id);
+  }
+  const numbered = await textOf(source.replace(" {.unnumbered}", ""), "article", { numbered: true }, BIBLIOGRAPHY);
+  assert.match(numbered, /3\. Works Doe/, "it is an ordinary section, so it can have a number");
+  assert.match(await textOf(source, "book", {}, BIBLIOGRAPHY), /Contents 1 Aa .* 2 Bb .* Works .* A Cc .*Works Doe, J.*Appendix A Cc End\./);
 });

@@ -346,3 +346,20 @@ test("a note links the title, and a style without a bibliography has no links", 
   const none = await render("A [@doe].", { style: style("in-text", layout), references });
   assert.doesNotMatch(none.linked, /xref-cite/);
 });
+
+test("a block with the id refs is the place of the bibliography, without a heading, as in Pandoc", async () => {
+  const { html, linked, errors } = await render("See [@doe].\n\n# Works {.unnumbered}\n\n::: {#refs .small}\nBefore.\n:::\n\n# More {.appendix}\n\nText.\n\n::: {#refs}\n:::\n",
+    { fields: "title: T\nreference-section-title: Other\n" });
+  assert.deepEqual(errors, []);
+  assert.match(html, /<h2 [^>]*id="works">Works<\/h2>\n<div (?=[^>]*id="refs")(?=[^>]*class="small bibliography")(?=[^>]*role="doc-bibliography")[^>]*>\n<p>Before\.<\/p>\n<div class="csl-bib-body[^]*Über das Lesen[^]*<\/div>\n<\/div>\n<section class="appendix"/);
+  assert.equal(linked.match(/id="ref-doe"/g).length, 1, "a second block stays empty");
+  assert.doesNotMatch(html, /Other|References/);
+  assert.equal(html.match(/<div\b/g).length, html.match(/<\/div>/g).length);
+
+  const nested = (await render(":::: outer\n::: {#refs}\n:::\nAfter.\n::::\n\n[@doe]\n")).html;
+  assert.match(nested, /<div class="outer">\n<p class="head-only"><span class="head"><\/span><\/p>\n<div [^>]*id="refs"[^>]*>\n<div class="csl-bib-body[^]*<\/div>\n<\/div>\n<p>After\.<\/p>\n<\/div>/);
+
+  const uncited = (await render("Text.\n\n::: {#refs}\n:::\n")).html;
+  assert.match(uncited, /<div id="refs">\s*<\/div>/);
+  assert.match((await render("[@doe]\n")).html, /<h2 id="bibliography">References<\/h2>[^]*<\/section>\n<\/main>/, "without a block it is at the end");
+});

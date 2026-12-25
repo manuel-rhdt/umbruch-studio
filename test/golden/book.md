@@ -73,4 +73,20 @@ $$
 P(x, t) = \frac{1}{\sqrt{4\pi D t}}\, \exp\!\left( -\frac{x^2}{4 D t} \right).
 $$ {#eq-solution}
 
-Its variance is $2Dt = a^2 t / \tau$. With $N = t / \tau$ steps this is $N a^2$, in agreement with @thm-variance.
+Its variance is $2Dt = a^2 t / \tau$, as @sec-gauss shows. With $N = t / \tau$ steps this is $N a^2$, in agreement with @thm-variance.
+
+## The variance of a Gaussian {#sec-gauss .appendix}
+
+A chapter with the class *appendix* has a letter. For $\alpha > 0$,
+
+$$
+\int_{-\infty}^{\infty} e^{-\alpha x^2}\, dx = \sqrt{\frac{\pi}{\alpha}}.
+$$ {#eq-gauss}
+
+The derivative of @eq-gauss with respect to $\alpha$ is
+
+$$
+\int_{-\infty}^{\infty} x^2 e^{-\alpha x^2}\, dx = \frac{1}{2\alpha} \sqrt{\frac{\pi}{\alpha}},
+$$
+
+so that $\langle x^2 \rangle = 1 / (2\alpha)$. In @eq-solution, $\alpha = 1 / (4Dt)$, and therefore $\langle x^2 \rangle = 2Dt$.
