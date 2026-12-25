@@ -1,45 +1,40 @@
 // A letter in the layout of DIN 5008 (form B): the sender at the top, the recipient's address where the
-// window of a DL envelope is, fold marks. The sender is set in the Style sidebar; the recipient, date and
-// subject come from the front matter of the letter (see `example`).
+// window of a DL envelope is, fold marks. The sender, the recipient, the date
+// and the subject come from the front matter of the letter (see `example`).
 (function (root) {
   if (root.HELIUM_BLOCKS_CSS === undefined && typeof require === "function") require("./blocks.js");
   (root.HELIUM_TEMPLATES ??= []).push({
     id: "letter",
     name: "Letter (DIN 5008)",
-    description: "A letter for a window envelope. Its options hold the sender; the front matter holds the recipient, the date and the subject.",
+    description: "A letter for a window envelope, with the sender, the recipient, the date and the subject in the front matter.",
+    html: String.raw`$-- $name$ is a field of the front matter, $if(name)$ asks whether the document has it.
+<header>
+<div class="letterhead">
+<div class="name">$from.name$</div>
+<div class="contact">
+$for(from.address)$$from.address$<br>$endfor$
+$if(from.phone)$$from.phone$<br>$endif$
+$if(from.email)$$from.email$$endif$
+</div>
+</div>
+<div class="address">
+$if(from)$
+<div class="return">$from.name$$for(from.address)$ · $from.address$$endfor$</div>
+$endif$
+<div class="to">$for(to)$$to$$sep$<br>$endfor$</div>
+</div>
+$if(date)$
+<p class="date">$date$</p>
+$endif$
+$if(subject)$
+<p class="subject">$subject$</p>
+$endif$
+</header>
+<main>
+$body$
+</main>
+`,
     css: String.raw`/* @settings
-name: Sender
-id: sender
-settings:
-  - title: "The front matter of the letter holds the recipient (to), the place and date (date) and the subject (subject)."
-    type: info-text
-  - id: sender-name
-    title: Name
-    type: variable-text
-    quotes: true
-    default: Max Mustermann
-  - id: sender-street
-    title: Street
-    type: variable-text
-    quotes: true
-    default: Beispielweg 3
-  - id: sender-city
-    title: Postcode and city
-    type: variable-text
-    quotes: true
-    default: 10115 Berlin
-  - id: sender-contact
-    title: Phone, e-mail
-    type: variable-text
-    quotes: true
-    default: max@example.org
-  - id: return-address
-    title: Return address above the recipient
-    type: class-toggle
-    default: true
-*/
-
-/* @settings
 name: Text
 id: text
 settings:
@@ -103,6 +98,10 @@ settings:
         value: left
       - label: Justified
         value: justify
+  - id: return-address
+    title: Return address above the recipient
+    type: class-toggle
+    default: true
   - id: fold-marks
     title: Fold and punch marks
     type: class-toggle
@@ -125,41 +124,24 @@ body {
   color: #111111;
 }
 
+header { position: relative; }
 /* the letterhead takes 25 mm, so that the address field begins 45 mm from the top of the page: the
    name on the left, the address of the sender on the right */
-body::before {
-  display: block;
-  height: 25mm;
-  font-size: 16pt;
-  font-weight: bold;
-  line-height: 1.2;
-  color: var(--accent);
-  content: var(--sender-name);
-}
-/* the front matter: the recipient (to), the place and date (date), the subject (subject) */
-header {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-}
-/* the address of the sender, at the right of the letterhead: the text area is 165 mm wide and the
-   address field starts 5 mm left of it and 25 mm below its top */
-header .to::after {
+.letterhead { position: relative; height: 25mm; }
+.letterhead .name { font-size: 16pt; font-weight: bold; line-height: 1.2; color: var(--accent); }
+.letterhead .contact {
   position: absolute;
-  top: -25mm;
-  left: 90mm;
+  top: 0;
+  right: 0;
   width: 80mm;
   text-align: right;
-  white-space: pre-line;
   font-size: 9pt;
   line-height: 1.35;
   color: #444444;
-  content: var(--sender-street) "\a" var(--sender-city) "\a" var(--sender-contact);
 }
 
-/* the recipient, in the address field */
-header .to {
-  order: 1;
+/* the address field, 5 mm left of the text: the return address, and the recipient below it */
+.address {
   position: relative;
   margin: 0 0 0 -5mm;
   width: 85mm;
@@ -167,7 +149,7 @@ header .to {
   padding-top: 17.7mm;
   box-sizing: border-box;
 }
-body.return-address header .to::before {
+.return {
   position: absolute;
   top: 0;
   left: 0;
@@ -176,17 +158,18 @@ body.return-address header .to::before {
   border-bottom: 0.4pt solid #888888;
   font-size: 7pt;
   color: #555555;
-  content: var(--sender-name) " · " var(--sender-street) " · " var(--sender-city);
 }
-header .date { order: 2; margin: 8.46mm 0 0 0; text-align: right; }
-header .subject { order: 3; margin: 8.46mm 0 0 0; font-weight: bold; }
-header > * { order: 4; }
+body:not(.return-address) .return { display: none; }
+header .date { margin: 8.46mm 0 0 0; text-align: right; }
+header .subject { margin: 8.46mm 0 0 0; font-weight: bold; text-align: left; }
 main { margin-top: 8.46mm; }
 
 p { margin: 0 0 var(--letter-paragraph-spacing) 0; text-align: var(--align); }
 strong, b { font-weight: bold; }
 em, i { font-style: italic; }
 a { color: inherit; text-decoration: none; }
+/* an address that is written with | instead of as a list keeps its lines */
+header div > p { margin: 0; white-space: pre-line; text-align: inherit; }
 ul, ol { margin: 0 0 1em 0; }
 
 /* the name under the closing: room for the signature */
@@ -203,11 +186,11 @@ body.fold-marks::after {
   border-bottom: 0.4pt solid #999999;
   content: "";
 }
-/* the header begins 45 mm from the top and 25 mm from the left of the page */
+/* the header begins 20 mm from the top and 25 mm from the left of the page */
 body.fold-marks header::after {
   position: absolute;
   left: -20mm;
-  top: 103.5mm;
+  top: 128.5mm;
   width: 8mm;
   border-top: 0.4pt solid #999999;
   content: "";
@@ -216,19 +199,24 @@ body.fold-marks header::after {
 h1, h2, h3 { font-size: var(--size); font-weight: bold; margin: 1em 0 0.3em 0; }
 ` + root.HELIUM_BLOCKS_CSS,
     example: String.raw`---
-to: |
-  Erika Mustermann
-  Musterstraße 12
-  12345 Musterstadt
+from:
+  name: Max Mustermann
+  address:
+    - Beispielweg 3
+    - 10115 Berlin
+  email: max@example.org
+to:
+  - Erika Mustermann
+  - Musterstraße 12
+  - 12345 Musterstadt
 date: Berlin, 28 November 2026
 subject: Your enquiry of 14 November 2026
 ---
 
 Dear Ms Mustermann,
 
-thank you for your letter. This template follows DIN 5008: your name and address are set in the
-**Style** panel, and the recipient, the date and the subject in the front matter at the top of the
-text (the lines between the dashes).
+thank you for your letter. This template follows DIN 5008. The sender, the recipient, the date and
+the subject are the *front matter*, the lines between the dashes at the top of the text.
 
 The address sits where the window of a DL envelope is, and the marks on the left edge show where
 to fold the page.

@@ -25,9 +25,7 @@ const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"><rec
 
 const article = {
   "main.md": `---
-template: assets/shell/article.html
-defaults: assets/defaults.yaml
-css: [assets/print.css]
+lang: de
 title: A report on boxes
 author: [Ada Example, {name: Bo Example, affiliation: Institute of Boxes}]
 ---
@@ -38,24 +36,22 @@ author: [Ada Example, {name: Bo Example, affiliation: Institute of Boxes}]
 
 ![A box that is gone](assets/img/gone.png)
 `,
-  "assets/defaults.yaml": "lang: de\n",
-  "assets/shell/article.html": "<article class=\"report\">\n$header()$$footer()$<main>\n$body$</main>\n</article>\n",
-  "assets/shell/footer.html": "<footer>$pagetitle$ ($lang$)</footer>\n",
-  "assets/print.css": "@page { size: A5; }\narticle.report { background: url(img/box.svg); }\n",
+  "template.html": "<article class=\"report\">\n<h1 class=\"title\">$title$</h1>\n<p>$for(author)$$author.name$$sep$, $endfor$</p>\n<main>\n$body$</main>\n<footer>$title$ ($lang$)</footer>\n</article>\n",
+  "style.css": "@page { size: A5; }\narticle.report { background: url(assets/img/box.svg); }\n",
   "assets/img/box.svg": svg,
 };
 
-test("acceptance, files: a custom shell, a print style sheet and a subfolder image, in HTML and PDF; a missing file is flagged", async () => {
+test("acceptance, files: a template of its own and a subfolder image, in HTML and PDF; a missing file is flagged", async () => {
   const dir = workspace(article);
   const { messages, io } = collect();
   const html = path.join(dir, "out.html");
   const result = await run([dir, "-o", html], io);
   const text = fs.readFileSync(html, "utf8");
   assert.match(text, /<html lang="de">/);
-  assert.match(text, /<article class="report">\n<header>\n<h1 class="title">A report on boxes<\/h1>/);
-  assert.match(text, /<footer>A report on boxes \(de\)<\/footer>\n<main>/);
+  assert.match(text, /<article class="report">\n<h1 class="title">A report on boxes<\/h1>\n<p>Ada Example, Bo Example<\/p>\n<main>/);
+  assert.match(text, /<footer>A report on boxes \(de\)<\/footer>/);
   assert.match(text, /<img src="data:image\/svg\+xml;base64,/);
-  assert.match(text, /@page \{ size: A5; \}\narticle\.report \{ background: url\("data:image\/svg\+xml;base64,/);
+  assert.match(text, /@page \{ size: A5; \}\narticle\.report \{ background: url\(data:image\/svg\+xml;base64,/);
   assert.ok(text.indexOf("size: A5") > text.indexOf("<style>"), "the print sheet is in the document");
   assert.deepEqual(result.errors.length, 1, result.errors.join("\n"));
   assert.match(messages.join("\n"), /\[WARN markdown\] .*assets\/img\/gone\.png|image/i);

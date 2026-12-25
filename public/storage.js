@@ -11,31 +11,8 @@
   const PREFS_KEY = "helium-studio:prefs";
   const LEGACY_KEY = "helium-studio:markdown"; // document and preferences together; only read
 
-  const DOC_FIELDS = ["name", "source", "template", "templateId", "styleValues", "markdownPreprocessing", "completeHtml", "customCss", "githubProject", "assetEntries"];
+  const DOC_FIELDS = ["name", "source", "templateHtml", "template", "templateId", "styleValues", "markdownPreprocessing", "completeHtml", "customCss", "githubProject", "assetEntries"];
   const pick = (object, keys) => Object.fromEntries(keys.filter((k) => k in object).map((k) => [k, object[k]]));
-
-  // The unedited built-in templates shipped before this revision. An exact fingerprint lets a saved
-  // document receive the new defaults without overwriting a template the user has customized.
-  const OLD_TEMPLATES = {
-    default: { length: 14541, hash: "ae15ebffc50683ee" },
-    letter: { length: 12961, hash: "122804c959d2a85" },
-    article: { length: 13001, hash: "11f0d40ec8f75e81" },
-    report: { length: 14464, hash: "c5274f87317cb12f" },
-  };
-  function templateHash(text) {
-    let hash = 14695981039346656037n;
-    for (let i = 0; i < text.length; i++) {
-      hash = BigInt.asUintN(64, (hash ^ BigInt(text.charCodeAt(i))) * 1099511628211n);
-    }
-    return hash.toString(16);
-  }
-  function upgradeTemplate(doc, templates, oldTemplates = OLD_TEMPLATES) {
-    if (typeof doc.template !== "string") return undefined;
-    const old = oldTemplates[doc.templateId];
-    const next = templates.find((template) => template.id === doc.templateId);
-    if (old && next && doc.template.length === old.length && templateHash(doc.template) === old.hash) return next.css;
-    return doc.template;
-  }
 
   // `getStorage` may throw (storage disabled), as may every access
   function create(getStorage, tabId) {
@@ -101,5 +78,5 @@
     return { load, adopt, isDirty, isBehind, saveDoc, savePrefs };
   }
 
-  return { create, upgradeTemplate, templateHash, DOC_KEY, PREFS_KEY, LEGACY_KEY, DOC_FIELDS };
+  return { create, DOC_KEY, PREFS_KEY, LEGACY_KEY, DOC_FIELDS };
 });

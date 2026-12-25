@@ -22,8 +22,10 @@
       const title = document.createElement("h2");
       title.textContent = template.name;
       $("results").append(title);
-      const { html, meta } = HeliumMarkdown.renderDocument(template.example ?? window.HELIUM_EXAMPLE, {});
-      const fonts = await HeliumFonts.embed(HeliumStyles.buildDocument(html, template.css, {}, template.name, meta.lang || "en"));
+      const files = new Map((await HeliumAssets.fromTexts(template.files)).map((file) => [file.path, file]));
+      const { html } = await HeliumPipeline.build({ source: template.example ?? window.HELIUM_EXAMPLE, name: template.name,
+        templateHtml: template.html, template: template.css, styleValues: {}, files });
+      const fonts = await HeliumFonts.embed(html);
       const count = viewer.load(fonts.html);
       const pdf = await pdfjsLib.getDocument({ data: viewer.pdf() }).promise;
       if (pdf.numPages !== count) throw new Error(`${template.name}: ${count} pages in the preview, ${pdf.numPages} in the PDF`);

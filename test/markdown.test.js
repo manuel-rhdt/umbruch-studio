@@ -97,23 +97,28 @@ test("headings lists level, text and line, ignoring code blocks", () => {
   ]);
 });
 
-test("the front matter goes into <header>, the text into <main>", () => {
-  const doc = markdown.renderDocument("---\ntitle: T\nsubtitle: S\nauthor: Ada\ndate: 2026-11-28\nabstract: Short *abstract*.\n---\n\n## One\n\ntext\n");
+test("the front matter is data, and the text goes into <main>", () => {
+  const doc = markdown.renderDocument("---\ntitle: T\ndate: 2026-11-28\n---\n\n## One\n\ntext\n");
   assert.deepEqual(doc.errors, []);
-  assert.equal(doc.meta.title, "T");
-  assert.match(doc.html, /^<header>\n<h1 class="title">T<\/h1>\n<p class="subtitle">S<\/p>\n<div class="authors"><span class="author"><span class="name">Ada<\/span><\/span><\/div>\n<p class="date">2026-11-28<\/p>\n<div class="abstract">\n<p>Short <em>abstract<\/em>.<\/p>\n<\/div>\n<\/header>\n<main>\n<h2>One<\/h2>/);
-  assert.match(doc.html, /<p>text<\/p>\n<\/main>\n$/);
+  assert.deepEqual(doc.meta, { title: "T", date: "2026-11-28" });
+  assert.equal(doc.html, "<main>\n<h2>One</h2>\n<p>text</p>\n</main>\n");
 });
 
-test("authors with affiliations, other fields as divs, lang is not shown", () => {
-  const doc = markdown.renderDocument("---\nauthor:\n  - name: A\n    affiliation: U\n  - B\nto:\n  - Line 1\n  - Line 2\nlang: de\n---\nx\n");
-  assert.match(doc.html, /<span class="author"><span class="name">A<\/span><span class="affiliation">U<\/span><\/span>\n<span class="author"><span class="name">B<\/span><\/span>/);
-  assert.match(doc.html, /<div class="to">Line 1<br>\nLine 2<\/div>/);
-  assert.doesNotMatch(doc.html, /lang|>de</);
-  assert.equal(doc.meta.lang, "de");
+test("empty lines may come before the front matter", () => {
+  const { meta, body } = markdown.splitFrontMatter("\n  \n---\ntitle: T\n---\nText\n");
+  assert.equal(meta.title, "T");
+  assert.equal(body, "\n\n\n\n\nText\n");
+  assert.deepEqual(markdown.splitFrontMatter("\n---\n\nText\n\n---\n").meta, {});
 });
 
-test("without front matter there is no header; a bad one is reported and keeps line numbers", () => {
+test("a colon in a value is explained", () => {
+  const errors = (yaml) => markdown.splitFrontMatter(`\n---\nlang: de\n${yaml}\n---\n`).errors;
+  assert.deepEqual(errors("title: Gauss: a note"), ['front matter: bad indentation of a mapping entry (line 4): a value with a colon needs quotes, title: "Gauss: a note"']);
+  assert.doesNotMatch(errors("title: [a")[0], /quotes/);
+  assert.deepEqual(errors('title: "Gauss: a note"'), []);
+});
+
+test("bad front matter is reported and keeps line numbers", () => {
   assert.equal(markdown.renderDocument("Text\n\n# Later\n").html, "<main>\n<p>Text</p>\n<h1>Later</h1>\n</main>\n");
   assert.equal(markdown.renderDocument("").html, "<main>\n</main>\n");
   const bad = markdown.renderDocument("---\ntitle: [unclosed\n---\n# H\n");
@@ -145,8 +150,8 @@ test("cross-references know the kind of their target, and mark missing ones", ()
 });
 
 test("the abstract can refer to the text", () => {
-  const doc = markdown.renderDocument("---\nabstract: See @tbl-a.\n---\n::: {.table #tbl-a}\nCaption.\n:::\n");
-  assert.match(doc.html, /<div class="abstract">\n<p>See <a class="xref xref-tbl" href="#tbl-a">/);
+  const { abstract } = markdown.templateVariables(markdown.renderBody("---\nabstract: See @tbl-a.\n---\n::: {.table #tbl-a}\nCaption.\n:::\n"));
+  assert.match(abstract, /^See <a class="xref xref-tbl" href="#tbl-a">/);
 });
 
 test("labelled equations, with braces in the math", () => {
@@ -245,7 +250,8 @@ test("a link with text, or to an id without a known kind, stays an ordinary link
 });
 
 test("link-form cross-references work in the title block, in footnotes and in lists", () => {
-  const { html } = markdown.renderDocument("---\ntitle: T\nabstract: |\n  See [](#sec-a).\n---\n\n# A {#sec-a}\n\n- item [](#sec-a)[^n]\n\n[^n]: note [](#sec-a)\n");
+  const { abstract, body } = markdown.templateVariables(markdown.renderBody("---\ntitle: T\nabstract: |\n  See [](#sec-a).\n---\n\n# A {#sec-a}\n\n- item [](#sec-a)[^n]\n\n[^n]: note [](#sec-a)\n"));
+  const html = abstract + body;
   assert.equal((html.match(/class="xref xref-sec xref-level-1"/g) ?? []).length, 3);
   assert.doesNotMatch(html, /xref-missing/);
 });
@@ -271,7 +277,7 @@ test("front matter is YAML 1.2 core: a date stays the text that was written", ()
 });
 
 test("a macro holds for the formulas after its definition and in the title block", () => {
-  const { html, errors } = markdown.renderDocument(String.raw`---
+  const parts = markdown.renderBody(String.raw`---
 title: On $\RR$
 abstract: In $\RR$.
 ---
@@ -290,7 +296,9 @@ $$ \renewcommand{\RR}{\mathbf{Q}} \RR $$ {#eq-q}
 
 [^n]: Also in a note, $\RR$.
 `);
-  assert.deepEqual(errors, []);
+  const { title, abstract, body } = markdown.templateVariables(parts);
+  const html = title + abstract + body;
+  assert.deepEqual(parts.errors, []);
   assert.equal(html.match(/ℝ/g).length, 4);
   assert.match(html, /ℛ/);
   assert.match(html, /id="eq-q"><math[^>]*>(?:(?!<\/math>).)*𝐐/);

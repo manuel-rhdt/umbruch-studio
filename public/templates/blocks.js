@@ -138,11 +138,51 @@ ${references}
 :where(.underline) { text-decoration: underline; }
 :where(.mark) { background-color: #fff1a8; }
 
-/* the front matter (<header>) */
+/* the title block (<header>) */
 :where(header .authors) { margin: 0.4em 0; }
 :where(header .author) { display: inline-block; margin: 0 0.8em; }
 :where(header .author .affiliation, header .author .email) { display: block; font-size: 0.85em; }
 :where(header .abstract) { margin: 1em 0; }
-:where(header .abstract) > p:first-child::before { content: "Abstract. "; font-weight: bold; }
+/* the label runs into the first line, whether a paragraph follows or bare text */
+:where(header .abstract-title) { float: left; margin-right: 0.3em; font-weight: bold; }
+`;
+
+  // The template.html of a document with a title, an abstract and a text: default and article.
+  root.HELIUM_TITLE_BLOCK_HTML = String.raw`$-- The title block. $name$ is a field of the front matter, $if(name)$ asks whether the document has it.
+$if(title)$
+<header>
+<h1 class="title">$title$</h1>
+$if(subtitle)$
+<p class="subtitle">$subtitle$</p>
+$endif$
+$if(author)$
+<div class="authors">
+$for(author)$
+<span class="author">
+<span class="name">$author.name$</span>
+$if(author.affiliation)$
+<span class="affiliation">$author.affiliation$</span>
+$endif$
+$if(author.email)$
+<span class="email">$author.email$</span>
+$endif$
+</span>
+$endfor$
+</div>
+$endif$
+$if(date)$
+<p class="date">$date$</p>
+$endif$
+$if(abstract)$
+<div class="abstract">
+<div class="abstract-title">Abstract.</div>
+$abstract$
+</div>
+$endif$
+</header>
+$endif$
+<main>
+$body$
+</main>
 `;
 })(typeof self !== "undefined" ? self : globalThis);

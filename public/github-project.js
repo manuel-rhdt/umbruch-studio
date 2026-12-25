@@ -1,6 +1,6 @@
 import { commitFiles, listDirectory, readBlob, readFile, readHead } from "./github.js";
 
-export const projectFiles = ["main.md", "style.css", "settings.json"];
+export const projectFiles = ["main.md", "template.html", "style.css", "settings.json"];
 
 function projectPath(dir, name) {
   return dir ? `${dir}/${name}` : name;

@@ -1,4 +1,4 @@
-// The style sheet that new documents start with. It is a template: the `@settings` comments
+// The style sheet of the default template: the `@settings` comments
 // (the format of Obsidian's Style Settings plugin, see the README) declare the settings that the
 // Style sidebar shows, and the CSS uses them as custom properties (`var(--body-size)`) or, for
 // `class-select` and `class-toggle` settings, as classes on <body>.
@@ -250,7 +250,7 @@ blockquote {
 }
 math[display="block"] { margin-top: var(--paragraph-gap); margin-bottom: var(--paragraph-gap); }
 
-/* the front matter: title, subtitle, authors, date, abstract */
+/* the title block, see template.html */
 header { margin-bottom: 1.5em; }
 header .title { margin: 0 0 0.25em 0; line-height: 1.1; }
 header .subtitle { margin: 0 0 0.6em 0; font-size: calc(var(--body-size, 12pt) * 1.2); }
@@ -263,5 +263,5 @@ header .abstract {
 }
 ` + (root.HELIUM_BLOCKS_CSS ?? "");
   // first in the list of templates (public/templates/*.js add the others)
-  (root.HELIUM_TEMPLATES ??= []).unshift({ id: "default", name: "Default", description: "A plain document in one column, with options for every kind of text.", css: root.HELIUM_DEFAULT_TEMPLATE });
+  (root.HELIUM_TEMPLATES ??= []).unshift({ id: "default", name: "Default", description: "A plain document in one column, with options for every kind of text.", html: root.HELIUM_TITLE_BLOCK_HTML, css: root.HELIUM_DEFAULT_TEMPLATE });
 })(typeof self !== "undefined" ? self : globalThis);

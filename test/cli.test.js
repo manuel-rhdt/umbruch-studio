@@ -65,6 +65,16 @@ test("cli: settings.json chooses the template when there is no style.css, and st
   assert.equal(workspaceData.template, globalThis.HELIUM_TEMPLATES.find((t) => t.id === "letter").css);
   const custom = workspace({ "main.md": "Hello\n", "style.css": "body { color: red; }", "settings.json": JSON.stringify(letter) });
   assert.equal((await readWorkspace(custom)).template, "body { color: red; }");
+  assert.equal((await readWorkspace(custom)).templateHtml, globalThis.HELIUM_TEMPLATES.find((t) => t.id === "letter").html);
+});
+
+test("cli: template.html is used, and fields that it does not use are noted", async () => {
+  const dir = workspace({ "main.md": "---\ntitle: T\nsubtitel: S\n---\nx\n", "template.html": "<h1>$title$</h1>$subtitle$<main>$body$</main>\n" });
+  const messages = [];
+  const result = await run([dir, "-o", path.join(dir, "out.html")], { stderr: { write: (text) => messages.push(text) } });
+  assert.match(fs.readFileSync(path.join(dir, "out.html"), "utf8"), /<h1>T<\/h1><main>/);
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual(messages, ["[NOTE] front matter: the template does not use subtitel (subtitle?)\n"]);
 });
 
 test("cli: a folder without main.md, a bad option and a bad output name are errors", async () => {

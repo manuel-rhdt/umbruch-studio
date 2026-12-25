@@ -1,10 +1,11 @@
 // The whole pipeline from a workspace to the HTML document that umbruch renders, the same function in the
 // page and in the command line (scripts/helium.js):
 //
-//   { source, template, styleValues, files }  ->  { html, css, errors }
+//   { source, templateHtml, template, styleValues, files }  ->  { html, css, errors }
 //
 //   source        the Markdown of main.md, with its front matter
-//   template      the style sheet (style.css) with its @settings
+//   templateHtml  the HTML of the template (template.html): what goes into <body>, see template.js
+//   template      the style sheet of the template (style.css) with its @settings
 //   customCss     the custom CSS, applied after the template
 //   styleValues   the values chosen for those settings
 //   files         the workspace files as a Map from path (`assets/refs.bib`) to { contents }, the file
@@ -33,69 +34,21 @@
     if (file) return new TextDecoder("utf-8", { fatal: true }).decode(assets.decode(file.contents));
   };
 
-  // The shell: the HTML around the text. `template: assets/shell.html` in the front matter names a template
-  // (template.js) that is given the variables of markdown.templateVariables; its partials are the other
-  // `.html` files of its folder, and `header` (the title block) is built in unless the folder has a
-  // `header.html`. Without `template`, or when it cannot be used (reported in `errors`), the default shell.
-  function shell(parts, meta, files, errors) {
-    if (meta.template == null) return markdown.assemble(parts);
-    const path = typeof meta.template === "string" ? meta.template.replace(/^\.\//, "") : "";
-    const read = textReader(files);
-    let text;
+  // The content of <body>: the template with the fields of the front matter and the text (`$body$`). A template that
+  // cannot be used is reported in `errors`, and the text stands alone.
+  function fillTemplate(templateHtml, variables, errors) {
+    const alone = `<main>\n${variables.body}</main>\n`;
+    if (templateHtml == null) return alone;
     try {
-      text = assets.validPath(path) ? read(path) : undefined;
-    } catch {
-      errors.push(`template: ${path} is not valid UTF-8 text; using the default shell`);
-      return markdown.assemble(parts);
-    }
-    if (text === undefined) {
-      errors.push(`template: ${path || String(meta.template)} not found (a file under assets/); using the default shell`);
-      return markdown.assemble(parts);
-    }
-    const folder = path.slice(0, path.lastIndexOf("/") + 1);
-    const partial = (name) => {
-      const file = `${folder}${name}.html`;
-      const found = assets.validPath(file) ? read(file) : undefined;
-      if (found !== undefined) return { text: found, name: file };
-      if (name === "header") return { html: markdown.headerHtml(parts) };
-    };
-    try {
-      return templates.render(text, markdown.templateVariables(parts), { name: path, partial });
+      if (!templates.variables(templateHtml, "template.html").some(({ name }) => name === "body")) {
+        errors.push("template.html does not place the text: it has no $body$");
+        return alone;
+      }
+      return templates.render(templateHtml, variables, { name: "template.html" });
     } catch (error) {
-      errors.push(`template: ${error.message}; using the default shell`);
-      return markdown.assemble(parts);
+      errors.push(error.message);
+      return alone;
     }
-  }
-
-  // `defaults: assets/defaults.yaml` (or a list of files, the first one winning) names YAML files of fields that
-  // stand beneath the front matter: a field of the document replaces the field of the same name as a whole.
-  // They are read before anything else, since they may name the bibliography, the style or the template.
-  function applyDefaults(frontMatter, files) {
-    const { meta, errors } = frontMatter;
-    if (meta.defaults == null) return;
-    const read = textReader(files);
-    const names = Array.isArray(meta.defaults) ? meta.defaults : [meta.defaults];
-    frontMatter.defaultsUsed = names.map(cleanPath).filter(Boolean);
-    const merged = {};
-    for (const entry of [...names].reverse()) {
-      const path = typeof entry === "string" ? entry.replace(/^\.\//, "") : "";
-      let text;
-      try {
-        text = assets.validPath(path) ? read(path) : undefined;
-      } catch {
-        errors.push(`defaults: ${path} is not valid UTF-8 text`);
-        continue;
-      }
-      if (text === undefined) {
-        errors.push(`defaults: ${path || String(entry)} not found (a file under assets/)`);
-        continue;
-      }
-      const parsed = markdown.parseYamlMap(text, path);
-      errors.push(...parsed.errors);
-      delete parsed.meta.defaults; // no nesting
-      Object.assign(merged, parsed.meta);
-    }
-    frontMatter.meta = { ...merged, ...meta };
   }
 
   const dedupe = (references) => {
@@ -106,68 +59,48 @@
   const cleanPath = (entry) => (typeof entry === "string" ? entry.replace(/^\.\//, "") : "");
   const LOCAL = (src) => !/^(?:[a-z][a-z\d+.-]*:|\/\/|#)/i.test(src);
 
-  // `css: [assets/print.css]`: the style sheets of the document, appended after the base style sheet in order.
-  // A relative `url(...)` of a sheet is read from the folder of that sheet and embedded when it is an image
-  // of the workspace (the renderer takes no other files, see "Later" in docs/pipeline.md).
-  function documentCss(meta, files, errors, references, imageUrl) {
-    const read = textReader(files);
-    let css = "";
-    for (const entry of listOf(meta.css)) {
-      const path = cleanPath(entry);
-      let text;
+  // The template and the custom CSS can name images of the workspace, by their path in the project
+  // (`<img src="assets/logo.svg">`, `url(assets/logo.svg)`). `name` is the file in an error.
+  function withImages(text, pattern, name, { files, errors, references, imageUrl }) {
+    return String(text).replace(pattern, (whole, before, src, after) => {
+      let path = src;
       try {
-        text = assets.validPath(path) ? read(path) : undefined;
+        path = decodeURIComponent(src).replace(/^\.\//, "");
       } catch {
-        errors.push(`css: ${path} is not valid UTF-8 text`);
-        continue;
+        // keep the text as written
       }
-      references.push({ path: path || String(entry), kind: "css", found: text !== undefined });
-      if (text === undefined) {
-        errors.push(`css: ${path || String(entry)} not found (a file under assets/)`);
-        continue;
-      }
-      const folder = path.slice(0, path.lastIndexOf("/") + 1);
-      text = text.replace(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^)"'\s]*))\s*\)/g, (whole, a, b, c) => {
-        const src = (a ?? b ?? c ?? "").trim();
-        if (!src || !LOCAL(src)) return whole;
-        let target;
-        try {
-          target = new URL(src, `http://x/${folder}`).pathname.slice(1);
-          target = decodeURIComponent(target);
-        } catch {
-          return whole;
-        }
-        const data = imageUrl(target);
-        references.push({ path: target, kind: "css url", found: files.has(target) });
-        if (!files.has(target)) errors.push(`${path}: ${src} not found`);
-        return data ? `url("${data}")` : whole;
-      });
-      css += `\n/* ${path} */\n${text}\n`;
-    }
-    return css;
+      const found = files.has(path);
+      references.push({ path, kind: name, found });
+      if (!found) errors.push(`${name}: ${path} not found`);
+      const url = imageUrl(src);
+      return url ? `${before}${url}${after}` : whole;
+    });
   }
+  const CSS_URL = /(url\(\s*["']?)((?:\.\/)?assets\/[^"')\s]+)(["']?\s*\))/g;
+  const HTML_SRC = /(<img\b[^>]*?\ssrc=")((?:\.\/)?assets\/[^"$]+)(")/g;
 
   // `options.stylesheetHref` links the style sheet instead of embedding it (the HTML export),
   // `options.linkFiles` links the images of the workspace instead of embedding them (the same),
   // `options.sourceLines` marks the blocks with their source lines (the GPU preview), and
   // `options.citationLoaders` replaces how citeproc-js, BibTeX and the CSL files are loaded (Node).
   // The problems of the document (front matter that is not valid YAML, citations) are returned as `errors`.
-  async function build({ source, name, template, styleValues, markdownPreprocessing = true, completeHtml = !markdownPreprocessing, customCss = "", files = new Map() }, options = {}) {
-    if (!markdownPreprocessing) {
-      if (completeHtml) return { html: source, css: "", errors: [], references: [] };
-      const output = styles.documentParts(`<main>
-${source}
-</main>
-`, template, { ...styleValues },
-        name, "en", options.stylesheetHref, customCss);
-      return { ...output, errors: [], references: [] };
-    }
+  async function build({ source, name, template, templateHtml, styleValues, markdownPreprocessing = true, completeHtml = !markdownPreprocessing, customCss = "", files = new Map() }, options = {}) {
+    if (!markdownPreprocessing && completeHtml) return { html: source, css: "", errors: [], references: [] };
     const imageUrl = (src) => {
       const url = assets.imageUrl(src, files);
       return url && options.linkFiles ? assets.href(decodeURIComponent(src).replace(/^\.\//, "")) : url;
     };
+    const errors = [];
+    const references = []; // every workspace file the document refers to, for the Files sidebar: { path, kind, found }
+    const finish = (variables, title, lang) => {
+      const context = { files, errors, references, imageUrl };
+      const html = fillTemplate(templateHtml == null ? templateHtml : withImages(templateHtml, HTML_SRC, "template.html", context), variables, errors);
+      const output = styles.documentParts(html, withImages(template, CSS_URL, "style.css", context), { ...styleValues }, title, lang,
+        options.stylesheetHref, `\n${withImages(customCss, CSS_URL, "custom.css", context)}`);
+      return { ...output, errors, references: dedupe(references) };
+    };
+    if (!markdownPreprocessing) return finish({ body: `${source}\n` }, name, "en");
     const frontMatter = markdown.splitFrontMatter(source);
-    applyDefaults(frontMatter, files);
     let citations;
     if (Object.hasOwn(frontMatter.meta, "bibliography")) {
       try {
@@ -176,8 +109,6 @@ ${source}
         frontMatter.errors.push(`citations: ${error.message}`);
       }
     }
-    // every workspace file the document refers to, for the Files sidebar: { path, kind, found }
-    const references = [];
     const parts = markdown.renderBody(source, {
       frontMatter,
       citations,
@@ -197,22 +128,17 @@ ${source}
       },
     });
     const { meta } = parts.model;
-    const errors = [...parts.errors];
-    const html = shell(parts, meta, files, errors);
-    const extraCss = documentCss(meta, files, errors, references, imageUrl) + "\n" + customCss;
-    for (const [kind, entries] of [["template", listOf(meta.template)], ["defaults", listOf(frontMatter.defaultsUsed)],
-      ["bibliography", listOf(meta.bibliography)], ["csl", listOf(meta.csl)]]) {
-      for (const entry of entries) {
+    errors.push(...parts.errors);
+    for (const kind of ["bibliography", "csl"]) {
+      for (const entry of listOf(meta[kind])) {
         const path = cleanPath(entry);
         if (path) references.push({ path, kind, found: files.has(path) });
       }
     }
     const lang = typeof meta.lang === "string" && /^[A-Za-z]{2,3}(-[A-Za-z0-9]+)*$/.test(meta.lang) ? meta.lang : "en";
-    const output = styles.documentParts(html, template, { ...styleValues }, documentTitle(meta, source, name), lang, options.stylesheetHref, extraCss);
-    const unique = dedupe(references);
-    for (const { path, kind, found } of unique) if (kind === "image" && !found) errors.push(`image: ${path} not found`);
-    return { ...output, errors, references: unique };
+    for (const path of new Set(references.filter(({ kind, found }) => kind === "image" && !found).map(({ path }) => path))) errors.push(`image: ${path} not found`);
+    return finish(markdown.templateVariables(parts), documentTitle(meta, source, name), lang);
   }
 
-  return { build, documentTitle };
+  return { build, documentTitle, fillTemplate };
 });

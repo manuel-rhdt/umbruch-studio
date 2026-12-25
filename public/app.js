@@ -25,12 +25,19 @@
   // a first visit opens the example of the article template, with its files
   const firstVisit = typeof saved.source !== "string" && typeof saved.template !== "string" && !saved.assetEntries?.length;
   const welcome = window.HELIUM_TEMPLATES.find((t) => t.id === "article");
-  if (firstVisit) Object.assign(saved, { source: welcome.example, template: welcome.css, templateId: welcome.id });
+  if (firstVisit) Object.assign(saved, { source: welcome.example, templateId: welcome.id });
+  // a document without the HTML of its template (a new one, or one of an older version) gets the built-in template
+  if (typeof saved.templateHtml !== "string" || typeof saved.template !== "string") {
+    const builtIn = window.HELIUM_TEMPLATES.find((t) => t.id === saved.templateId) ?? window.HELIUM_TEMPLATES[0];
+    Object.assign(saved, { templateId: builtIn.id, templateHtml: builtIn.html, template: builtIn.css });
+  }
   const state = {
     name: saved.name || "Untitled Document",
     source: typeof saved.source === "string" ? saved.source : window.HELIUM_EXAMPLE,
-    // the style sheet with its @settings (see styles.js), and the values chosen for those settings
-    template: HeliumStorage.upgradeTemplate(saved, window.HELIUM_TEMPLATES) ?? window.HELIUM_DEFAULT_TEMPLATE,
+    // the document's copy of its template: the HTML (see template.js) and the style sheet with its @settings (see
+    // styles.js), and the values chosen for those settings
+    templateHtml: saved.templateHtml,
+    template: saved.template,
     templateId: window.HELIUM_TEMPLATES.some((t) => t.id === saved.templateId) ? saved.templateId : "default",
     markdownPreprocessing: saved.markdownPreprocessing ?? true,
     completeHtml: saved.completeHtml ?? (saved.markdownPreprocessing === false),
@@ -46,10 +53,6 @@
     ...(saved.githubProject && { githubProject: saved.githubProject }),
     ...(Array.isArray(saved.assetEntries) && { assetEntries: saved.assetEntries }),
   };
-  // styles that were made in the sidebar of older versions become custom CSS
-  const convertStyles = (doc) => HeliumLegacyStyles.convert(doc, window.HELIUM_TEMPLATES.map((t) => t.css));
-  Object.assign(state, convertStyles(state));
-  state.template = HeliumStorage.upgradeTemplate(state, window.HELIUM_TEMPLATES);
   store.adopt(state);
   const assetStorage = HeliumAssets.create(window.indexedDB);
   let workspaceAssets = new Map();
@@ -200,20 +203,22 @@
   applyEditorFont();
   const markdownDoc = editor.getDoc();
   const cssDoc = plainEditor ? HeliumPlainEditor.Doc(state.template) : CodeMirror.Doc(state.template, "css");
+  const templateDoc = plainEditor ? HeliumPlainEditor.Doc(state.templateHtml) : CodeMirror.Doc(state.templateHtml, "htmlmixed");
   const customCssDoc = plainEditor ? HeliumPlainEditor.Doc(state.customCss) : CodeMirror.Doc(state.customCss, "css");
   const htmlDoc = plainEditor ? HeliumPlainEditor.Doc("") : CodeMirror.Doc("", "htmlmixed");
   let sourceView = "markdown";
+  let templateFile = "html"; // the file that the view "template" shows
 
   // The shared HTML for export and layout, with diagnostics for the compile log (public/pipeline.js, which the
   // command line uses too). It takes a snapshot, so that an edit during the await cannot change it.
   function buildOutput(options = { sourceLines: true }) {
     return HeliumPipeline.build(
-      { source: markdownDoc.getValue(), name: state.name, template: state.template, styleValues: state.styleValues, markdownPreprocessing: state.markdownPreprocessing, completeHtml: state.completeHtml, customCss: state.customCss, files: new Map(workspaceAssets) },
+      { source: markdownDoc.getValue(), name: state.name, templateHtml: state.templateHtml, template: state.template, styleValues: state.styleValues, markdownPreprocessing: state.markdownPreprocessing, completeHtml: state.completeHtml, customCss: state.customCss, files: new Map(workspaceAssets) },
       options,
     );
   }
 
-  // the files the document refers to that the workspace does not have (an image, the bibliography, a style, a template)
+  // the files the document refers to that the workspace does not have (an image, the bibliography, a citation style)
   function showMissingFiles(references) {
     const missing = references.filter(({ found }) => !found);
     const list = $("workspace-missing");
@@ -249,6 +254,14 @@
   markdownDoc.on("change", () => {
     state.source = markdownDoc.getValue();
     updateOutline();
+    showFrontMatter();
+    contentChanged();
+  });
+
+  templateDoc.on("change", () => {
+    state.templateHtml = templateDoc.getValue();
+    showTemplate();
+    showFrontMatter();
     contentChanged();
   });
 
@@ -270,8 +283,9 @@
     inputFormat.value = state.markdownPreprocessing ? "markdown" : direct ? "complete" : "fragment";
     if (sourceView === "markdown") editor.setOption("mode", state.markdownPreprocessing ? "helium-markdown" : "htmlmixed");
     $("template-controls").hidden = direct;
-    document.querySelector('[data-source="custom-css"]').disabled = direct;
-    if (direct && sourceView === "custom-css") setSourceView("markdown");
+    for (const view of ["template", "custom-css"]) document.querySelector(`[data-source="${view}"]`).disabled = direct;
+    if (direct && ["template", "custom-css"].includes(sourceView)) setSourceView("markdown");
+    $("front-matter").hidden = !state.markdownPreprocessing;
     $("input-description").hidden = !direct;
   }
   updateInputControls();
@@ -280,6 +294,7 @@
     state.completeHtml = inputFormat.value === "complete";
     updateInputControls();
     updateOutline();
+    showFrontMatter();
     contentChanged();
   };
 
@@ -296,23 +311,29 @@
 
   function setSourceView(view) {
     sourceView = view;
-    for (const b of document.querySelectorAll(".source-switch button")) {
-      b.classList.toggle("active", b.dataset.source === view);
-    }
+    for (const b of document.querySelectorAll("[data-source]")) b.classList.toggle("active", b.dataset.source === view);
+    for (const b of document.querySelectorAll("[data-template-file]")) b.classList.toggle("active", b.dataset.templateFile === templateFile);
+    $("template-files").hidden = view !== "template";
     const isHtml = view === "html";
-    $("source-tab").textContent = { markdown: "main.md", "custom-css": "Custom CSS", html: "document.html" }[view];
+    $("source-tab").textContent = { markdown: "main.md", template: templateFile === "html" ? "template.html" : "style.css", "custom-css": "custom.css", html: "document.html" }[view];
     $("source-hint").textContent = isHtml
       ? "Read-only"
       : view === "custom-css"
           ? "Applied after the template"
         : GITHUB_CLIENT_ID && state.githubProject ? "Ctrl/⌘ + S to save" : "";
     editor.setOption("readOnly", isHtml);
-    editor.swapDoc({ markdown: markdownDoc, "custom-css": customCssDoc, html: htmlDoc }[view]);
+    editor.swapDoc({ markdown: markdownDoc, template: templateFile === "html" ? templateDoc : cssDoc, "custom-css": customCssDoc, html: htmlDoc }[view]);
     if (view === "markdown") editor.setOption("mode", state.markdownPreprocessing ? "helium-markdown" : "htmlmixed");
     if (isHtml) refreshHtmlView();
     editor.refresh();
   }
-  for (const b of document.querySelectorAll(".source-switch button")) b.onclick = () => setSourceView(b.dataset.source);
+  for (const b of document.querySelectorAll("[data-source]")) b.onclick = () => setSourceView(b.dataset.source);
+  for (const b of document.querySelectorAll("[data-template-file]")) {
+    b.onclick = () => {
+      templateFile = b.dataset.templateFile;
+      setSourceView("template");
+    };
+  }
 
   document.addEventListener("keydown", (e) => {
     if (!e.defaultPrevented && (e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === "s" || e.key === "Enter")) {
@@ -324,6 +345,17 @@
 
   // ---------- sidebar ----------
 
+  // shows a place of the text in the editor
+  function goTo(line, ch = 0) {
+    if (sourceView !== "markdown") setSourceView("markdown");
+    if (narrow.matches) {
+      workspace.classList.remove("drawer-open"); // the drawer would cover the place
+      if (workspace.dataset.layout === "pdf") setLayout("editor");
+    } else editor.focus(); // (on a phone that would bring up the keyboard)
+    editor.setCursor({ line, ch });
+    editor.scrollIntoView({ line, ch }, 80);
+  }
+
   function updateOutline() {
     const list = $("outline");
     list.textContent = "";
@@ -333,17 +365,84 @@
       li.className = `level-${heading.level}`;
       li.textContent = heading.text;
       li.title = heading.text;
-      li.onclick = () => {
-        if (sourceView !== "markdown") setSourceView("markdown");
-        if (narrow.matches) workspace.classList.remove("drawer-open"); // the drawer would cover the heading
-        else editor.focus(); // (on a phone that would bring up the keyboard)
-        editor.setCursor({ line: heading.line, ch: 0 });
-        editor.scrollIntoView({ line: heading.line, ch: 0 }, 80);
-      };
+      li.onclick = () => goTo(heading.line);
       list.appendChild(li);
     }
     if (!list.children.length) list.innerHTML = '<li class="empty">No headings</li>';
   }
+
+  // The fields of the front matter that the template and the Studio know, whether the document has them, and those it
+  // has that nothing uses (see front-matter.js). The text stays the only place where they are edited.
+  let frontMatterKey = null;
+  function showFrontMatter() {
+    if (!state.markdownPreprocessing) return;
+    const source = markdownDoc.getValue();
+    const { fields, general, unused, errors } = HeliumFrontMatter.check(source, state.templateHtml);
+    const key = JSON.stringify([fields, general, unused, errors, state.templateId]);
+    if (key === frontMatterKey) return;
+    frontMatterKey = key;
+
+    const element = (tag, className, text) => Object.assign(document.createElement(tag), { className, textContent: text ?? "" });
+    const list = (title, rows) => {
+      if (!rows.length) return [];
+      const ul = element("ul", "field-list");
+      ul.setAttribute("aria-label", title);
+      ul.append(...rows);
+      return [ul];
+    };
+    const row = ({ name, set, needs = [] }) => {
+      const li = document.createElement("li");
+      const button = Object.assign(element("button", set ? "is-set" : ""), { type: "button" });
+      button.title = set ? `Go to ${name}` : `Add ${name} to the text`;
+      const note = set ? (needs.length ? `not shown without ${needs.join(", ")}` : "") : "Add";
+      button.append(element("code", "", name), element("small", "", note));
+      button.onclick = () => openField(name);
+      li.append(button);
+      return li;
+    };
+    const strange = ({ name, meant }) => {
+      const li = document.createElement("li");
+      const button = Object.assign(element("button", "is-unused"), { type: "button", title: `Go to ${name}` });
+      button.append(element("code", "", name), element("small", "", `not used by this template${meant ? `: ${meant}?` : ""}`));
+      button.onclick = () => openField(name.split(".")[0]);
+      li.append(button);
+      return li;
+    };
+    const more = element("details", "field-more");
+    more.open = general.some(({ set }) => set) || Boolean($("front-matter-fields").querySelector(".field-more")?.open);
+    more.append(element("summary", "", "Language and references"), ...list("Language and references", general.map(row)));
+    $("front-matter-fields").replaceChildren(
+      ...errors.map((message) => element("p", "template-error", message)),
+      ...list("Fields that nothing uses", unused.map(strange)),
+      ...list("Fields of the template", fields.map(row)),
+      more,
+    );
+  }
+
+  function openField(name) {
+    const source = markdownDoc.getValue();
+    const place = HeliumFrontMatter.locate(source).find((field) => field.name === name);
+    if (place) return goTo(place.line);
+    const { fields, general } = HeliumFrontMatter.check(source, state.templateHtml);
+    const bib = [...workspaceAssets.keys()].find((path) => /\.(bib|json)$/i.test(path));
+    const csl = [...workspaceAssets.keys()].find((path) => /\.csl$/i.test(path));
+    const file = { bibliography: bib, csl }[name];
+    const added = HeliumFrontMatter.add(source, name, {
+      order: [...fields, ...general].map((field) => field.name),
+      example: HeliumFrontMatter.GENERAL.includes(name) ? "" : exampleOf(state.templateId),
+      ...(file && { sample: `${name}: ${file}` }),
+    });
+    markdownDoc.setValue(added.source);
+    goTo(added.line, added.ch);
+  }
+  $("front-matter-help").onclick = () => openAbout("about-front-matter");
+  $("edit-template").onclick = () => {
+    if (narrow.matches) {
+      workspace.classList.remove("drawer-open");
+      if (workspace.dataset.layout === "pdf") setLayout("editor");
+    }
+    setSourceView("template");
+  };
 
   function setSideTab(tab) {
     state.sideTab = tab;
@@ -537,14 +636,14 @@
 
   // ---------- templates (public/default-template.js and public/templates/*.js) ----------
 
-  // Choosing one replaces the style sheet; the text and the custom CSS stay.
+  // Choosing one replaces the HTML and the style sheet; the text and the custom CSS stay.
   const templates = window.HELIUM_TEMPLATES;
   const exampleOf = (id) => templates.find((t) => t.id === id)?.example ?? window.HELIUM_EXAMPLE;
   const previewOf = (id) => `templates/previews/${id}.png`; // the first page of its example, see scripts/template-previews.js
   // a project from outside can have a template that was changed by hand
   // the files that the example of a template names (its figure, its bibliography), as workspace files
   const exampleFiles = (id) => HeliumAssets.fromTexts(templates.find((t) => t.id === id)?.files);
-  const templateIsEdited = () => !templates.some((t) => t.css === state.template);
+  const templateIsEdited = () => !templates.some((t) => t.css === state.template && t.html === state.templateHtml);
 
   function showTemplate() {
     const { id, name, description } = templates.find((t) => t.id === state.templateId);
@@ -555,10 +654,12 @@
 
   function chooseTemplate(next) {
     $("template-dialog").close();
-    if (next.css === state.template) return;
+    if (next.css === state.template && next.html === state.templateHtml) return;
     if (templateIsEdited() && !confirm(`Switch to “${next.name}”? The template of this document was modified, and the modified version is replaced.`)) return;
     state.templateId = next.id;
-    cssDoc.setValue(next.css); // updates state.template and the sidebar through the change handler
+    // these update the state and the sidebar through the change handlers
+    templateDoc.setValue(next.html);
+    cssDoc.setValue(next.css);
     persist();
   }
 
@@ -1163,12 +1264,8 @@
       state.completeHtml = changes.completeHtml ?? (changes.markdownPreprocessing === false);
       updateInputControls();
     }
-    if (changes.template !== undefined) {
-      const converted = convertStyles({ template: changes.template, customCss: changes.customCss ?? state.customCss, styleValues: state.styleValues });
-      changes = { ...changes, ...converted };
-      state.styleValues = converted.styleValues;
-      cssDoc.setValue(converted.template);
-    }
+    if (changes.templateHtml !== undefined) templateDoc.setValue(changes.templateHtml);
+    if (changes.template !== undefined) cssDoc.setValue(changes.template);
     if (changes.customCss !== undefined) customCssDoc.setValue(changes.customCss);
     if (changes.source !== undefined) markdownDoc.setValue(changes.source);
     rebuildStylePanel();
@@ -1331,8 +1428,8 @@
         if (!confirm(`Replace the current document and its files with the project in ${list[0].name}?`)) return;
         await assetReady;
         await setWorkspaceFiles(files, true);
-        const templateId = templates.some((t) => t.id === changes.templateId) ? changes.templateId : "default";
-        applyWorkspace({ customCss: "", styleValues: {}, template: templates.find((t) => t.id === templateId).css, ...changes, templateId });
+        const builtIn = templates.find((t) => t.id === changes.templateId) ?? templates[0];
+        applyWorkspace({ customCss: "", styleValues: {}, templateHtml: builtIn.html, template: builtIn.css, ...changes, templateId: builtIn.id });
         return;
       }
       const changes = HeliumWorkspace.parse(await Promise.all(list.map(async (f) => ({ name: f.name, text: await f.text() }))), { cssAsCustom: true });
@@ -1373,13 +1470,13 @@
   // ---------- about ----------
 
   const about = $("about-dialog");
-  for (const id of ["about-btn", "brand", "about-link"]) {
-    $(id).onclick = () => {
-      $("workspace").classList.remove("drawer-open");
-      about.showModal();
-      about.scrollTop = 0;
-    };
+  function openAbout(section) {
+    $("workspace").classList.remove("drawer-open");
+    about.showModal();
+    about.scrollTop = 0;
+    if (section) $(section).scrollIntoView();
   }
+  for (const id of ["about-btn", "brand", "about-link"]) $(id).onclick = () => openAbout();
   about.onclick = (event) => {
     if (event.target === about) about.close(); // the backdrop
   };
@@ -1692,6 +1789,7 @@
   buildStylePanel();
   setSideTab(state.sideTab);
   updateOutline();
+  showFrontMatter();
   compile();
   if (GITHUB_CLIENT_ID) {
     import("./github-storage.js").then(({ mountGitHubStorage }) => {
@@ -1709,12 +1807,12 @@
         async replaceDocument(files, name, assets) {
           await assetReady;
           const next = {
-            name, source: "", template: window.HELIUM_DEFAULT_TEMPLATE,
+            name, source: "", templateHtml: templates[0].html, template: templates[0].css,
             templateId: "default", styleValues: {}, markdownPreprocessing: true, completeHtml: false, customCss: "", ...HeliumWorkspace.parse(files),
           };
           const nextAssets = next.assets && !assets.length ? next.assets : assets;
           const untouched = !state.githubProject && state.name === "Untitled Document" &&
-            state.source === window.HELIUM_EXAMPLE && state.template === window.HELIUM_DEFAULT_TEMPLATE &&
+            state.source === window.HELIUM_EXAMPLE && state.templateId === "default" && !templateIsEdited() &&
             !Object.keys(state.styleValues).length && !state.assetEntries?.length;
           if ((state.assetEntries?.length ?? 0) === workspaceAssets.size &&
               HeliumWorkspace.serialize(next, nextAssets) === HeliumWorkspace.serialize(state, [...workspaceAssets.values()])) return true;

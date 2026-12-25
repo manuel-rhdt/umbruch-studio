@@ -17,15 +17,14 @@ for (const name of goldenNames()) {
   });
 }
 
-// the boundary: body_html and model are all that the title block and the shell need, and they survive
+// the boundary: body_html and model are all that the template needs, and they survive
 // being sent through JSON (as they will between a worker and the page)
-test("boundary: assemble(renderBody(x)) equals renderDocument(x) for the whole corpus", () => {
+test("boundary: the template variables are the same after JSON, for the whole corpus", () => {
   const markdown = require("../public/markdown.js");
   for (const name of goldenNames()) {
-    const source = fs.readFileSync(path.join(goldenDir, `${name}.md`), "utf8");
-    const parts = markdown.renderBody(source, {});
-    const sent = JSON.parse(JSON.stringify({ body_html: parts.body_html, model: parts.model }));
-    assert.equal(markdown.assemble(sent), markdown.renderDocument(source, {}).html, name);
+    const { body_html, model } = markdown.renderBody(fs.readFileSync(path.join(goldenDir, `${name}.md`), "utf8"), {});
+    const sent = JSON.parse(JSON.stringify({ body_html, model }));
+    assert.deepEqual(markdown.templateVariables(sent), markdown.templateVariables({ body_html, model }), name);
   }
 });
 
