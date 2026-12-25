@@ -142,7 +142,7 @@ test("the template and the custom CSS can use images of the workspace", async ()
 
 test("the built-in templates show a title block only when there is one", async () => {
   require("../public/default-template.js");
-  for (const name of ["letter", "article", "report", "slides"]) require(`../public/templates/${name}.js`);
+  for (const name of ["letter", "article", "report", "slides", "sheet"]) require(`../public/templates/${name}.js`);
   for (const { id, html: templateHtml } of globalThis.HELIUM_TEMPLATES.filter(({ id }) => id !== "letter")) {
     const plain = await run("Text\n", templateHtml);
     assert.match(plain.html, /<body>\n<main>\n<p>Text<\/p>\n\n<\/main>/, id);
@@ -150,7 +150,7 @@ test("the built-in templates show a title block only when there is one", async (
     for (const [name, text] of Object.entries({ title: "T", subtitle: "S", date: "D", name: "A", affiliation: "C" })) {
       assert.match(full.html, new RegExp(`class="${name}">${text}<`), `${id} ${name}`);
     }
-    if (id === "slides") assert.doesNotMatch(full.html, /Short\./, "a talk has no abstract");
+    if (["slides", "sheet"].includes(id)) assert.doesNotMatch(full.html, /Short\./, `${id} has no abstract`);
     else assert.match(full.html, /<div class="abstract-title"><\/div>\nShort\.\n<\/div>/, id);
     assert.deepEqual(full.errors, []);
   }

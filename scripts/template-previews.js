@@ -15,7 +15,7 @@ const WIDTH = 300; // pixels: the chooser shows them half as wide
 globalThis.window ??= globalThis;
 require(path.join(pub, "example.js"));
 require(path.join(pub, "default-template.js"));
-for (const file of ["letter", "article", "report", "slides"]) require(path.join(pub, "templates", `${file}.js`));
+for (const file of ["letter", "article", "report", "slides", "sheet"]) require(path.join(pub, "templates", `${file}.js`));
 const templates = globalThis.HELIUM_TEMPLATES.map(({ id, name, html, css, example = globalThis.HELIUM_EXAMPLE, files = {} }) => ({ id, name, html, css, example, files }));
 
 // what the pictures were made from, to notice when they are out of date

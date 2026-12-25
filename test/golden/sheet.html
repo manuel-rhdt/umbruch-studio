@@ -1,0 +1,45 @@
+<header>
+<p class="course">Classical Mechanics</p>
+<div class="authors">
+<span class="author">
+<span class="name">Your Name</span>
+</span>
+</div>
+<h1 class="title">Problem Sheet 3</h1>
+<p class="subtitle">Damped Oscillations</p>
+<p class="date">28 November 2026</p>
+<p class="due">5 December 2026, before the lecture</p>
+</header>
+<main>
+<p>The solutions are in this document, too: switch on <em>Show the solutions</em> in the <strong>Style</strong> panel.</p>
+<div class="exercise" id="exr-damped" title="The damped oscillator" points="4">
+<p><span class="head" title="The damped oscillator"></span>The displacement <math display="inline"><mrow><mi>x</mi><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>t</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow></mrow></math> of a damped oscillator obeys</p>
+<div class="equation" id="eq-motion"><math display="block" class="tml-display"><mrow><mover><mi>x</mi><mo stretchy="false" class="chr-sml wbk-sml-acc" style="math-depth:0;">¨</mo></mover><mo>+</mo><mn>2</mn><mi>γ</mi><mover><mi>x</mi><mo stretchy="false" class="chr-sml wbk-sml-acc" style="math-depth:0;">˙</mo></mover><mo>+</mo><msubsup><mi>ω</mi><mn>0</mn><mn>2</mn></msubsup><mi>x</mi><mo>=</mo><mn>0</mn><mo separator="true">,</mo><mspace width="2em"></mspace><mi>γ</mi><mo separator="true">,</mo><msub><mi>ω</mi><mn>0</mn></msub><mo>&gt;</mo><mn>0.</mn></mrow></math></div>
+<ol>
+<li>Show that <math display="inline"><mrow><mi>x</mi><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>t</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>=</mo><msup><mi>e</mi><mrow class="tml-sml-pad"><mi>λ</mi><mi>t</mi></mrow></msup></mrow></math> solves <a class="xref xref-eq" href="#eq-motion"><span class="xref-id">eq-motion</span></a> exactly if <math display="inline"><mrow><mi>λ</mi><mo>=</mo><mo form="prefix" stretchy="false">−</mo><mi>γ</mi><mo>±</mo><msqrt><mrow><msup><mi>γ</mi><mn>2</mn></msup><mo>−</mo><msubsup><mi>ω</mi><mn>0</mn><mn>2</mn></msubsup></mrow></msqrt></mrow></math>.</li>
+<li>Let <math display="inline"><mrow><mi>γ</mi><mo>&lt;</mo><msub><mi>ω</mi><mn>0</mn></msub></mrow></math>. Find the solution with <math display="inline"><mrow><mi>x</mi><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mn>0</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>=</mo><msub><mi>x</mi><mn>0</mn></msub></mrow></math> and <math display="inline"><mrow><mover><mi>x</mi><mo stretchy="false" class="chr-sml wbk-sml-acc" style="math-depth:0;">˙</mo></mover><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mn>0</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>=</mo><mn>0</mn></mrow></math>.</li>
+</ol>
+</div>
+<div class="solution">
+<p class="head-only"><span class="head"></span></p>
+<ol>
+<li>With <math display="inline"><mrow><mi>x</mi><mo>=</mo><msup><mi>e</mi><mrow class="tml-sml-pad"><mi>λ</mi><mi>t</mi></mrow></msup></mrow></math>, <a class="xref xref-eq" href="#eq-motion"><span class="xref-id">eq-motion</span></a> becomes <math display="inline"><mrow><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><msup><mi>λ</mi><mn>2</mn></msup><mo>+</mo><mn>2</mn><mi>γ</mi><mi>λ</mi><mo>+</mo><msubsup><mi>ω</mi><mn>0</mn><mn>2</mn></msubsup><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mspace width="0.1667em"></mspace><msup><mi>e</mi><mrow class="tml-sml-pad"><mi>λ</mi><mi>t</mi></mrow></msup><mo>=</mo><mn>0</mn></mrow></math>. The exponential is never zero, so the bracket is, and its roots are the given <math display="inline"><mi>λ</mi></math>.</li>
+<li>With <math display="inline"><mrow><mi>ω</mi><mo>=</mo><msqrt><mrow><msubsup><mi>ω</mi><mn>0</mn><mn>2</mn></msubsup><mo>−</mo><msup><mi>γ</mi><mn>2</mn></msup></mrow></msqrt></mrow></math> the real solutions are <math display="inline"><mrow><msup><mi>e</mi><mrow class="tml-sml-pad"><mo form="prefix" stretchy="false" lspace="0em" rspace="0em">−</mo><mi>γ</mi><mi>t</mi></mrow></msup><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>A</mi><mrow><mspace width="0.1667em"></mspace><mi>cos</mi><mo>⁡</mo><mspace width="0.1667em"></mspace></mrow><mi>ω</mi><mi>t</mi><mo>+</mo><mi>B</mi><mrow><mspace width="0.1667em"></mspace><mi>sin</mi><mo>⁡</mo><mspace width="0.1667em"></mspace></mrow><mi>ω</mi><mi>t</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow></mrow></math>. The initial conditions give <math display="inline"><mrow><mi>A</mi><mo>=</mo><msub><mi>x</mi><mn>0</mn></msub></mrow></math> and <math display="inline"><mrow><mi>B</mi><mo>=</mo><msub><mi>x</mi><mn>0</mn></msub><mi>γ</mi><mi>/</mi><mi>ω</mi></mrow></math>, thus<math display="block" class="tml-display"><mrow><mi>x</mi><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>t</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>=</mo><msub><mi>x</mi><mn>0</mn></msub><mspace width="0.1667em"></mspace><msup><mi>e</mi><mrow class="tml-sml-pad"><mo form="prefix" stretchy="false" lspace="0em" rspace="0em">−</mo><mi>γ</mi><mi>t</mi></mrow></msup><mrow><mo fence="true" form="prefix" stretchy="true">(</mo><mrow><mi>cos</mi><mo>⁡</mo><mspace width="0.1667em"></mspace></mrow><mi>ω</mi><mi>t</mi><mo>+</mo><mfrac><mi>γ</mi><mi>ω</mi></mfrac><mrow><mi>sin</mi><mo>⁡</mo><mspace width="0.1667em"></mspace></mrow><mi>ω</mi><mi>t</mi><mo fence="true" form="postfix" stretchy="true">)</mo></mrow><mi>.</mi></mrow></math>
+</li>
+</ol>
+</div>
+<div class="exercise" title="Loss of energy" points="2">
+<p><span class="head" title="Loss of energy"></span>Let <math display="inline"><mrow><mi>γ</mi><mo>≪</mo><msub><mi>ω</mi><mn>0</mn></msub></mrow></math> in <a class="xref xref-exr" href="#exr-damped"><span class="xref-id">exr-damped</span></a>. Which fraction of its energy does the oscillator lose in one period, to first order in <math display="inline"><mrow><mi>γ</mi><mi>/</mi><msub><mi>ω</mi><mn>0</mn></msub></mrow></math>?</p>
+</div>
+<div class="solution">
+<p><span class="head"></span>The energy goes with the square of the amplitude, so it falls as <math display="inline"><msup><mi>e</mi><mrow class="tml-sml-pad"><mo form="prefix" stretchy="false" lspace="0em" rspace="0em">−</mo><mn>2</mn><mi>γ</mi><mi>t</mi></mrow></msup></math>. In a period <math display="inline"><mrow><mi>T</mi><mo>≈</mo><mn>2</mn><mi>π</mi><mi>/</mi><msub><mi>ω</mi><mn>0</mn></msub></mrow></math> the fraction <math display="inline"><mrow><mn>1</mn><mo>−</mo><msup><mi>e</mi><mrow class="tml-sml-pad"><mo form="prefix" stretchy="false" lspace="0em" rspace="0em">−</mo><mn>2</mn><mi>γ</mi><mi>T</mi></mrow></msup><mo>≈</mo><mn>4</mn><mi>π</mi><mi>γ</mi><mi>/</mi><msub><mi>ω</mi><mn>0</mn></msub></mrow></math> is lost.</p>
+</div>
+<div class="exercise" title="Numerical solution" points="4">
+<p><span class="head" title="Numerical solution"></span>Complete the program, which solves <a class="xref xref-eq" href="#eq-motion"><span class="xref-id">eq-motion</span></a> step by step, and compare the result at <math display="inline"><mrow><mi>t</mi><mo>=</mo><mn>10</mn></mrow></math> with that of <a class="xref xref-exr" href="#exr-damped"><span class="xref-id">exr-damped</span></a>.</p>
+<div class="codeblock language-python"><div><span class="syntax-variable">gamma</span>, <span class="syntax-variable">omega0</span> <span class="syntax-operator">=</span> <span class="syntax-number">0.1</span>, <span class="syntax-number">1.0</span></div><div><span class="syntax-variable">x</span>, <span class="syntax-variable">v</span>, <span class="syntax-variable">dt</span> <span class="syntax-operator">=</span> <span class="syntax-number">1.0</span>, <span class="syntax-number">0.0</span>, <span class="syntax-number">0.001</span></div><div><span class="syntax-keyword">for</span> <span class="syntax-variable">step</span> <span class="syntax-keyword">in</span> <span class="syntax-builtin">range</span>(<span class="syntax-number">10_000</span>):</div><div>&#160;&#160;&#160;&#160;<span class="syntax-variable">v</span> <span class="syntax-operator">+=</span> <span class="syntax-operator">...</span></div><div>&#160;&#160;&#160;&#160;<span class="syntax-variable">x</span> <span class="syntax-operator">+=</span> <span class="syntax-variable">v</span> <span class="syntax-operator">*</span> <span class="syntax-variable">dt</span></div></div>
+</div>
+<div class="solution">
+<p><span class="head"></span>The missing term is the acceleration times the time step, <code>(-2 * gamma * v - omega0**2 * x) * dt</code>. The result agrees with the exact <math display="inline"><mrow><mi>x</mi><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mn>10</mn><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>≈</mo><mo form="prefix" stretchy="false">−</mo><mn>0.337</mn></mrow></math> up to an error of the order of the time step.</p>
+</div>
+
+</main>

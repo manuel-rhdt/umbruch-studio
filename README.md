@@ -138,7 +138,7 @@ Besides math, the Markdown follows [Pandoc](https://pandoc.org/MANUAL.html) and
 - definition lists
 
 The blocks styled by `templates/blocks.js`: `theorem`, `lemma`, `corollary`, `proposition`, `conjecture`,
-`definition`, `example`, `exercise` (numbered with one shared counter), `remark`, `proof` (with ∎), `figure`
+`definition`, `example`, `exercise` (numbered with one shared counter), `remark`, `proof` (with ∎), `solution`, `figure`
 (the last paragraph is the caption), `table` (the first paragraph is the caption), `note`, `tip`, `warning`,
 `important`, and the spans `smallcaps`, `underline`, `mark`. `:::: columns` with a `::: column` for each puts text side
 by side. Their labels are in English, German, French, Spanish,
@@ -352,6 +352,11 @@ the example of the current template.
   `## Part two {.section}` makes one with nothing but the heading, and what does not fit goes on to the next page. The
   pages are as small as those of LaTeX's beamer, so the font sizes are those of a text. There are no steps within a
   slide.
+
+- **Problem sheet**: numbered exercises, `::: {.exercise title="Pendulum" points=4}`, each with a `::: solution` that one
+  option shows or hides, so the sheet and its solutions are one document. The items of a list in an exercise are (a),
+  (b), ... The front matter holds the `title`, the `course`, the `author`, the `date` and the day it is `due`. The PDF
+  of a sheet without the solutions does not contain them, but **Project** and **HTML** in **Export** do.
 
 An option for the same thing has the same `id` in every template: `page-size`, `margin-top` (`-bottom`, `-left`,
 `-right`), `page-numbers`, `font`, `size`, `line-height`, `align`, `hyphenate`, `indent`, `paragraph-spacing`,

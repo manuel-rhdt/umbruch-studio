@@ -11,15 +11,15 @@
   // The words that the style sheet writes, as custom properties (--word-theorem), so that the custom CSS can
   // change them: `body { --word-figure: "Fig."; }`. Languages that are not here get the English words. The
   // mathematical ones follow the LaTeX packages cleveref, translator and babel.
-  const WORDS = "theorem lemma corollary proposition conjecture definition example exercise remark proof figure table section abstract summary note tip warning important".split(" ");
+  const WORDS = "theorem lemma corollary proposition conjecture definition example exercise remark proof figure table section abstract summary note tip warning important solution due points point".split(" ");
   const LANGUAGES = {
-    en: "Theorem Lemma Corollary Proposition Conjecture Definition Example Exercise Remark Proof Figure Table Section Abstract Summary Note Tip Warning Important",
-    de: "Satz Lemma Korollar Proposition Vermutung Definition Beispiel Aufgabe Bemerkung Beweis Abbildung Tabelle Abschnitt Zusammenfassung Zusammenfassung Hinweis Tipp Warnung Wichtig",
-    fr: "Théorème Lemme Corollaire Proposition Conjecture Définition Exemple Exercice Remarque Démonstration Figure Tableau Section Résumé Résumé Note Astuce Attention Important",
-    es: "Teorema Lema Corolario Proposición Conjetura Definición Ejemplo Ejercicio Observación Demostración Figura Tabla Sección Resumen Resumen Nota Consejo Advertencia Importante",
-    it: "Teorema Lemma Corollario Proposizione Congettura Definizione Esempio Esercizio Osservazione Dimostrazione Figura Tabella Sezione Sommario Sommario Nota Suggerimento Attenzione Importante",
-    nl: "Stelling Lemma Gevolg Propositie Vermoeden Definitie Voorbeeld Opgave Opmerking Bewijs Figuur Tabel Paragraaf Samenvatting Samenvatting Noot Tip Waarschuwing Belangrijk",
-    pt: "Teorema Lema Corolário Proposição Conjectura Definição Exemplo Exercício Observação Demonstração Figura Tabela Seção Resumo Resumo Nota Dica Aviso Importante",
+    en: "Theorem Lemma Corollary Proposition Conjecture Definition Example Exercise Remark Proof Figure Table Section Abstract Summary Note Tip Warning Important Solution Due points point",
+    de: "Satz Lemma Korollar Proposition Vermutung Definition Beispiel Aufgabe Bemerkung Beweis Abbildung Tabelle Abschnitt Zusammenfassung Zusammenfassung Hinweis Tipp Warnung Wichtig Lösung Abgabe Punkte Punkt",
+    fr: "Théorème Lemme Corollaire Proposition Conjecture Définition Exemple Exercice Remarque Démonstration Figure Tableau Section Résumé Résumé Note Astuce Attention Important Solution Échéance points point",
+    es: "Teorema Lema Corolario Proposición Conjetura Definición Ejemplo Ejercicio Observación Demostración Figura Tabla Sección Resumen Resumen Nota Consejo Advertencia Importante Solución Entrega puntos punto",
+    it: "Teorema Lemma Corollario Proposizione Congettura Definizione Esempio Esercizio Osservazione Dimostrazione Figura Tabella Sezione Sommario Sommario Nota Suggerimento Attenzione Importante Soluzione Consegna punti punto",
+    nl: "Stelling Lemma Gevolg Propositie Vermoeden Definitie Voorbeeld Opgave Opmerking Bewijs Figuur Tabel Paragraaf Samenvatting Samenvatting Noot Tip Waarschuwing Belangrijk Oplossing Inleveren punten punt",
+    pt: "Teorema Lema Corolário Proposição Conjectura Definição Exemplo Exercício Observação Demonstração Figura Tabela Seção Resumo Resumo Nota Dica Aviso Importante Solução Entrega pontos ponto",
   };
   const words = Object.entries(LANGUAGES).map(([lang, text]) => {
     const values = text.split(" ").map((word, i) => `--word-${WORDS[i]}: "${word}";`).join(" ");
@@ -74,7 +74,7 @@
 /* the words, in the language of the document (\`lang\`) */
 ${words}
 
-:where(body) { counter-reset: section subsection subsubsection theorem figure table equation; }
+:where(body) { counter-reset: section subsection subsubsection theorem figure table equation exercise; }
 /* counter-set and not counter-reset, which would make a new counter inside the one of the body: the h3 before
    the next h2 would go on with that one, and the numbers would be 1.1, 2.2, 3.3 */
 :where(main h2:not(.unnumbered)) { counter-increment: section; counter-set: subsection 0 subsubsection 0; }
@@ -84,7 +84,7 @@ ${words}
 /* Fenced divs start with an empty span.head, which carries the run-in label. */
 :where(.head) { font-weight: bold; font-style: normal; }
 :where(.head-only) { margin-bottom: 0.2em; }
-:where(.theorem, .lemma, .corollary, .proposition, .conjecture, .definition, .example, .exercise, .remark, .proof) {
+:where(.theorem, .lemma, .corollary, .proposition, .conjecture, .definition, .example, .exercise, .remark, .proof, .solution) {
   margin: 0.8em 0;
 }
 ${environments}
@@ -92,6 +92,9 @@ ${environments}
 :where(.proof) > :first-child > .head::before { content: var(--word-proof) ". "; }
 :where(.proof) > :first-child > .head[title]::before { content: var(--word-proof) " (" attr(title) "). "; }
 :where(.proof) > :first-child > .head { font-weight: normal; font-style: italic; }
+/* ::: solution, after its exercise */
+:where(.solution) > :first-child > .head::before { content: var(--word-solution) ". "; }
+:where(.solution) > :first-child > .head[title]::before { content: var(--word-solution) " (" attr(title) "). "; }
 :where(.proof) > p:last-child::after { content: "\\A0\\A0\\A0\\220E"; }
 
 /* ::: {.figure #fig-name}: the content, then the caption as the last paragraph.
