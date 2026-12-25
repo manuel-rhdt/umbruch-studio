@@ -217,7 +217,19 @@ links to doi.org, and a DOI with `<` or `>`, as in older Wiley articles, is enco
 in some styles the printed DOI.
 
 The bibliography is added at the end of the document, headed "References" (in the language of `lang`;
-`reference-section-title` changes it). The default is a simple author–date style (`public/csl/author-date.csl`).
+`reference-section-title` changes it). To put it elsewhere, for example before the appendices, write an empty block with
+the id `refs` there. As in Pandoc, it then has only the heading that you write:
+
+```markdown
+# References {.unnumbered}
+
+::: {#refs}
+:::
+
+# Derivation {.appendix}
+```
+
+The default is a simple author–date style (`public/csl/author-date.csl`).
 For a journal's or publisher's style, add an independent `.csl` file from the
 [CSL style repository](https://www.zotero.org/styles) to **Files** and set `csl: assets/your-style.csl`. Set
 `lang` to a language tag such as `fr-CA`, `cy` or `pt-BR` for localized terms; a style's `default-locale`

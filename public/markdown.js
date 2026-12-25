@@ -10,6 +10,7 @@
 //   [text]{.smallcaps}          bracketed spans
 //   $$ x $$ {#eq-x}             a labelled equation: <div class="equation" id="eq-x">
 //   # Heading                   a section like ##, if the title is in the front matter (see sectionLevels)
+//   ::: {#refs}                 the place of the bibliography (see placeBibliography)
 //   ## Heading {.appendix}      an appendix, which has a letter (see appendices)
 //   @thm-x                      a cross-reference to the element with that id (see xrefs below)
 //   text[^1] / [^1]: note       native paged-media footnotes
@@ -500,13 +501,15 @@
     return [...missing];
   }
 
+  const isRefs = (token) => token.type === "container_div_open" && token.attrGet("id") === "refs";
+
   // A fenced div starts with an empty <span class="head"> in its first paragraph (with the div's title),
   // which style sheets use for run-in labels: `.theorem .head::before { content: "Theorem " counter(...) }`.
   // (attr() only reads the element's own attributes, so the label cannot be made from the div.)
   function divHeads(state) {
     const tokens = state.tokens;
     for (let i = tokens.length - 1; i >= 0; i--) {
-      if (tokens[i].type !== "container_div_open") continue;
+      if (tokens[i].type !== "container_div_open" || isRefs(tokens[i])) continue; // the bibliography has no label
       const title = tokens[i].attrGet("title");
       const span = `<span class="head"${title != null ? ` title="${escapeHtml(title)}"` : ""}></span>`;
       const next = tokens[i + 1];
@@ -744,7 +747,7 @@
   //              cross-references to nothing, formulas with errors)
   // `options.frontMatter` is a splitFrontMatter() result made earlier (the page needs the front matter to
   // prepare the citations, see citations.js), and `options.citations` the prepared citations.
-  // The bibliography is the last element of body_html.
+  // The bibliography is in the block `::: {#refs}`, or else the last element of body_html.
   // Everything after it (the template and its style sheet) takes only these three.
   // `options.sourceLines` marks the blocks with the lines they came from (see `source_lines`).
   function renderBody(source, options = {}) {
@@ -765,11 +768,12 @@
     const references = env.citations && formatCitations(abstractTokens ? [...abstractTokens, ...tokens] : tokens, env);
     env.macros = macroSet();
     env.mathErrors = new Set();
+    const placed = placeBibliography(tokens, references?.bibliography);
     const main = md.renderer.render(tokens, md.options, env);
-    // the bibliography is part of the text: the last thing in <main>
+    // the bibliography is part of the text: the last thing in <main>, if the text has no place for it
     const heading = scalar(meta["reference-section-title"]) ?? env.citations?.heading ?? "References";
     const bibliographyId = freeId("bibliography", env.ids);
-    const bibliography = references?.bibliography
+    const bibliography = references?.bibliography && !placed
       ? `<section class="bibliography" role="doc-bibliography">\n<h2 id="${bibliographyId}">${escapeHtml(heading)}</h2>\n${references.bibliography}</section>\n`
       : "";
     const model = { meta: plainData(meta), ids: Object.fromEntries(env.ids ?? []) };
@@ -781,6 +785,20 @@
     if (abstractTokens) model.rendered = { abstract: md.renderer.render(abstractTokens, md.options, Object.assign(abstractEnv, fieldMath())) };
     if (JSON.stringify(model.meta).includes("$")) templateVariables({ body_html: "", model }, fieldMath()); // for its errors
     return { body_html: main + bibliography, model, errors: [...errors, ...missing, ...(references?.errors ?? []), ...env.mathErrors] };
+  }
+
+  // Puts the bibliography at the end of the first block `::: {#refs}`, without a heading, as Pandoc does. Returns whether
+  // there is such a block.
+  function placeBibliography(tokens, bibliography) {
+    const start = tokens.findIndex(isRefs);
+    if (start < 0) return false;
+    if (!bibliography) return true;
+    const end = tokens.findIndex((token, i) => i > start && token.type === "container_div_close" && token.level === tokens[start].level);
+    tokens[start].attrJoin("class", "bibliography");
+    tokens[start].attrSet("role", "doc-bibliography");
+    const token = Object.assign(Object.create(Object.getPrototypeOf(tokens[start])), tokens[start], { type: "html_block", tag: "", nesting: 0, attrs: null, map: null, content: bibliography });
+    tokens.splice(end, 0, token);
+    return true;
   }
 
   // The sections of the text for the table of contents: [{ level, id, html, unnumbered, appendix }]. Notes are left out of

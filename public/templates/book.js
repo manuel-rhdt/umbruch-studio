@@ -206,7 +206,7 @@ main h2 { string-set: chapter content(text), section ""; }
 main h3 { string-set: section content(text); }
 body.numbered main h2:not(.unnumbered) { string-set: chapter var(--section) "  " content(text), section ""; }
 body.numbered main h3:not(.unnumbered) { string-set: section var(--section) "." counter(subsection) "  " content(text); }
-body.numbered main .bibliography h2 { string-set: chapter content(text), section ""; }
+body.numbered main section.bibliography h2 { string-set: chapter content(text), section ""; }
 
 body {
   margin: 0;
