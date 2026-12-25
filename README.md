@@ -140,7 +140,8 @@ Besides math, the Markdown follows [Pandoc](https://pandoc.org/MANUAL.html) and
 The blocks styled by `templates/blocks.js`: `theorem`, `lemma`, `corollary`, `proposition`, `conjecture`,
 `definition`, `example`, `exercise` (numbered with one shared counter), `remark`, `proof` (with ∎), `figure`
 (the last paragraph is the caption), `table` (the first paragraph is the caption), `note`, `tip`, `warning`,
-`important`, and the spans `smallcaps`, `underline`, `mark`. Their labels are in English, German, French, Spanish,
+`important`, and the spans `smallcaps`, `underline`, `mark`. `:::: columns` with a `::: column` for each puts text side
+by side. Their labels are in English, German, French, Spanish,
 Italian, Dutch or Portuguese, after `lang`; every other language gets English. The words are custom properties, so the
 custom CSS can change them: `body { --word-figure: "Fig."; }`.
 
@@ -347,10 +348,16 @@ the example of the current template.
 - **Report**: a title page (with the abstract as the summary), the sections are numbered
   (optionally each on a new page), and the running header shows the current section or the title.
 
+- **Slides**: a title slide, then a slide for every section, in 16:9 or 4:3. `---` starts a slide without a title,
+  `## Part two {.section}` makes one with nothing but the heading, and what does not fit goes on to the next page. The
+  pages are as small as those of LaTeX's beamer, so the font sizes are those of a text. There are no steps within a
+  slide.
+
 An option for the same thing has the same `id` in every template: `page-size`, `margin-top` (`-bottom`, `-left`,
 `-right`), `page-numbers`, `font`, `size`, `line-height`, `align`, `hyphenate`, `indent`, `paragraph-spacing`,
 `heading-font`, `title-size`, `numbered` and `accent`. The page keeps the values that were changed by `id`, so they
-stay when another template is chosen. The letter has no options for the page, whose measures follow DIN 5008. The
+stay when another template is chosen. The letter has no options for the page, whose measures follow DIN 5008, and
+the slides have their own formats. The
 templates offer what most documents need, and the **Custom CSS** can change everything else.
 
 To write one, add a file to `public/templates/` that pushes `{ id, name, description, html, css, example }`

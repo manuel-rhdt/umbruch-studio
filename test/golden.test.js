@@ -39,6 +39,6 @@ test("boundary: body_html has no title block, and the model has the target index
   assert.equal(model.ids["eq-system"], "div");
 });
 
-test("golden: the corpus covers the four templates, the regression document and citations", () => {
-  assert.deepEqual(goldenNames(), ["article", "citations", "default", "letter", "regression", "report"]);
+test("golden: the corpus covers the five templates, the regression document and citations", () => {
+  assert.deepEqual(goldenNames(), ["article", "citations", "default", "letter", "regression", "report", "slides"]);
 });

@@ -116,7 +116,7 @@ test("the example of every template renders without warnings", needsWasm, async 
   global.window ??= {};
   require("../public/example.js");
   require("../public/default-template.js");
-  for (const file of ["letter", "article", "report"]) require(`../public/templates/${file}.js`);
+  for (const file of ["letter", "article", "report", "slides"]) require(`../public/templates/${file}.js`);
   const assets = require("../public/workspace-assets.js");
   const pipeline = require("../public/pipeline.js");
   const { citationLoaders } = require("../scripts/helium.js");
@@ -136,7 +136,7 @@ test("the example of every template renders without warnings", needsWasm, async 
 
 test("template page-size options reach every page of the rendered PDF", needsWasm, async () => {
   require("../public/default-template.js");
-  for (const file of ["letter", "article", "report"]) require(`../public/templates/${file}.js`);
+  for (const file of ["letter", "article", "report", "slides"]) require(`../public/templates/${file}.js`);
   const styles = require("../public/styles.js");
   for (const id of ["default", "article", "report"]) {
     const template = globalThis.HELIUM_TEMPLATES.find((t) => t.id === id);
@@ -262,7 +262,7 @@ async function textOf(source, templateId, styleValues = {}) {
   await renderer();
   const { CpuViewer } = await import(pathToFileURL(path.join(pkg, "umbruch_wasm.js")).href);
   require("../public/default-template.js");
-  for (const name of ["letter", "article", "report"]) require(`../public/templates/${name}.js`);
+  for (const name of ["letter", "article", "report", "slides"]) require(`../public/templates/${name}.js`);
   const { css, html: templateHtml } = globalThis.HELIUM_TEMPLATES.find(({ id }) => id === templateId);
   const { html } = await require("../public/pipeline.js").build({ source, name: "t", template: css, templateHtml, styleValues });
   const viewer = new CpuViewer();
@@ -301,4 +301,20 @@ test("the labels are in the language of the document, and English where it is un
 test("a section with the class unnumbered has no number and does not count", needsWasm, async () => {
   const text = await textOf("---\ntitle: T\n---\n\n# Preface {#sec-p .unnumbered}\n\n# Aa {#sec-a}\n\nSee @sec-p and @sec-a.\n", "report");
   assert.match(text, /T Preface 1 Aa See Section “Preface” and Section 1\./);
+});
+
+test("slides: one for every section, for a line --- and for a divider", needsWasm, async () => {
+  require("../public/templates/slides.js");
+  const { css, html: templateHtml } = globalThis.HELIUM_TEMPLATES.find(({ id }) => id === "slides");
+  const pages = async (source, styleValues = {}) => {
+    const { html } = await require("../public/pipeline.js").build({ source, name: "t", template: css, templateHtml, styleValues });
+    const { pdf, pages: count, log } = await render(html);
+    assert.equal(log, "");
+    const boxes = [...pdfText(pdf).matchAll(/\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/g)];
+    return { count, ratios: new Set(boxes.map(([, w, h]) => (w / h).toFixed(2))) };
+  };
+  const talk = "---\ntitle: T\n---\n\n# A\n\na\n\n## a sub\n\n---\n\nb\n\n# Part {.section}\n\n# C\n\nc\n";
+  assert.deepEqual(await pages(talk), { count: 5, ratios: new Set(["1.78"]) });
+  assert.deepEqual(await pages(talk, { "slide-format": "128mm 96mm" }), { count: 5, ratios: new Set(["1.33"]) });
+  assert.equal((await pages("## A\n\na\n")).count, 1, "no empty page before the first slide");
 });

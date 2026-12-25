@@ -161,9 +161,9 @@ test("every font option of the default template ends with a generic family", () 
 });
 
 test("every template parses, and every variable it uses is one of its settings or set in it", () => {
-  for (const file of ["letter", "article", "report"]) require(`../public/templates/${file}.js`);
+  for (const file of ["letter", "article", "report", "slides"]) require(`../public/templates/${file}.js`);
   const templates = globalThis.HELIUM_TEMPLATES;
-  assert.deepEqual(templates.map((t) => t.id), ["default", "letter", "article", "report"]);
+  assert.deepEqual(templates.map((t) => t.id), ["default", "letter", "article", "report", "slides"]);
   for (const template of templates) {
     const { sections, errors } = styles.parseTemplate(template.css);
     assert.deepEqual(errors, [], template.id);
@@ -230,7 +230,7 @@ test("options for the same thing have the same id in every template, so that the
   const page = ["page-size", "margin-top", "margin-bottom", "margin-left", "margin-right", "page-numbers", "hyphenate", "indent", "numbered"];
   const text = ["font", "size", "line-height", "align", "paragraph-spacing"];
   for (const [id, own] of Object.entries(settings)) {
-    for (const name of id === "letter" ? text : [...page, ...text]) assert.ok(own[name], `${id}: ${name}`);
+    for (const name of id === "letter" ? text : id === "slides" ? ["page-numbers", "numbered", ...text] : [...page, ...text]) assert.ok(own[name], `${id}: ${name}`);
     assert.ok(Object.keys(own).length <= 25, `${id} has ${Object.keys(own).length} options`);
   }
   for (const own of Object.values(settings)) {

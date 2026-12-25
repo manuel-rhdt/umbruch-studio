@@ -1,0 +1,15 @@
+{
+  "meta": {
+    "title": "The Gaussian Integral",
+    "subtitle": "How to solve it with a second dimension",
+    "author": {
+      "name": "Your Name",
+      "affiliation": "Your Institute"
+    },
+    "date": "28 November 2026"
+  },
+  "ids": {
+    "eq-gauss": "div"
+  },
+  "errors": []
+}

@@ -158,6 +158,11 @@ ${references}
 }
 :where(a.xref-missing)::after { content: "??"; font-weight: bold; }
 
+/* :::: columns, with a ::: column for each */
+:where(.columns) { display: flex; gap: 1.5em; }
+:where(.column) { flex: 1; }
+:where(.columns, .column) > .head-only { display: none; }
+
 /* definition lists */
 :where(dt) { font-weight: bold; margin-top: 0.4em; }
 :where(dd) { margin: 0 0 0.4em 1.5em; }
@@ -179,6 +184,16 @@ ${references}
 
   // An option that several templates have goes by the same id in all of them, since the page keeps the values that
   // were changed by id: they stay when another template is chosen. These are the ones about the page.
+  root.HELIUM_PAGE_NUMBERS_OPTION = (numbers) => `  - id: page-numbers
+    title: Page numbers
+    type: class-select
+    default: page-numbers-${numbers}
+    options:
+      - { label: None, value: page-numbers-none }
+      - { label: Bottom left, value: page-numbers-left }
+      - { label: Bottom center, value: page-numbers-center }
+      - { label: Bottom right, value: page-numbers-right }
+`;
   root.HELIUM_PAGE_OPTIONS = ({ top, bottom, left, right, numbers }) => `  - id: page-size
     title: Page size
     type: variable-select
@@ -194,16 +209,7 @@ ${Object.entries({ top, bottom, left, right }).map(([side, value]) => `  - id: m
     min: 0
     max: 60
     format: mm
-`).join("")}  - id: page-numbers
-    title: Page numbers
-    type: class-select
-    default: page-numbers-${numbers}
-    options:
-      - { label: None, value: page-numbers-none }
-      - { label: Bottom left, value: page-numbers-left }
-      - { label: Bottom center, value: page-numbers-center }
-      - { label: Bottom right, value: page-numbers-right }
-`;
+`).join("")}${root.HELIUM_PAGE_NUMBERS_OPTION(numbers)}`;
   // The page numbers are named pages: a page takes the name of the body's `page`.
   root.HELIUM_PAGE_NUMBERS_CSS = (style) => ["left", "center", "right"].map((side) =>
     `body.page-numbers-${side} { page: numbered-${side}; }
