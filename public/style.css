@@ -346,7 +346,7 @@ svg {
 .template-card strong, .template-card small { display: block; }
 .template-card small { margin-top: 2px; font-size: 12px; line-height: 1.35; color: var(--muted); }
 .template-card.current { display: flex; gap: 10px; width: calc(100% - 24px); margin: 0 12px 12px; padding: 8px; }
-.template-card.current img { flex: none; }
+.template-card.current img { flex: none; align-self: flex-start; height: auto; }
 .template-change { display: block; margin-top: 6px; font-size: 12px; text-decoration: underline; }
 .template-dialog {
   width: min(780px, calc(100vw - 24px));

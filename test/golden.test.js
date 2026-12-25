@@ -35,10 +35,10 @@ test("boundary: body_html has no title block, and the model has the target index
   assert.doesNotMatch(body_html, /<header>|<main>|class="title"/);
   assert.equal(model.meta.subtitle, "Every construct the Markdown stage handles");
   assert.equal(model.ids["thm-main"], "div");
-  assert.equal(model.ids["sec-math"], "h2");
+  assert.equal(model.ids["sec-math"], "h3");
   assert.equal(model.ids["eq-system"], "div");
 });
 
-test("golden: the corpus covers the four templates, the regression document and citations", () => {
-  assert.deepEqual(goldenNames(), ["article", "citations", "default", "letter", "regression", "report"]);
+test("golden: the corpus covers the seven templates, the regression document and citations", () => {
+  assert.deepEqual(goldenNames(), ["article", "book", "citations", "default", "letter", "regression", "report", "sheet", "slides"]);
 });

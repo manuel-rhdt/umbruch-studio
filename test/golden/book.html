@@ -1,0 +1,65 @@
+<header>
+<h1 class="title">Random Walks and Diffusion</h1>
+<p class="subtitle">Lecture notes</p>
+<div class="authors">
+<span class="author">
+<span class="name">Your Name</span>
+<span class="affiliation">Your Institute</span>
+</span>
+</div>
+<p class="date">November 2026</p>
+</header>
+<section class="front abstract">
+<p class="front-title abstract-title"></p>
+<p>A particle that jumps left or right at random spreads out with the square root of time. These notes derive this from the steps of the walk and then from the diffusion equation, and show that both agree.</p>
+
+</section>
+<nav class="front toc" role="doc-toc">
+<p class="front-title toc-title"></p>
+<ul>
+<li class="toc-2 unnumbered"><div class="toc-entry" data-target="#preface"><a href="#preface">Preface</a></div></li>
+<li class="toc-2"><div class="toc-entry" data-target="#sec-walk"><a href="#sec-walk">The random walk</a></div>
+<ul>
+<li class="toc-3"><div class="toc-entry" data-target="#the-model"><a href="#the-model">The model</a></div></li>
+<li class="toc-3"><div class="toc-entry" data-target="#sec-variance"><a href="#sec-variance">Mean and variance</a></div></li>
+</ul>
+</li>
+<li class="toc-2"><div class="toc-entry" data-target="#sec-diffusion"><a href="#sec-diffusion">Diffusion</a></div>
+<ul>
+<li class="toc-3"><div class="toc-entry" data-target="#from-the-walk-to-an-equation"><a href="#from-the-walk-to-an-equation">From the walk to an equation</a></div></li>
+<li class="toc-3"><div class="toc-entry" data-target="#its-solution"><a href="#its-solution">Its solution</a></div></li>
+</ul>
+</li>
+</ul>
+
+</nav>
+<main>
+<h2 class="unnumbered" id="preface">Preface</h2>
+<p>Every heading of the top level begins a chapter. This one has the class <em>unnumbered</em>, so it has no number. The table of contents, the running headers and the numbers of the pages are made from the text.</p>
+<p>For a file that is read on a screen, switch off <em>Left and right pages</em> in the <strong>Style</strong> panel: the empty pages go away, and the margins are the same on every page.</p>
+<h2 id="sec-walk">The random walk</h2>
+<h3 id="the-model">The model</h3>
+<p>A particle starts at <math display="inline"><mrow><mi>x</mi><mo>=</mo><mn>0</mn></mrow></math>. In every step of duration <math display="inline"><mi>τ</mi></math> it jumps by <math display="inline"><mrow><mo form="prefix" stretchy="false">+</mo><mi>a</mi></mrow></math> or <math display="inline"><mrow><mo form="prefix" stretchy="false">−</mo><mi>a</mi></mrow></math>, with probability <math display="inline"><mstyle displaystyle="false" scriptlevel="0"><mfrac><mn>1</mn><mn>2</mn></mfrac></mstyle></math> each and independent of all steps before.</p>
+<h3 id="sec-variance">Mean and variance</h3>
+<div class="theorem" id="thm-variance">
+<p><span class="head"></span>After <math display="inline"><mi>N</mi></math> steps, <math display="inline"><mrow><mrow><mo fence="true" form="prefix" stretchy="false">⟨</mo><mi>x</mi><mo fence="true" form="postfix" stretchy="false">⟩</mo></mrow><mo>=</mo><mn>0</mn></mrow></math> and <math display="inline"><mrow><mrow><mo fence="true" form="prefix" stretchy="false">⟨</mo><msup><mi>x</mi><mn class="tml-sml-pad">2</mn></msup><mo fence="true" form="postfix" stretchy="false">⟩</mo></mrow><mo>=</mo><mi>N</mi><msup><mi>a</mi><mn>2</mn></msup></mrow></math>.</p>
+</div>
+<div class="proof">
+<p><span class="head"></span>The position is the sum of the steps, <math display="inline"><mrow><mi>x</mi><mo>=</mo><msub><mo movablelimits="false">∑</mo><mi>i</mi></msub><msub><mi>s</mi><mi>i</mi></msub></mrow></math> with <math display="inline"><mrow><msub><mi>s</mi><mi>i</mi></msub><mo>=</mo><mo form="prefix" stretchy="false">±</mo><mi>a</mi></mrow></math>. The mean of each step is zero. As the steps are independent, <math display="inline"><mrow><mrow><mo fence="true" form="prefix" stretchy="false">⟨</mo><msub><mi>s</mi><mi>i</mi></msub><msub><mi>s</mi><mi>j</mi></msub><mo fence="true" form="postfix" stretchy="false">⟩</mo></mrow><mo>=</mo><mn>0</mn></mrow></math> for <math display="inline"><mrow><mi>i</mi><mo>≠</mo><mi>j</mi></mrow></math>, so that only the <math display="inline"><mi>N</mi></math> terms <math display="inline"><mrow><mrow><mo fence="true" form="prefix" stretchy="false">⟨</mo><msubsup><mi>s</mi><mi>i</mi><mn class="tml-sml-pad">2</mn></msubsup><mo fence="true" form="postfix" stretchy="false">⟩</mo></mrow><mo>=</mo><msup><mi>a</mi><mn>2</mn></msup></mrow></math> remain.</p>
+</div>
+<p>The width of the distribution thus grows as</p>
+<div class="equation" id="eq-width"><math display="block" class="tml-display"><mrow><msqrt><mrow><mo fence="true" form="prefix" stretchy="false">⟨</mo><msup><mi>x</mi><mn class="tml-sml-pad">2</mn></msup><mo fence="true" form="postfix" stretchy="false">⟩</mo></mrow></msqrt><mo>=</mo><mi>a</mi><msqrt><mi>N</mi></msqrt><mo separator="true">,</mo></mrow></math></div>
+<p>and not as <math display="inline"><mi>N</mi></math>. A walk can be simulated in a few lines:</p>
+<div class="codeblock language-python"><div><span class="syntax-keyword">import</span> <span class="syntax-variable">random</span></div><div>&#160;</div><div><span class="syntax-keyword">def</span> <span class="syntax-def">walk</span>(<span class="syntax-variable">steps</span>, <span class="syntax-variable">a</span><span class="syntax-operator">=</span><span class="syntax-number">1</span>):</div><div>&#160;&#160;&#160;&#160;<span class="syntax-keyword">return</span> <span class="syntax-builtin">sum</span>(<span class="syntax-variable">random</span>.<span class="syntax-property">choice</span>((<span class="syntax-operator">-</span><span class="syntax-variable">a</span>, <span class="syntax-variable">a</span>)) <span class="syntax-keyword">for</span> <span class="syntax-variable">_</span> <span class="syntax-keyword">in</span> <span class="syntax-builtin">range</span>(<span class="syntax-variable">steps</span>))</div><div>&#160;</div><div><span class="syntax-variable">squares</span> <span class="syntax-operator">=</span> [<span class="syntax-variable">walk</span>(<span class="syntax-number">100</span>) <span class="syntax-operator">*</span><span class="syntax-operator">*</span> <span class="syntax-number">2</span> <span class="syntax-keyword">for</span> <span class="syntax-variable">_</span> <span class="syntax-keyword">in</span> <span class="syntax-builtin">range</span>(<span class="syntax-number">10_000</span>)]</div><div><span class="syntax-builtin">print</span>(<span class="syntax-builtin">sum</span>(<span class="syntax-variable">squares</span>) <span class="syntax-operator">/</span> <span class="syntax-builtin">len</span>(<span class="syntax-variable">squares</span>))&#160;&#160;<span class="syntax-comment"># close to 100</span></div></div>
+<h2 id="sec-diffusion">Diffusion</h2>
+<h3 id="from-the-walk-to-an-equation">From the walk to an equation</h3>
+<p>Let <math display="inline"><mrow><mi>P</mi><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>x</mi><mo separator="true">,</mo><mi>t</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow></mrow></math> be the probability to find the particle of <a class="xref xref-sec xref-level-2" href="#sec-walk"><span class="xref-id">sec-walk</span></a> at <math display="inline"><mi>x</mi></math>. It came from the left or from the right:</p>
+<div class="equation" id="eq-master"><math display="block" class="tml-display"><mrow><mi>P</mi><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>x</mi><mo separator="true">,</mo><mi>t</mi><mo>+</mo><mi>τ</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>=</mo><mstyle displaystyle="false" scriptlevel="0"><mfrac><mn>1</mn><mn>2</mn></mfrac></mstyle><mi>P</mi><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>x</mi><mo>−</mo><mi>a</mi><mo separator="true">,</mo><mi>t</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>+</mo><mstyle displaystyle="false" scriptlevel="0"><mfrac><mn>1</mn><mn>2</mn></mfrac></mstyle><mi>P</mi><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>x</mi><mo>+</mo><mi>a</mi><mo separator="true">,</mo><mi>t</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mi>.</mi></mrow></math></div>
+<p>Expand <a class="xref xref-eq" href="#eq-master"><span class="xref-id">eq-master</span></a> to first order in <math display="inline"><mi>τ</mi></math> and to second order in <math display="inline"><mi>a</mi></math>. The result is the diffusion equation</p>
+<div class="equation" id="eq-diffusion"><math display="block" class="tml-display"><mrow><mfrac><mrow><mi>∂</mi><mi>P</mi></mrow><mrow><mi>∂</mi><mi>t</mi></mrow></mfrac><mo>=</mo><mi>D</mi><mspace width="0.1667em"></mspace><mfrac><mrow><msup><mi>∂</mi><mn>2</mn></msup><mi>P</mi></mrow><mrow><mi>∂</mi><msup><mi>x</mi><mn class="tml-sml-pad">2</mn></msup></mrow></mfrac><mo separator="true">,</mo><mspace width="2em"></mspace><mi>D</mi><mo>=</mo><mfrac><msup><mi>a</mi><mn>2</mn></msup><mrow><mn>2</mn><mi>τ</mi></mrow></mfrac><mi>.</mi></mrow></math></div>
+<h3 id="its-solution">Its solution</h3>
+<p>For a particle that starts at the origin, <a class="xref xref-eq" href="#eq-diffusion"><span class="xref-id">eq-diffusion</span></a> is solved by</p>
+<div class="equation" id="eq-solution"><math display="block" class="tml-display"><mrow><mi>P</mi><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>x</mi><mo separator="true">,</mo><mi>t</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>=</mo><mfrac><mn>1</mn><msqrt><mrow><mn>4</mn><mi>π</mi><mi>D</mi><mi>t</mi></mrow></msqrt></mfrac><mspace width="0.1667em"></mspace><mrow><mspace width="0.1667em"></mspace><mi>exp</mi><mo>⁡</mo><mspace width="0.1667em"></mspace></mrow><mrow style="margin-left:-0.1667em;"></mrow><mrow><mo fence="true" form="prefix" stretchy="true">(</mo><mo form="prefix" stretchy="false">−</mo><mfrac><msup><mi>x</mi><mn class="tml-sml-pad">2</mn></msup><mrow><mn>4</mn><mi>D</mi><mi>t</mi></mrow></mfrac><mo fence="true" form="postfix" stretchy="true">)</mo></mrow><mi>.</mi></mrow></math></div>
+<p>Its variance is <math display="inline"><mrow><mn>2</mn><mi>D</mi><mi>t</mi><mo>=</mo><msup><mi>a</mi><mn>2</mn></msup><mi>t</mi><mi>/</mi><mi>τ</mi></mrow></math>. With <math display="inline"><mrow><mi>N</mi><mo>=</mo><mi>t</mi><mi>/</mi><mi>τ</mi></mrow></math> steps this is <math display="inline"><mrow><mi>N</mi><msup><mi>a</mi><mn>2</mn></msup></mrow></math>, in agreement with <a class="xref xref-thm" href="#thm-variance"><span class="xref-id">thm-variance</span></a>.</p>
+
+</main>

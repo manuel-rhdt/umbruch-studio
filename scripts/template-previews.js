@@ -15,7 +15,7 @@ const WIDTH = 300; // pixels: the chooser shows them half as wide
 globalThis.window ??= globalThis;
 require(path.join(pub, "example.js"));
 require(path.join(pub, "default-template.js"));
-for (const file of ["letter", "article", "report"]) require(path.join(pub, "templates", `${file}.js`));
+for (const file of ["letter", "article", "report", "book", "slides", "sheet"]) require(path.join(pub, "templates", `${file}.js`));
 const templates = globalThis.HELIUM_TEMPLATES.map(({ id, name, html, css, example = globalThis.HELIUM_EXAMPLE, files = {} }) => ({ id, name, html, css, example, files }));
 
 // what the pictures were made from, to notice when they are out of date
@@ -32,7 +32,7 @@ async function main() {
   for (const { id, name, html: templateHtml, css, example, files: texts } of templates) {
     const files = new Map((await assets.fromTexts(texts)).map((file) => [file.path, file]));
     const { html } = await build({ source: example, name, templateHtml, template: css, styleValues: {}, files }, { citationLoaders });
-    const result = umbruch.render_png(html, 1, (WIDTH / 210) * 25.4); // A4 is 210 mm wide
+    const result = umbruch.render_png(html, 1, (WIDTH / (id === "slides" ? 160 : 210)) * 25.4); // the width of a slide and of A4 in mm
     if (result.error) throw new Error(`${id}: ${result.error}`);
     fs.writeFileSync(path.join(dir, `${id}.png`), result.png);
     console.log(`${id}.png ${result.png.length} bytes`);

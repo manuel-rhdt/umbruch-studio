@@ -1,0 +1,16 @@
+{
+  "meta": {
+    "title": "Problem Sheet 3",
+    "subtitle": "Damped Oscillations",
+    "course": "Classical Mechanics",
+    "author": "Your Name",
+    "date": "28 November 2026",
+    "due": "5 December 2026, before the lecture"
+  },
+  "ids": {
+    "exr-damped": "div",
+    "eq-motion": "div"
+  },
+  "headings": [],
+  "errors": []
+}

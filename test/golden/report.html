@@ -8,7 +8,7 @@
 </div>
 <p class="date">28 November 2026</p>
 <div class="abstract">
-<div class="abstract-title">Summary</div>
+<div class="abstract-title"></div>
 <p>The project computed the integrals it set out to compute, two weeks ahead of plan. This report
 collects the results (<a class="xref xref-tbl" href="#tbl-milestones"><span class="xref-id">tbl-milestones</span></a>), the open questions and the plan for the next quarter.
 The fields at the top form the title page; switch it off, number the sections or start each one on
@@ -16,13 +16,27 @@ a new page in the <strong>Style</strong> panel.</p>
 
 </div>
 </header>
+<nav class="toc" role="doc-toc">
+<p class="toc-title"></p>
+<ul>
+<li class="toc-2"><div class="toc-entry" data-target="#background"><a href="#background">Background</a></div></li>
+<li class="toc-2"><div class="toc-entry" data-target="#results"><a href="#results">Results</a></div>
+<ul>
+<li class="toc-3"><div class="toc-entry" data-target="#milestones"><a href="#milestones">Milestones</a></div></li>
+<li class="toc-3"><div class="toc-entry" data-target="#the-multivariate-case"><a href="#the-multivariate-case">The multivariate case</a></div></li>
+</ul>
+</li>
+<li class="toc-2"><div class="toc-entry" data-target="#sec-next"><a href="#sec-next">Next quarter</a></div></li>
+</ul>
+
+</nav>
 <main>
-<h2>Background</h2>
+<h2 id="background">Background</h2>
 <p>The integral of <math display="inline"><mrow><mi>f</mi><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>x</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>=</mo><msup><mi>e</mi><mrow class="tml-sml-pad"><mo form="prefix" stretchy="false" lspace="0em" rspace="0em">−</mo><msup><mi>x</mi><mn class="tml-sml-pad">2</mn></msup></mrow></msup></mrow></math> over the real line is one of the most frequently encountered
 integrals in analysis, probability and mathematical physics. Its value is famously</p>
 <div class="equation" id="eq-gauss"><math display="block" class="tml-display"><mrow><msubsup><mo movablelimits="false">∫</mo><mrow><mo form="prefix" stretchy="false" lspace="0em" rspace="0em">−</mo><mi>∞</mi></mrow><mi>∞</mi></msubsup><msup><mi>e</mi><mrow class="tml-sml-pad"><mo form="prefix" stretchy="false" lspace="0em" rspace="0em">−</mo><msup><mi>x</mi><mn class="tml-sml-pad">2</mn></msup></mrow></msup><mspace width="0.1667em"></mspace><mi>d</mi><mi>x</mi><mo>=</mo><msqrt><mrow><mi>π</mi><mspace width="0pt" height="0.5em"></mspace></mrow></msqrt><mi>.</mi></mrow></math></div>
-<h2>Results</h2>
-<h3>Milestones</h3>
+<h2 id="results">Results</h2>
+<h3 id="milestones">Milestones</h3>
 <div class="table" id="tbl-milestones">
 <p><span class="head"></span>Milestones of the quarter, planned and reached.</p>
 <table>
@@ -52,7 +66,7 @@ integrals in analysis, probability and mathematical physics. Its value is famous
 </tbody>
 </table>
 </div>
-<h3>The multivariate case</h3>
+<h3 id="the-multivariate-case">The multivariate case</h3>
 <p>For a symmetric positive definite matrix <math display="inline"><mi>A</mi></math>, the integral factorises in the eigenbasis of <math display="inline"><mi>A</mi></math>:</p>
 <math display="block" class="tml-display"><mrow><msub><mo movablelimits="false">∫</mo><msup><mi>ℝ</mi><mi>n</mi></msup></msub><msup><mi>e</mi><mrow class="tml-sml-pad"><mo form="prefix" stretchy="false" lspace="0em" rspace="0em">−</mo><msup><mi>x</mi><mi class="tml-sml-pad">⊤</mi></msup><mi>A</mi><mi>x</mi></mrow></msup><mspace width="0.1667em"></mspace><msup><mi>d</mi><mi class="tml-lrg-pad">n</mi></msup><mi>x</mi><mo>=</mo><mfrac><msup><mi>π</mi><mrow><mi>n</mi><mi>/</mi><mn>2</mn></mrow></msup><msqrt><mrow><mrow><mi>det</mi><mo>⁡</mo><mspace width="0.1667em"></mspace></mrow><mi>A</mi></mrow></msqrt></mfrac><mi>.</mi></mrow></math>
 <p>This reduces to <a class="xref xref-eq" href="#eq-gauss"><span class="xref-id">eq-gauss</span></a> for <math display="inline"><mrow><mi>n</mi><mo>=</mo><mn>1</mn></mrow></math> and <math display="inline"><mrow><mi>A</mi><mo>=</mo><mn>1</mn></mrow></math>.<span class="footnote" id="fn1" role="doc-footnote" data-footnote-number="1">The check compared against adaptive quadrature to a relative error of <math display="inline"><msup><mn>10</mn><mrow><mo form="prefix" stretchy="false" lspace="0em" rspace="0em">−</mo><mn>12</mn></mrow></msup></math>.</span> The numerical check used the following function:</p>

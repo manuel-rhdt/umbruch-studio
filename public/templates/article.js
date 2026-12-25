@@ -20,24 +20,10 @@
     description: "A scientific article in one to three columns, with authors, affiliations and an abstract across the page.",
     html: root.HELIUM_TITLE_BLOCK_HTML,
     css: String.raw`/* @settings
-name: Layout
-id: layout
+name: Page
+id: page
 settings:
-  - id: article-page-size
-    title: Page size
-    type: variable-select
-    default: A4
-    options:
-      - { label: A4, value: A4 }
-      - { label: US Letter, value: letter }
-  - id: article-page-number
-    title: Page numbers
-    type: variable-select
-    default: counter(page)
-    options:
-      - { label: Bottom center, value: counter(page) }
-      - { label: None, value: none }
-  - id: columns
+${root.HELIUM_PAGE_OPTIONS({ top: 20, bottom: 20, left: 20, right: 20, numbers: "center" })}  - id: columns
     title: Columns
     type: variable-select
     default: "2"
@@ -60,13 +46,6 @@ settings:
     title: Rule between columns
     type: class-toggle
     default: false
-  - id: margin
-    title: Page margins
-    type: variable-number
-    default: 20
-    min: 10
-    max: 40
-    format: mm
 */
 
 /* @settings
@@ -83,12 +62,13 @@ settings:
         value: '"TeX Gyre Termes", serif'
       - label: TeX Gyre Heros (sans)
         value: '"TeX Gyre Heros", sans-serif'
+      - { label: TeX Gyre Cursor (mono), value: '"TeX Gyre Cursor", monospace' }
   - id: size
     title: Font size
     type: variable-number
     default: 10.5
     min: 8
-    max: 12
+    max: 14
     step: 0.5
     format: pt
   - id: line-height
@@ -98,29 +78,29 @@ settings:
     min: 1
     max: 2
     step: 0.05
-  - id: paragraph-spacing
-    title: Paragraph spacing (without indent)
-    type: variable-number
-    default: 0.6
-    min: 0
-    max: 2
-    step: 0.1
-    format: em
-  - id: article-alignment
-    title: Text alignment
+  - id: align
+    title: Alignment
     type: variable-select
     default: justify
     options:
       - { label: Justified, value: justify }
       - { label: Left, value: left }
-  - id: indent
-    title: Paragraph indent
-    type: class-toggle
-    default: true
   - id: hyphenate
     title: Hyphenation
     type: class-toggle
     default: true
+  - id: indent
+    title: Indent paragraphs instead of spacing
+    type: class-toggle
+    default: true
+  - id: paragraph-spacing
+    title: Paragraph spacing
+    type: variable-number
+    default: 0.6
+    min: 0
+    max: 2
+    step: 0.05
+    format: em
   - id: numbered
     title: Number the sections
     type: class-toggle
@@ -128,10 +108,10 @@ settings:
 */
 
 @page {
-  size: var(--article-page-size);
-  margin: var(--margin);
-  @bottom-center { content: var(--article-page-number); font-family: var(--font); font-size: 9pt; }
+  size: var(--page-size);
+  margin: var(--margin-top) var(--margin-right) var(--margin-bottom) var(--margin-left);
 }
+${root.HELIUM_PAGE_NUMBERS_CSS("font-family: var(--font); font-size: 9pt;")}
 
 body {
   margin: 0;
@@ -162,7 +142,7 @@ header .abstract {
 }
 header .abstract p { font-size: inherit; text-align: justify; margin: 0; }
 
-p { margin: 0; text-align: var(--article-alignment); }
+p { margin: 0; text-align: var(--align); }
 body.indent main p + p { text-indent: 1.2em; }
 body:not(.indent) main p { margin-bottom: var(--paragraph-spacing); }
 strong, b { font-weight: bold; }
@@ -171,8 +151,9 @@ a { color: #1a4d8f; text-decoration: none; }
 a.xref, sup.footnote-ref a { color: inherit; }
 
 /* headings (the counters are those of the blocks at the end) */
-body.numbered main h2::before { content: counter(section) ". "; }
-body.numbered main h3::before { content: counter(section) "." counter(subsection) " "; }
+body.numbered main h2:not(.unnumbered)::before { content: counter(section) ". "; }
+body.numbered main h3:not(.unnumbered)::before { content: counter(section) "." counter(subsection) " "; }
+body.numbered main h4:not(.unnumbered)::before { content: counter(section) "." counter(subsection) "." counter(subsubsection) " "; }
 h2, h3, h4 { font-weight: bold; text-align: left; line-height: 1.2; break-after: avoid; }
 h2 { font-size: calc(var(--size) * 1.15); margin: 1.1em 0 0.45em 0; }
 h3 { font-size: var(--size); margin: 0.9em 0 0.35em 0; }

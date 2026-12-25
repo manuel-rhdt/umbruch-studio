@@ -1,0 +1,71 @@
+{
+  "meta": {
+    "title": "Random Walks and Diffusion",
+    "subtitle": "Lecture notes",
+    "author": {
+      "name": "Your Name",
+      "affiliation": "Your Institute"
+    },
+    "date": "November 2026",
+    "abstract": "A particle that jumps left or right at random spreads out with the square root of time. These notes derive this from the steps of the walk and then from the diffusion equation, and show that both agree.\n"
+  },
+  "ids": {
+    "sec-walk": "h2",
+    "sec-variance": "h3",
+    "thm-variance": "div",
+    "eq-width": "div",
+    "sec-diffusion": "h2",
+    "eq-master": "div",
+    "eq-diffusion": "div",
+    "eq-solution": "div",
+    "preface": "h2.unnumbered",
+    "the-model": "h3",
+    "from-the-walk-to-an-equation": "h3",
+    "its-solution": "h3"
+  },
+  "headings": [
+    {
+      "level": 2,
+      "id": "preface",
+      "html": "Preface",
+      "unnumbered": true
+    },
+    {
+      "level": 2,
+      "id": "sec-walk",
+      "html": "The random walk",
+      "unnumbered": false
+    },
+    {
+      "level": 3,
+      "id": "the-model",
+      "html": "The model",
+      "unnumbered": false
+    },
+    {
+      "level": 3,
+      "id": "sec-variance",
+      "html": "Mean and variance",
+      "unnumbered": false
+    },
+    {
+      "level": 2,
+      "id": "sec-diffusion",
+      "html": "Diffusion",
+      "unnumbered": false
+    },
+    {
+      "level": 3,
+      "id": "from-the-walk-to-an-equation",
+      "html": "From the walk to an equation",
+      "unnumbered": false
+    },
+    {
+      "level": 3,
+      "id": "its-solution",
+      "html": "Its solution",
+      "unnumbered": false
+    }
+  ],
+  "errors": []
+}

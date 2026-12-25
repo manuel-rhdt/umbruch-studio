@@ -8,37 +8,55 @@
 // and the sections (h2, h3, h4 in <main>) have their own. A cross-reference @kind-name shows the word
 // of its kind and the number of its target, using target-counter().
 (function (root) {
-  // [class, label, numbered, italic body]
+  // The words that the style sheet writes, as custom properties (--word-theorem), so that the custom CSS can
+  // change them: `body { --word-figure: "Fig."; }`. Languages that are not here get the English words. The
+  // mathematical ones follow the LaTeX packages cleveref, translator and babel.
+  const WORDS = "theorem lemma corollary proposition conjecture definition example exercise remark proof figure table section abstract summary note tip warning important solution due points point chapter contents".split(" ");
+  const LANGUAGES = {
+    en: "Theorem Lemma Corollary Proposition Conjecture Definition Example Exercise Remark Proof Figure Table Section Abstract Summary Note Tip Warning Important Solution Due points point Chapter Contents",
+    de: "Satz Lemma Korollar Proposition Vermutung Definition Beispiel Aufgabe Bemerkung Beweis Abbildung Tabelle Abschnitt Zusammenfassung Zusammenfassung Hinweis Tipp Warnung Wichtig Lösung Abgabe Punkte Punkt Kapitel Inhalt",
+    fr: "Théorème Lemme Corollaire Proposition Conjecture Définition Exemple Exercice Remarque Démonstration Figure Tableau Section Résumé Résumé Note Astuce Attention Important Solution Échéance points point Chapitre Sommaire",
+    es: "Teorema Lema Corolario Proposición Conjetura Definición Ejemplo Ejercicio Observación Demostración Figura Tabla Sección Resumen Resumen Nota Consejo Advertencia Importante Solución Entrega puntos punto Capítulo Índice",
+    it: "Teorema Lemma Corollario Proposizione Congettura Definizione Esempio Esercizio Osservazione Dimostrazione Figura Tabella Sezione Sommario Sommario Nota Suggerimento Attenzione Importante Soluzione Consegna punti punto Capitolo Indice",
+    nl: "Stelling Lemma Gevolg Propositie Vermoeden Definitie Voorbeeld Opgave Opmerking Bewijs Figuur Tabel Paragraaf Samenvatting Samenvatting Noot Tip Waarschuwing Belangrijk Oplossing Inleveren punten punt Hoofdstuk Inhoud",
+    pt: "Teorema Lema Corolário Proposição Conjectura Definição Exemplo Exercício Observação Demonstração Figura Tabela Seção Resumo Resumo Nota Dica Aviso Importante Solução Entrega pontos ponto Capítulo Índice",
+  };
+  const words = Object.entries(LANGUAGES).map(([lang, text]) => {
+    const values = text.split(" ").map((word, i) => `--word-${WORDS[i]}: "${word}";`).join(" ");
+    return `:where(html${lang === "en" ? "" : `:lang(${lang})`}) { ${values} }`;
+  }).join("\n");
+
+  // [class, numbered, italic body]
   const ENVIRONMENTS = [
-    ["theorem", "Theorem", true, true],
-    ["lemma", "Lemma", true, true],
-    ["corollary", "Corollary", true, true],
-    ["proposition", "Proposition", true, true],
-    ["conjecture", "Conjecture", true, true],
-    ["definition", "Definition", true, false],
-    ["example", "Example", true, false],
-    ["exercise", "Exercise", true, false],
-    ["remark", "Remark", false, false],
+    ["theorem", true, true],
+    ["lemma", true, true],
+    ["corollary", true, true],
+    ["proposition", true, true],
+    ["conjecture", true, true],
+    ["definition", true, false],
+    ["example", true, false],
+    ["exercise", true, false],
+    ["remark", false, false],
   ];
-  // [prefix of the id, text before the number]
+  // [prefix of the id, class]
   const REFERENCES = [
-    ["thm", "Theorem"],
-    ["lem", "Lemma"],
-    ["cor", "Corollary"],
-    ["prp", "Proposition"],
-    ["cnj", "Conjecture"],
-    ["def", "Definition"],
-    ["exm", "Example"],
-    ["exr", "Exercise"],
+    ["thm", "theorem"],
+    ["lem", "lemma"],
+    ["cor", "corollary"],
+    ["prp", "proposition"],
+    ["cnj", "conjecture"],
+    ["def", "definition"],
+    ["exm", "example"],
+    ["exr", "exercise"],
   ];
   const head = (cls) => `:where(.${cls}) > :first-child > .head::before`;
 
-  const environments = ENVIRONMENTS.map(([cls, label, numbered, italic]) => {
-    const number = numbered ? ` " " counter(theorem)` : "";
+  const environments = ENVIRONMENTS.map(([cls, numbered, italic]) => {
+    const number = numbered ? ` " " var(--chapter) counter(theorem)` : "";
     return [
       numbered ? `:where(.${cls}) { counter-increment: theorem; }` : "",
-      `${head(cls)} { content: "${label}"${number} ". "; }`,
-      `:where(.${cls}) > :first-child > .head[title]::before { content: "${label}"${number} " (" attr(title) "). "; }`,
+      `${head(cls)} { content: var(--word-${cls})${number} ". "; }`,
+      `:where(.${cls}) > :first-child > .head[title]::before { content: var(--word-${cls})${number} " (" attr(title) "). "; }`,
       italic ? `:where(.${cls}) p, :where(.${cls}) li { font-style: italic; }` : "",
     ]
       .filter(Boolean)
@@ -46,29 +64,43 @@
   }).join("\n");
 
   const references = REFERENCES.map(
-    ([prefix, label]) => `:where(a.xref-${prefix})::after { content: "${label} " target-counter(attr(href), theorem); }`,
+    ([prefix, cls]) => `:where(a.xref-${prefix})::after { content: var(--word-${cls}) " " var(--target-chapter) target-counter(attr(href), theorem); }`,
   ).join("\n");
 
   root.HELIUM_BLOCKS_CSS = `
 /* ---------- Blocks: environments, figures, equations, notes, references, footnotes ----------
    (the same in every template; the selectors have no specificity, so the rules above win) */
 
-:where(body) { counter-reset: section subsection subsubsection theorem figure table equation; }
-:where(main h2) { counter-increment: section; counter-reset: subsection; }
-:where(main h3) { counter-increment: subsection; counter-reset: subsubsection; }
-:where(main h4) { counter-increment: subsubsection; }
+/* the words, in the language of the document (\`lang\`) */
+${words}
+
+:where(body) { counter-reset: section subsection subsubsection theorem figure table equation exercise; }
+/* counter-set and not counter-reset, which would make a new counter inside the one of the body: the h3 before
+   the next h2 would go on with that one, and the numbers would be 1.1, 2.2, 3.3 */
+:where(main h2:not(.unnumbered)) { counter-increment: section; counter-set: subsection 0 subsubsection 0; }
+:where(main h3:not(.unnumbered)) { counter-increment: subsection; counter-set: subsubsection 0; }
+:where(main h4:not(.unnumbered)) { counter-increment: subsubsection; }
+/* with the option \`chapter-numbers\` figures, tables, equations and theorems count within their chapter: Figure 2.1 */
+:where(body) { --chapter: ""; --target-chapter: ""; }
+:where(body.chapter-numbers) { --chapter: counter(section) "."; --target-chapter: target-counter(attr(href), section) "."; }
+:where(body.chapter-numbers main h2:not(.unnumbered)) {
+  counter-set: subsection 0 subsubsection 0 theorem 0 figure 0 table 0 equation 0;
+}
 
 /* Fenced divs start with an empty span.head, which carries the run-in label. */
 :where(.head) { font-weight: bold; font-style: normal; }
 :where(.head-only) { margin-bottom: 0.2em; }
-:where(.theorem, .lemma, .corollary, .proposition, .conjecture, .definition, .example, .exercise, .remark, .proof) {
+:where(.theorem, .lemma, .corollary, .proposition, .conjecture, .definition, .example, .exercise, .remark, .proof, .solution) {
   margin: 0.8em 0;
 }
 ${environments}
 
-:where(.proof) > :first-child > .head::before { content: "Proof. "; }
-:where(.proof) > :first-child > .head[title]::before { content: "Proof (" attr(title) "). "; }
+:where(.proof) > :first-child > .head::before { content: var(--word-proof) ". "; }
+:where(.proof) > :first-child > .head[title]::before { content: var(--word-proof) " (" attr(title) "). "; }
 :where(.proof) > :first-child > .head { font-weight: normal; font-style: italic; }
+/* ::: solution, after its exercise */
+:where(.solution) > :first-child > .head::before { content: var(--word-solution) ". "; }
+:where(.solution) > :first-child > .head[title]::before { content: var(--word-solution) " (" attr(title) "). "; }
 :where(.proof) > p:last-child::after { content: "\\A0\\A0\\A0\\220E"; }
 
 /* ::: {.figure #fig-name}: the content, then the caption as the last paragraph.
@@ -76,11 +108,11 @@ ${environments}
 :where(.figure) { counter-increment: figure; margin: 1em 0; text-align: center; break-inside: avoid; }
 :where(.figure) > p { text-align: center; }
 :where(.figure) > p:last-child { font-size: 0.9em; margin-top: 0.4em; }
-:where(.figure) > p:last-child::before { content: "Figure " counter(figure) ". "; font-weight: bold; }
+:where(.figure) > p:last-child::before { content: var(--word-figure) " " var(--chapter) counter(figure) ". "; font-weight: bold; }
 :where(.figure) > p:only-child::before { content: none; }
 :where(.table) { counter-increment: table; margin: 1em 0; break-inside: avoid; }
 :where(.table) > p:first-child { font-size: 0.9em; text-align: center; margin-bottom: 0.4em; }
-:where(.table) > p:first-child::before { content: "Table " counter(table) ". "; font-weight: bold; }
+:where(.table) > p:first-child::before { content: var(--word-table) " " var(--chapter) counter(table) ". "; font-weight: bold; }
 :where(.table) table { margin-left: auto; margin-right: auto; }
 
 /* $$ ... $$ {#eq-name}: the number at the right margin */
@@ -92,7 +124,7 @@ ${environments}
   margin: 0.6em 0;
 }
 :where(.equation)::before { content: ""; }
-:where(.equation)::after { content: "(" counter(equation) ")"; justify-self: end; }
+:where(.equation)::after { content: "(" var(--chapter) counter(equation) ")"; justify-self: end; }
 
 /* ::: note, ::: tip, ::: warning, ::: important */
 :where(.note, .tip, .warning, .important) {
@@ -103,10 +135,10 @@ ${environments}
   break-inside: avoid;
 }
 :where(.note, .tip, .warning, .important) > :last-child { margin-bottom: 0; }
-:where(.note) > :first-child > .head::before { content: "Note. "; }
-:where(.tip) > :first-child > .head::before { content: "Tip. "; }
-:where(.warning) > :first-child > .head::before { content: "Warning. "; }
-:where(.important) > :first-child > .head::before { content: "Important. "; }
+:where(.note) > :first-child > .head::before { content: var(--word-note) ". "; }
+:where(.tip) > :first-child > .head::before { content: var(--word-tip) ". "; }
+:where(.warning) > :first-child > .head::before { content: var(--word-warning) ". "; }
+:where(.important) > :first-child > .head::before { content: var(--word-important) ". "; }
 :where(.note, .tip, .warning, .important) > :first-child > .head[title]::before { content: attr(title) ". "; }
 :where(.tip) { border-left-color: #3f8f5a; background-color: #f0f7f2; }
 :where(.warning) { border-left-color: #c47f17; background-color: #fcf5ea; }
@@ -116,18 +148,48 @@ ${environments}
 :where(a.xref) { color: inherit; text-decoration: none; }
 :where(a.xref) .xref-id { display: none; }
 ${references}
-:where(a.xref-fig)::after { content: "Figure " target-counter(attr(href), figure); }
-:where(a.xref-tbl)::after { content: "Table " target-counter(attr(href), table); }
-:where(a.xref-eq)::after { content: "(" target-counter(attr(href), equation) ")"; }
-:where(a.xref-sec)::after { content: "Section " target-counter(attr(href), section); }
-:where(a.xref-sec.xref-level-3)::after {
-  content: "Section " target-counter(attr(href), section) "." target-counter(attr(href), subsection);
+:where(a.xref-fig)::after { content: var(--word-figure) " " var(--target-chapter) target-counter(attr(href), figure); }
+:where(a.xref-tbl)::after { content: var(--word-table) " " var(--target-chapter) target-counter(attr(href), table); }
+:where(a.xref-eq)::after { content: "(" var(--target-chapter) target-counter(attr(href), equation) ")"; }
+/* a section is referred to by its number if the page shows one (the option \`numbered\`; h2 to h4 without
+   the class unnumbered), else by its title */
+:where(a.xref-sec)::after { content: var(--word-section) " " target-counter(attr(href), section); }
+:where(a.xref-sec[class*="xref-level-"])::after {
+  content: var(--word-section) " " open-quote target-text(attr(href)) close-quote;
 }
-:where(a.xref-sec.xref-level-4)::after {
-  content: "Section " target-counter(attr(href), section) "." target-counter(attr(href), subsection) "."
+:where(body.numbered a.xref-sec.xref-level-2:not(.xref-unnumbered))::after { content: var(--word-section) " " target-counter(attr(href), section); }
+:where(body.numbered a.xref-sec.xref-level-3:not(.xref-unnumbered))::after {
+  content: var(--word-section) " " target-counter(attr(href), section) "." target-counter(attr(href), subsection);
+}
+:where(body.numbered a.xref-sec.xref-level-4:not(.xref-unnumbered))::after {
+  content: var(--word-section) " " target-counter(attr(href), section) "." target-counter(attr(href), subsection) "."
     target-counter(attr(href), subsubsection);
 }
 :where(a.xref-missing)::after { content: "??"; font-weight: bold; }
+
+/* :::: columns, with a ::: column for each */
+:where(.columns) { display: flex; gap: 1.5em; }
+:where(.column) { flex: 1; }
+:where(.columns, .column) > .head-only { display: none; }
+
+/* the table of contents, $toc$ in template.html */
+:where(.toc) ul { margin: 0; padding: 0; list-style: none; }
+:where(.toc-title)::before { content: var(--word-contents); }
+:where(.toc-entry) { text-align: left; }
+:where(.toc-entry) a { color: inherit; text-decoration: none; }
+:where(.toc-entry)::before { display: inline-block; }
+:where(.toc-entry)::after { content: leader(". ") " " target-counter(attr(data-target), page); }
+:where(body.numbered .toc-2:not(.unnumbered)) > .toc-entry::before {
+  content: target-counter(attr(data-target), section); min-width: 1.6em;
+}
+:where(body.numbered .toc-3:not(.unnumbered)) > .toc-entry::before {
+  content: target-counter(attr(data-target), section) "." target-counter(attr(data-target), subsection); min-width: 2.4em;
+}
+:where(body.numbered .toc-4:not(.unnumbered)) > .toc-entry::before {
+  content: target-counter(attr(data-target), section) "." target-counter(attr(data-target), subsection) "."
+    target-counter(attr(data-target), subsubsection);
+  min-width: 3.2em;
+}
 
 /* definition lists */
 :where(dt) { font-weight: bold; margin-top: 0.4em; }
@@ -145,7 +207,41 @@ ${references}
 :where(header .abstract) { margin: 1em 0; }
 /* the label runs into the first line, whether a paragraph follows or bare text */
 :where(header .abstract-title) { float: left; margin-right: 0.3em; font-weight: bold; }
+:where(header .abstract-title)::before { content: var(--word-abstract) "."; }
 `;
+
+  // An option that several templates have goes by the same id in all of them, since the page keeps the values that
+  // were changed by id: they stay when another template is chosen. These are the ones about the page.
+  root.HELIUM_PAGE_NUMBERS_OPTION = (numbers) => `  - id: page-numbers
+    title: Page numbers
+    type: class-select
+    default: page-numbers-${numbers}
+    options:
+      - { label: None, value: page-numbers-none }
+      - { label: Bottom left, value: page-numbers-left }
+      - { label: Bottom center, value: page-numbers-center }
+      - { label: Bottom right, value: page-numbers-right }
+`;
+  root.HELIUM_PAGE_OPTIONS = ({ top, bottom, left, right, numbers }) => `  - id: page-size
+    title: Page size
+    type: variable-select
+    default: A4
+    options:
+      - { label: A4, value: A4 }
+      - { label: US Letter, value: letter }
+      - { label: A5, value: A5 }
+${Object.entries({ top, bottom, left, right }).map(([side, value]) => `  - id: margin-${side}
+    title: ${side[0].toUpperCase()}${side.slice(1)} margin
+    type: variable-number
+    default: ${value}
+    min: 0
+    max: 60
+    format: mm
+`).join("")}${numbers ? root.HELIUM_PAGE_NUMBERS_OPTION(numbers) : ""}`;
+  // The page numbers are named pages: a page takes the name of the body's `page`.
+  root.HELIUM_PAGE_NUMBERS_CSS = (style) => ["left", "center", "right"].map((side) =>
+    `body.page-numbers-${side} { page: numbered-${side}; }
+@page numbered-${side} { @bottom-${side} { content: counter(page); ${style} } }`).join("\n");
 
   // The template.html of a document with a title, an abstract and a text: default and article.
   root.HELIUM_TITLE_BLOCK_HTML = String.raw`$-- The title block. $name$ is a field of the front matter, $if(name)$ asks whether the document has it.
@@ -175,7 +271,7 @@ $if(date)$
 $endif$
 $if(abstract)$
 <div class="abstract">
-<div class="abstract-title">Abstract.</div>
+<div class="abstract-title"></div>
 $abstract$
 </div>
 $endif$

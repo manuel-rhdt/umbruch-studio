@@ -9,7 +9,43 @@
   "ids": {
     "eq-gauss": "div",
     "tbl-milestones": "div",
-    "sec-next": "h2"
+    "sec-next": "h2",
+    "background": "h2",
+    "results": "h2",
+    "milestones": "h3",
+    "the-multivariate-case": "h3"
   },
+  "headings": [
+    {
+      "level": 2,
+      "id": "background",
+      "html": "Background",
+      "unnumbered": false
+    },
+    {
+      "level": 2,
+      "id": "results",
+      "html": "Results",
+      "unnumbered": false
+    },
+    {
+      "level": 3,
+      "id": "milestones",
+      "html": "Milestones",
+      "unnumbered": false
+    },
+    {
+      "level": 3,
+      "id": "the-multivariate-case",
+      "html": "The multivariate case",
+      "unnumbered": false
+    },
+    {
+      "level": 2,
+      "id": "sec-next",
+      "html": "Next quarter",
+      "unnumbered": false
+    }
+  ],
   "errors": []
 }

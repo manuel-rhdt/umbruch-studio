@@ -5,7 +5,7 @@ const path = require("node:path");
 const markdown = require("../public/markdown.js");
 const { fillTemplate } = require("../public/pipeline.js");
 require("../public/default-template.js");
-for (const file of ["letter", "article", "report"]) require(`../public/templates/${file}.js`);
+for (const file of ["letter", "article", "report", "book", "slides", "sheet"]) require(`../public/templates/${file}.js`);
 
 const goldenDir = path.join(__dirname, "golden");
 // a document has the template that it is named after, else the default one

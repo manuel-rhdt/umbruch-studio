@@ -8,15 +8,35 @@
     "abstract": "The abstract is **block** Markdown with $x^2$ math.\n"
   },
   "ids": {
-    "sec-text": "h1",
-    "sec-math": "h2",
+    "sec-text": "h2",
+    "sec-math": "h3",
     "eq-system": "div",
     "eq:energy": "div",
     "thm-main": "div",
-    "sec-figures": "h2",
+    "sec-figures": "h3",
     "fig-box": "div",
     "tbl-values": "div"
   },
+  "headings": [
+    {
+      "level": 2,
+      "id": "sec-text",
+      "html": "Headings and text",
+      "unnumbered": false
+    },
+    {
+      "level": 3,
+      "id": "sec-math",
+      "html": "Math",
+      "unnumbered": false
+    },
+    {
+      "level": 3,
+      "id": "sec-figures",
+      "html": "Figures, tables and code",
+      "unnumbered": false
+    }
+  ],
   "errors": [
     "cross-reference: no element has the id fig-missing"
   ]

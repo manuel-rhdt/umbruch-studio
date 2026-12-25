@@ -44,7 +44,7 @@
     const set = (name) => (known ? known.has(name) : Object.hasOwn(meta, name) && isSet(meta[name]));
     let used = [];
     try {
-      used = templates.variables(templateHtml).filter(({ name }) => name !== "body");
+      used = templates.variables(templateHtml).filter(({ name }) => name !== "body" && name !== "toc");
     } catch {
       return { fields: [], general: GENERAL.map((name) => ({ name, set: set(name) })), unused: [], errors }; // the log reports the template
     }

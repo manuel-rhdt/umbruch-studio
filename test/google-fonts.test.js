@@ -62,7 +62,7 @@ test("font discovery handles empty strings, comments and either kind of quotes",
 test("the actual default template discovers the selected document font", async () => {
   require("../public/default-template.js");
   const html = HeliumStyles.buildDocument("<p>A paragraph.</p>", globalThis.HELIUM_DEFAULT_TEMPLATE,
-    { "body-font": '"Lato", sans-serif' }, "test");
+    { "font": '"Lato", sans-serif' }, "test");
   const { html: embedded, warnings } = await HeliumFonts.embed(html, { fetch: okFetch() });
   assert.deepEqual(warnings, []);
   assert.equal((embedded.match(/@font-face/g) || []).length, 4);

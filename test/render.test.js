@@ -87,9 +87,9 @@ test("renders every font of the default template, without warnings about its sty
   require("../public/default-template.js");
   const styles = require("../public/styles.js");
   const template = globalThis.HELIUM_DEFAULT_TEMPLATE;
-  const font = styles.parseTemplate(template).sections.flatMap((s) => s.settings).find((s) => s.id === "body-font");
+  const font = styles.parseTemplate(template).sections.flatMap((s) => s.settings).find((s) => s.id === "font");
   for (const { value } of font.options) {
-    const html = styles.buildDocument("<p>Some <strong>bold</strong> and <em>italic</em> text.</p>", template, { "body-font": value }, "t");
+    const html = styles.buildDocument("<p>Some <strong>bold</strong> and <em>italic</em> text.</p>", template, { "font": value }, "t");
     const { pdf, error, log } = await render(html);
     assert.equal(error, undefined, value);
     assert.ok(isPdf(pdf), value);
@@ -105,7 +105,7 @@ test("the document font setting selects the requested built-in face", needsWasm,
     ['"TeX Gyre Heros", sans-serif', /TeXGyreHeros-Regular/],
     ['"TeX Gyre Cursor", monospace', /TeXGyreCursor-Regular/],
   ]) {
-    const html = styles.buildDocument("<p>A paragraph of ordinary text.</p>", globalThis.HELIUM_DEFAULT_TEMPLATE, { "body-font": value }, "t");
+    const html = styles.buildDocument("<p>A paragraph of ordinary text.</p>", globalThis.HELIUM_DEFAULT_TEMPLATE, { "font": value }, "t");
     const { pdf, error } = await render(html);
     assert.equal(error, undefined);
     assert.match(pdfText(pdf), expected, value);
@@ -116,7 +116,7 @@ test("the example of every template renders without warnings", needsWasm, async 
   global.window ??= {};
   require("../public/example.js");
   require("../public/default-template.js");
-  for (const file of ["letter", "article", "report"]) require(`../public/templates/${file}.js`);
+  for (const file of ["letter", "article", "report", "book", "slides", "sheet"]) require(`../public/templates/${file}.js`);
   const assets = require("../public/workspace-assets.js");
   const pipeline = require("../public/pipeline.js");
   const { citationLoaders } = require("../scripts/helium.js");
@@ -136,12 +136,12 @@ test("the example of every template renders without warnings", needsWasm, async 
 
 test("template page-size options reach every page of the rendered PDF", needsWasm, async () => {
   require("../public/default-template.js");
-  for (const file of ["letter", "article", "report"]) require(`../public/templates/${file}.js`);
+  for (const file of ["letter", "article", "report", "book", "slides", "sheet"]) require(`../public/templates/${file}.js`);
   const styles = require("../public/styles.js");
-  for (const [id, setting] of [["default", "document-page-size"], ["article", "article-page-size"], ["report", "report-page-size"]]) {
+  for (const id of ["default", "article", "report"]) {
     const template = globalThis.HELIUM_TEMPLATES.find((t) => t.id === id);
     const html = styles.buildDocument("<header><h1 class=\"title\">Title</h1></header><main><p>Text.</p></main>",
-      template.css, { [setting]: "letter" }, "t");
+      template.css, { "page-size": "letter" }, "t");
     const { pdf, error, log } = await render(html);
     assert.equal(error, undefined, id);
     assert.equal(log, "", id);
@@ -217,10 +217,17 @@ test("a Google font is embedded with its regular, bold, italic and bold italic f
 });
 
 test("the rules of a style group reach the renderer, also for the :is() selector of the environments", needsWasm, async () => {
-  require("../public/default-template.js");
   const styles = require("../public/styles.js");
   const markdown = require("../public/markdown.js");
-  const template = globalThis.HELIUM_DEFAULT_TEMPLATE;
+  require("../public/templates/blocks.js");
+  const template = `/* @settings
+name: Theorems
+id: env
+use: text-style
+selector: ":is(.theorem, .lemma), :is(.theorem, .lemma) :is(p, li)"
+*/
+body { font-family: "TeX Gyre Termes", serif; }
+${globalThis.HELIUM_BLOCKS_CSS}`;
   const html = (values) =>
     styles.buildDocument(markdown.render("::: {.theorem}\nA claim.\n:::\n"), template, values, "t", "en");
   const fonts = async (values) => {
@@ -238,10 +245,9 @@ test("the rules of a style group reach the renderer, also for the :is() selector
 });
 
 test("word spacing, justification and a font from the group change the layout", needsWasm, async () => {
-  require("../public/default-template.js");
   const styles = require("../public/styles.js");
   const body = `<p>${"Internationalization of electroencephalographic instrumentation notwithstanding. ".repeat(30)}</p>`;
-  const make = (values) => render(styles.buildDocument(body, globalThis.HELIUM_DEFAULT_TEMPLATE, values, "t", "en"));
+  const make = (values) => render(styles.buildDocument(body, "/* @settings\nname: Body\nid: body\nuse: text-style\nselector: body\n*/", values, "t", "en"));
   const base = await make({});
   for (const values of [{ "body-align": "justify" }, { "body-word-spacing": 0.5 }, { "body-letter-spacing": 0.1 }, { "body-hyphens": "auto" }, { "body-line-height": 2 }]) {
     const result = await make(values);
@@ -249,4 +255,97 @@ test("word spacing, justification and a font from the group change the layout", 
     assert.equal(result.log, "", JSON.stringify(values));
     assert.notDeepEqual(Buffer.from(result.pdf), Buffer.from(base.pdf), `${JSON.stringify(values)} has an effect`);
   }
+});
+
+// The text of the pages as the engine laid it out, generated numbers and labels included
+async function textOf(source, templateId, styleValues = {}) {
+  await renderer();
+  const { CpuViewer } = await import(pathToFileURL(path.join(pkg, "umbruch_wasm.js")).href);
+  require("../public/default-template.js");
+  for (const name of ["letter", "article", "report", "book", "slides", "sheet"]) require(`../public/templates/${name}.js`);
+  const { css, html: templateHtml } = globalThis.HELIUM_TEMPLATES.find(({ id }) => id === templateId);
+  const { html } = await require("../public/pipeline.js").build({ source, name: "t", template: css, templateHtml, styleValues });
+  const viewer = new CpuViewer();
+  const pages = viewer.load(html);
+  const runs = Array.from({ length: pages }, (_, i) => viewer.text(i)).flat();
+  viewer.free();
+  return runs.map(({ words }) => words.map(([word]) => word).join("")).join(" ").replace(/\s+/g, " ").replace(/ (?=[.,])/g, "");
+}
+const SECTIONS = "---\ntitle: T\n---\n\n# Aa {#sec-a}\n\n## Bb {#sec-b}\n\n### Cc {#sec-c}\n\n# Dd\n\n## Ee {#sec-e}\n\nSee @sec-a, @sec-b, @sec-c, @sec-e.\n";
+
+test("sections are numbered from 1 in every section, and references show the same numbers", needsWasm, async () => {
+  for (const id of ["default", "article", "report"]) {
+    const text = await textOf(SECTIONS, id, { numbered: true });
+    for (const heading of [/\b1\.? Aa/, /1\.1 Bb/, /1\.1\.1 Cc/, /\b2\.? Dd/, /2\.1 Ee/]) assert.match(text, heading, id);
+    assert.match(text, /See Section 1, Section 1\.1, Section 1\.1\.1, Section 2\.1\./, id);
+  }
+});
+
+test("a reference shows the title of a section that has no number on the page", needsWasm, async () => {
+  for (const id of ["default", "article", "report", "letter"]) {
+    const text = await textOf(SECTIONS, id, { numbered: false });
+    assert.match(text, /See Section “Aa”, Section “Bb”, Section “Cc”, Section “Ee”\./, id);
+    assert.doesNotMatch(text, /\d/, id);
+  }
+});
+
+test("the labels are in the language of the document, and English where it is unknown", needsWasm, async () => {
+  const source = (lang) => `---\ntitle: T\nabstract: X\nlang: ${lang}\n---\n\n::: {.theorem #thm-a title="G"}\nY\n:::\n\n::: proof\nZ\n:::\n\n@thm-a\n`;
+  for (const [lang, pattern] of Object.entries({
+    "de-AT": /Zusammenfassung\. .*Satz 1 \(G\)\. .*Beweis\. .*Satz 1/,
+    fr: /Résumé\. .*Théorème 1 \(G\)\. .*Démonstration\. .*Théorème 1/,
+    sv: /Abstract\. .*Theorem 1 \(G\)\. .*Proof\. .*Theorem 1/,
+  })) assert.match(await textOf(source(lang), "article"), pattern, lang);
+});
+
+test("a section with the class unnumbered has no number and does not count", needsWasm, async () => {
+  const text = await textOf("---\ntitle: T\n---\n\n# Preface {#sec-p .unnumbered}\n\n# Aa {#sec-a}\n\nSee @sec-p and @sec-a.\n", "report");
+  assert.match(text, /T Preface 1 Aa See Section “Preface” and Section 1\./);
+});
+
+test("slides: one for every section, for a line --- and for a divider", needsWasm, async () => {
+  require("../public/templates/slides.js");
+  const { css, html: templateHtml } = globalThis.HELIUM_TEMPLATES.find(({ id }) => id === "slides");
+  const pages = async (source, styleValues = {}) => {
+    const { html } = await require("../public/pipeline.js").build({ source, name: "t", template: css, templateHtml, styleValues });
+    const { pdf, pages: count, log } = await render(html);
+    assert.equal(log, "");
+    const boxes = [...pdfText(pdf).matchAll(/\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/g)];
+    return { count, ratios: new Set(boxes.map(([, w, h]) => (w / h).toFixed(2))) };
+  };
+  const talk = "---\ntitle: T\n---\n\n# A\n\na\n\n## a sub\n\n---\n\nb\n\n# Part {.section}\n\n# C\n\nc\n";
+  assert.deepEqual(await pages(talk), { count: 5, ratios: new Set(["1.78"]) });
+  assert.deepEqual(await pages(talk, { "slide-format": "128mm 96mm" }), { count: 5, ratios: new Set(["1.33"]) });
+  assert.equal((await pages("## A\n\na\n")).count, 1, "no empty page before the first slide");
+});
+
+test("a problem sheet: exercises count on their own, and one option shows the solutions", needsWasm, async () => {
+  const source = "---\ntitle: T\ndue: D\nlang: de\n---\n\n::: theorem\nA\n:::\n\n::: {.exercise #exr-a title=\"Eins\" points=4}\n1. X\n2. Y\n:::\n\n::: solution\nGeheim\n:::\n\n::: {.exercise points=1}\nSiehe @exr-a.\n:::\n";
+  const sheet = await textOf(source, "sheet");
+  assert.match(sheet, /Abgabe: D/);
+  assert.match(sheet, /Aufgabe 1\. Eins/);
+  assert.match(sheet, /4 Punkte/);
+  assert.match(sheet, /1 Punkt(?!e)/);
+  assert.match(sheet, /Aufgabe 2 .*Siehe Aufgabe 1\./);
+  assert.doesNotMatch(sheet, /Geheim|Lösung/);
+  assert.match(await textOf(source, "sheet", { solutions: true }), /Lösung\. Geheim/);
+  assert.match(await textOf(source, "article"), /Lösung\. Geheim/);
+});
+
+const CHAPTERS = "---\ntitle: T\n---\n\n# Pre {.unnumbered}\n\n# Aa {#sec-a}\n\n## Bb\n\n$$ x $$ {#eq-x}\n\n# Cc\n\n$$ y $$ {#eq-y}\n\n::: {.theorem #thm-y}\nY\n:::\n\nSee @sec-a, @eq-x, @eq-y, @thm-y.\n";
+
+test("a book has a table of contents and numbers by chapter", needsWasm, async () => {
+  const text = await textOf(CHAPTERS, "book");
+  assert.match(text, /Contents Pre .*1 1 Aa .*3 1\.1 Bb .*3 2 Cc .*5 /, "the pages of the text begin with 1, and chapters are on right pages");
+  assert.match(text, /Chapter 1 Aa/);
+  assert.match(text, /Theorem 2\.1/);
+  assert.match(text, /See Chapter 1, \(1\.1\), \(2\.1\), Theorem 2\.1\./);
+  assert.match(await textOf(CHAPTERS, "book", { "two-sided": false }), /Contents Pre .*1 1 Aa .*2 1\.1 Bb .*2 2 Cc .*3 /);
+  assert.match(await textOf(CHAPTERS, "book", { "chapter-numbers": false }), /See Chapter 1, \(1\), \(2\), Theorem 1\./);
+  assert.doesNotMatch(await textOf(CHAPTERS, "book", { contents: false }), /Contents/);
+});
+
+test("the report has a table of contents if the option is on", needsWasm, async () => {
+  assert.doesNotMatch(await textOf(CHAPTERS, "report"), /Contents/);
+  assert.match(await textOf(CHAPTERS, "report", { contents: true }), /Contents Pre .*1 Aa .*1\.1 Bb/);
 });

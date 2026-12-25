@@ -58,7 +58,7 @@ test("citeproc-js formats clusters, locators, and a bibliography from workspace 
   assert.deepEqual(errors, []);
   assert.match(html, /\(Roe, 2020; Doe, 2024, pp\. 12–14\)/);
   assert.match(html, /Then .*\(Doe, 2024\)/);
-  assert.match(html, /<h2>Works cited<\/h2>/);
+  assert.match(html, /<h2 id="bibliography">Works cited<\/h2>/);
   assert.match(html, /Über das Lesen/);
   assert.doesNotMatch(html, /Uncited book|assets\/refs\.json/);
   assert.ok(html.indexOf("Über das Lesen") < html.indexOf("Writing"));
@@ -117,7 +117,7 @@ test("Welsh uses the official catalog even though citeproc-js has no built-in We
   const { html, errors } = await render("Text [@doe, pp. 12–14].", { fields: "lang: cy\n", requests });
   assert.deepEqual(errors, []);
   assert.match(html, /Doe, 2024, tt\. 12–14/);
-  assert.match(html, /<h2>Cyfeirnodau<\/h2>/);
+  assert.match(html, /<h2 id="bibliography">Cyfeirnodau<\/h2>/);
   assert.deepEqual(requests.filter((request) => request.startsWith("https:")).map((path) => basename(path)), ["locales-cy-GB.xml"]);
 });
 
@@ -129,7 +129,7 @@ test("a style's language overrides the document and an unlisted dialect uses the
   const { html, errors } = await render("Text [@doe].", { style: frenchStyle, fields: "lang: cy\n" });
   assert.deepEqual(errors, []);
   assert.match(html, />et Über das Lesen<\/span>/);
-  assert.match(html, /<h2>Références<\/h2>/);
+  assert.match(html, /<h2 id="bibliography">Références<\/h2>/);
 });
 
 test("a language outside the catalog uses English and still accepts a custom heading", async () => {
@@ -139,7 +139,7 @@ test("a language outside the catalog uses English and still accepts a custom hea
   });
   assert.deepEqual(errors, []);
   assert.match(html, /Doe, 2024, p\. 12/);
-  assert.match(html, /<h2>Sources<\/h2>/);
+  assert.match(html, /<h2 id="bibliography">Sources<\/h2>/);
   assert.ok(requests.every((path) => path.startsWith("csl/")));
 });
 

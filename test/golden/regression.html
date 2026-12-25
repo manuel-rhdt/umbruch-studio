@@ -8,13 +8,13 @@
 </div>
 <p class="date">2026-12-05</p>
 <div class="abstract">
-<div class="abstract-title">Abstract.</div>
+<div class="abstract-title"></div>
 <p>The abstract is <strong>block</strong> Markdown with <math display="inline"><msup><mi>x</mi><mn class="tml-sml-pad">2</mn></msup></math> math.</p>
 
 </div>
 </header>
 <main>
-<h1 id="sec-text">Headings and text</h1>
+<h2 id="sec-text">Headings and text</h2>
 <p>A paragraph with <em>emphasis</em>, <strong>strong</strong>, <code>code</code>, a <a href="https://example.com" target="_blank">link</a>, a
 span <span class="smallcaps">styled</span>, and an amount of $5 that stays text.<span class="footnote" id="fn1" role="doc-footnote" data-footnote-number="1">A footnote with <em>emphasis</em> and <math display="inline"><mi>y</mi></math> math.</span></p>
 <blockquote>
@@ -33,17 +33,17 @@ over two lines.</p>
 <dt>Term</dt>
 <dd>Definition of the term.</dd>
 </dl>
-<h2 id="sec-math">Math</h2>
+<h3 id="sec-math">Math</h3>
 <p>Inline <math display="inline"><mrow><msup><mi>e</mi><mrow class="tml-sml-pad"><mi>i</mi><mi>π</mi></mrow></msup><mo>+</mo><mn>1</mn><mo>=</mo><mn>0</mn></mrow></math> and display math:</p>
 <div class="equation" id="eq-system"><math display="block" class="tml-display"><mtable displaystyle="true" class="tml-jot"><mtr><mtd class="tml-right" style="padding-left:0em;padding-right:0em;"><mi>a</mi></mtd><mtd class="tml-left" style="padding-left:0em;padding-right:0em;"><mrow><mo>=</mo><mi>b</mi><mo>+</mo><mi>c</mi></mrow></mtd></mtr><mtr><mtd class="tml-right" style="padding-left:0em;padding-right:0em;"><mi>d</mi></mtd><mtd class="tml-left" style="padding-left:0em;padding-right:0em;"><mrow><mo>=</mo><mi>e</mi></mrow></mtd></mtr></mtable></math></div>
 <p>A TeX-style label names an equation too:</p>
 <div class="equation" id="eq:energy"><math display="block" class="tml-display"><mrow><mi>E</mi><mo>=</mo><mi>m</mi><msup><mi>c</mi><mn class="tml-sml-pad">2</mn></msup></mrow></math></div>
-<p>See <a class="xref xref-eq" href="#eq-system"><span class="xref-id">eq-system</span></a>, <a class="xref xref-eq" href="#eq:energy"><span class="xref-id">eq:energy</span></a>, <a class="xref xref-sec xref-level-1" href="#sec-text"><span class="xref-id">sec-text</span></a> and <a class="xref xref-thm" href="#thm-main"><span class="xref-id">thm-main</span></a>; <a class="xref xref-fig xref-missing" href="#fig-missing"><span class="xref-id">fig-missing</span></a> has no target. The link form
+<p>See <a class="xref xref-eq" href="#eq-system"><span class="xref-id">eq-system</span></a>, <a class="xref xref-eq" href="#eq:energy"><span class="xref-id">eq:energy</span></a>, <a class="xref xref-sec xref-level-2" href="#sec-text"><span class="xref-id">sec-text</span></a> and <a class="xref xref-thm" href="#thm-main"><span class="xref-id">thm-main</span></a>; <a class="xref xref-fig xref-missing" href="#fig-missing"><span class="xref-id">fig-missing</span></a> has no target. The link form
 <a class="xref xref-thm" href="#thm-main"><span class="xref-id">thm-main</span></a> is the same reference, and <a href="#thm-main">the theorem</a> is an ordinary link.</p>
 <div class="theorem" id="thm-main" title="Main result">
 <p><span class="head" title="Main result"></span>For all <math display="inline"><mi>x</mi></math>, <math display="inline"><mrow><mi>f</mi><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>x</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>≥</mo><mn>0</mn></mrow></math>.</p>
 </div>
-<h2 id="sec-figures">Figures, tables and code</h2>
+<h3 id="sec-figures">Figures, tables and code</h3>
 <div class="figure" id="fig-box">
 <p><span class="head"></span><img src="assets/box.svg" alt="A box"></p>
 <p>The caption of the figure.</p>

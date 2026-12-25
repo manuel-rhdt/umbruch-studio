@@ -9,6 +9,7 @@
 //   ::: {.theorem #thm-x}       fenced divs (classes, id, attributes), which nest with longer fences
 //   [text]{.smallcaps}          bracketed spans
 //   $$ x $$ {#eq-x}             a labelled equation: <div class="equation" id="eq-x">
+//   # Heading                   a section like ##, if the title is in the front matter (see sectionLevels)
 //   @thm-x                      a cross-reference to the element with that id (see xrefs below)
 //   text[^1] / [^1]: note       native paged-media footnotes
 //   Term\n: definition          definition lists
@@ -400,19 +401,52 @@
     return true;
   }
 
-  // the ids of the document, with the tag of their element, for the cross-references
+  // The sections of the text are <h2>, since the title is the <h1>. A document can write them as `##` or, as usual
+  // with Pandoc, as `#`: then every heading goes one level down. `#` is a section if the title is in the front
+  // matter or if there are several; a single `#` without such a title is the title of the document and stays.
+  function sectionLevels(state) {
+    if (!state.env.isText) return;
+    const headings = state.tokens.filter((token) => /^heading_(open|close)$/.test(token.type));
+    const top = headings.filter((token) => token.type === "heading_open" && token.tag === "h1").length;
+    if (!(top > 1 || (top === 1 && state.env.hasTitle))) return;
+    for (const token of headings) token.tag = `h${Math.min(Number(token.tag.slice(1)) + 1, 6)}`;
+  }
+
+  const tagOf = (token) => token.tag + (/(^| )unnumbered( |$)/.test(token.attrGet("class") ?? "") ? ".unnumbered" : "");
+
+  // the ids of the document, with the tag of their element (h2.unnumbered for a section without a number), for the
+  // cross-references
   // (plus `env.knownIds`, the ids of the text, when the front matter is rendered on its own)
   function collectIds(state) {
     const ids = new Map(state.env.knownIds ?? []);
     const visit = (tokens) => {
       for (const token of tokens) {
         const id = token.type === "math_block" ? token.meta?.id : token.nesting === 1 ? token.attrGet("id") : null;
-        if (id && !ids.has(id)) ids.set(id, token.type === "math_block" ? "div" : token.tag);
+        if (id && !ids.has(id)) ids.set(id, token.type === "math_block" ? "div" : tagOf(token));
         if (token.children) visit(token.children);
       }
     };
     visit(state.tokens);
     state.env.ids = ids;
+    if (state.env.isText) headingIds(state.tokens, ids);
+  }
+
+  // An id that is not taken, made from a text as Pandoc does it: "Main result!" becomes main-result
+  function freeId(text, ids) {
+    const base = text.toLowerCase().replace(/[^\p{L}\p{N}\s_.-]/gu, "").trim().replace(/\s+/g, "-").replace(/^[^\p{L}]+/u, "") || "section";
+    let id = base;
+    for (let n = 1; ids.has(id); n++) id = `${base}-${n}`;
+    return id;
+  }
+  // The headings of the text that have no id get one, for the table of contents
+  function headingIds(tokens, ids) {
+    tokens.forEach((token, i) => {
+      if (token.type !== "heading_open" || token.attrGet("id")) return;
+      const text = tokens[i + 1].children.filter(({ type }) => type === "text" || type === "code_inline").map(({ content }) => content).join("");
+      const id = freeId(text, ids);
+      token.attrSet("id", id);
+      ids.set(id, tagOf(token));
+    });
   }
 
   // the ids that cross-references of the text or the abstract point to and that do not exist
@@ -495,6 +529,7 @@
   md.use(footnotePlugin);
   md.use(deflistPlugin);
   md.use(attrsPlugin, { leftDelimiter: "{", rightDelimiter: "}", allowedAttributes: [] });
+  md.core.ruler.push("section_levels", sectionLevels);
   md.core.ruler.push("collect_ids", collectIds);
 
   // A link without text whose target is an id of a known kind, `[](#eq-gauss)`, is a cross-reference like
@@ -542,7 +577,7 @@
     const kind = id.match(/^[a-z]+/)[0];
     const classes = ["xref", `xref-${kind}`];
     if (!tag) classes.push("xref-missing");
-    else if (/^h[1-6]$/.test(tag)) classes.push(`xref-level-${tag.slice(1)}`);
+    else if (/^h[1-6]\b/.test(tag)) classes.push(`xref-level-${tag[1]}`, ...(tag.endsWith(".unnumbered") ? ["xref-unnumbered"] : []));
     return `<a class="${classes.join(" ")}" href="#${escapeHtml(id)}"><span class="xref-id">${escapeHtml(id)}</span></a>`;
   };
 
@@ -668,6 +703,7 @@
   //                meta  the front matter as parsed (title, author, abstract, ...), unrendered
   //                ids   the target index: every id of the text with the tag of its element,
   //                      for cross-references and, later, tables of contents
+  //                headings  the sections, for the table of contents (see contents)
   //                macros  the TeX macros that the text defines, if any, for the formulas of the title block
   //   errors     problems to show in the log (front matter that is not valid YAML, unknown citation keys,
   //              cross-references to nothing, formulas with errors)
@@ -678,7 +714,7 @@
   // `options.sourceLines` marks the blocks with the lines they came from (see `source_lines`).
   function renderBody(source, options = {}) {
     const { meta, body, errors } = options.frontMatter ?? splitFrontMatter(source);
-    const env = { sourceLines: Boolean(options.sourceLines), resolveImage: options.resolveImage, citations: options.citations };
+    const env = { sourceLines: Boolean(options.sourceLines), resolveImage: options.resolveImage, citations: options.citations, isText: true, hasTitle: Boolean(scalar(meta.title)) };
     const tokens = md.parse(body, env);
     // An abstract with citations is part of the text for their order (it comes first) and is rendered here, with
     // the ids of the text known; templateVariables takes the HTML from the model. Without citations it is
@@ -697,16 +733,60 @@
     const main = md.renderer.render(tokens, md.options, env);
     // the bibliography is part of the text: the last thing in <main>
     const heading = scalar(meta["reference-section-title"]) ?? env.citations?.heading ?? "References";
+    const bibliographyId = freeId("bibliography", env.ids);
     const bibliography = references?.bibliography
-      ? `<section class="bibliography" role="doc-bibliography">\n<h2>${escapeHtml(heading)}</h2>\n${references.bibliography}</section>\n`
+      ? `<section class="bibliography" role="doc-bibliography">\n<h2 id="${bibliographyId}">${escapeHtml(heading)}</h2>\n${references.bibliography}</section>\n`
       : "";
     const model = { meta: plainData(meta), ids: Object.fromEntries(env.ids ?? []) };
+    model.headings = contents(tokens, env);
+    if (bibliography) model.headings.push({ level: 2, id: bibliographyId, html: escapeHtml(heading), unnumbered: true });
     // The title block comes before the text, but its formulas can use the macros of the text as well.
     if (env.macros.sources.length) model.macros = env.macros.sources;
     const fieldMath = () => ({ macros: macroSet(model.macros), mathErrors: env.mathErrors, mathPlace: "front matter" });
     if (abstractTokens) model.rendered = { abstract: md.renderer.render(abstractTokens, md.options, Object.assign(abstractEnv, fieldMath())) };
     if (JSON.stringify(model.meta).includes("$")) templateVariables({ body_html: "", model }, fieldMath()); // for its errors
     return { body_html: main + bibliography, model, errors: [...errors, ...missing, ...(references?.errors ?? []), ...env.mathErrors] };
+  }
+
+  // The sections of the text for the table of contents: [{ level, id, html, unnumbered }]. Notes are left out of
+  // the titles, and so are ids, which would be there twice.
+  function contents(tokens, env) {
+    const result = [];
+    tokens.forEach((token, i) => {
+      if (token.type !== "heading_open" || !/^h[2-4]$/.test(token.tag)) return;
+      const title = tokens[i + 1].children.filter(({ type }) => type !== "footnote_ref").map((child) => {
+        if (!child.attrGet("id")) return child;
+        return Object.assign(Object.create(Object.getPrototypeOf(child)), child, { attrs: child.attrs.filter(([name]) => name !== "id") });
+      });
+      result.push({
+        level: Number(token.tag[1]),
+        id: token.attrGet("id"),
+        html: md.renderer.renderInline(title, md.options, env),
+        unnumbered: tagOf(token).endsWith(".unnumbered"),
+      });
+    });
+    return result;
+  }
+
+  // The table of contents as nested lists. The style sheet writes the numbers and the pages, with
+  // target-counter(attr(data-target), ...). A title that has a link of its own (a reference) is not a link.
+  function tocHtml(headings) {
+    let html = "";
+    const open = []; // the levels of the lists that are open
+    for (const { level, id, html: title, unnumbered } of headings) {
+      while (open.length > 1 && level < open.at(-1)) {
+        html += "</li>\n</ul>\n";
+        open.pop();
+      }
+      if (!open.length || level > open.at(-1)) {
+        html += `${open.length ? "\n" : ""}<ul>\n`;
+        open.push(level);
+      } else html += "</li>\n";
+      const target = `#${escapeHtml(id)}`;
+      html += `<li class="toc-${level}${unnumbered ? " unnumbered" : ""}"><div class="toc-entry" data-target="${target}">${
+        /<a\b/.test(title) ? `<span>${title}</span>` : `<a href="${target}">${title}</a>`}</div>`;
+    }
+    return html + "</li>\n</ul>\n".repeat(open.length);
   }
 
   const hasCitation = (tokens) => tokens.some((token) => token.type === "citation" || (token.children && hasCitation(token.children)));
@@ -724,7 +804,7 @@
   const parseValue = (text, env) => (text.includes("\n") ? md.parse(text, env) : md.parseInline(text.trim(), env));
 
   // The variables of template.html (template.js) for a { body_html, model }: every field of the front matter under
-  // its own name, and `body`. Texts become HTML (see parseValue), lists and maps keep their shape with every item
+  // its own name, `body`, and `toc`, the table of contents. Texts become HTML (see parseValue), lists and maps keep their shape with every item
   // treated the same way, and booleans stay booleans (`$if(draft)$`). The one exception is `author`, which is a list
   // of maps for a bare name as well. The variables are made from the model alone, so a field can refer to the text
   // (e.g. "see @tbl-results").
@@ -749,6 +829,8 @@
         .filter((a) => a && !Array.isArray(a) && Object.keys(a).length);
     }
     variables.body = body_html;
+    if (model.headings?.length) variables.toc = tocHtml(model.headings);
+    else delete variables.toc;
     return variables;
   }
 
