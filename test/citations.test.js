@@ -22,6 +22,9 @@ const roe = {
   title: "Writing",
 };
 
+// Without the links from the citations to the entries, which have tests of their own (they use `linked`).
+const unlinked = (html) => html.replace(/<a class="xref xref-cite"[^>]*>(.*?)<\/a>/g, "$1").replace(/<div id="ref-[^"]*">\n([^]*?<\/div>\n)<\/div>\n/g, "$1");
+
 async function render(body, { references = [doe, roe], style, fields = "", requests = [] } = {}) {
   const source = `---\nbibliography: assets/refs.json\n${style ? "csl: assets/style.csl\n" : ""}${fields}---\n\n${body}`;
   const frontMatter = splitFrontMatter(source);
@@ -36,7 +39,8 @@ async function render(body, { references = [doe, roe], style, fields = "", reque
       return readFile(join(__dirname, "../public", path), "utf8");
     },
   });
-  return renderDocument(source, { frontMatter, citations });
+  const result = renderDocument(source, { frontMatter, citations });
+  return { ...result, html: unlinked(result.html), linked: result.html };
 }
 
 function style(type, citation, bibliography) {
@@ -166,7 +170,7 @@ test("with citations the boundary still carries everything: the bibliography is 
     load: (path) => readFile(join(__dirname, "../public", path), "utf8"),
   });
   const parts = renderBody(source, { frontMatter, citations });
-  assert.match(parts.body_html, /\(Doe, 2024\)/);
+  assert.match(unlinked(parts.body_html), /\(Doe, 2024\)/);
   assert.match(parts.body_html, /<section class="bibliography" role="doc-bibliography">/);
   assert.equal(parts.model.meta.bibliography, "assets/refs.json");
   const sent = JSON.parse(JSON.stringify({ body_html: parts.body_html, model: parts.model }));
@@ -209,7 +213,7 @@ test("numbers in a CSL JSON file give the same as text, also where a style sorts
   }
 });
 
-test("the citations and the bibliography are the HTML of citeproc-js, unchanged", async () => {
+test("the citations and the bibliography are the HTML of citeproc-js, unchanged but for the links", async () => {
   const markup = { ...doe, id: "markup", DOI: "10.1002/43:3<338::AID>3.0", URL: 'https://a.test/" onclick="a()',
     title: '<script>alert(1)</script><img src=x onerror=alert(1)> <i>In vivo</i> <a href="javascript:alert(1)">x</a>' };
   const references = [doe, roe, markup];
@@ -271,8 +275,8 @@ async function renderBib(body, files, meta = "bibliography: assets/refs.bib\n") 
 test("a .bib file is the bibliography: accents, math and page ranges are converted", async () => {
   const { html, errors } = await renderBib("See [@muller2024, p. 12] and @roe2020.", { "assets/refs.bib": bibtex });
   assert.deepEqual(errors, []);
-  assert.match(html, /\(Müller and Doe, 2024, p\. 12\)/);
-  assert.match(html, /\(Roe, 2020\)/);
+  assert.match(unlinked(html), /\(Müller and Doe, 2024, p\. 12\)/);
+  assert.match(unlinked(html), /\(Roe, 2020\)/);
   assert.match(html, /Über Lesen and α decay/);
   assert.match(html, /Journal of Reading/);
   assert.ok(html.indexOf("Müller") < html.indexOf("Roe, R."));
@@ -307,8 +311,39 @@ test("citations in the abstract come first in the order and are formatted", asyn
     name: "n", template: "", styleValues: {}, files,
   }, { citationLoaders: require("../scripts/helium.js").citationLoaders });
   assert.deepEqual(r.errors, []);
-  assert.match(r.html, /<div class="abstract">\n<p>We follow <span class="citation">\(Alpha, 2000\)<\/span> and cite <span class="citation">\(Beta, 2001\)<\/span>\.<\/p>/);
-  assert.match(r.html, /Body cites <span class="citation">\(Beta, 2001\)<\/span>\./);
+  const text = unlinked(r.html);
+  assert.match(text, /<div class="abstract">\n<p>We follow <span class="citation">\(Alpha, 2000\)<\/span> and cite <span class="citation">\(Beta, 2001\)<\/span>\.<\/p>/);
+  assert.match(text, /Body cites <span class="citation">\(Beta, 2001\)<\/span>\./);
   const bib = r.html.slice(r.html.indexOf('role="doc-bibliography"'));
   assert.ok(bib.indexOf("Alpha") < bib.indexOf("Beta"));
+});
+
+test("each work of a citation links to its entry", async () => {
+  const bibliography = '<bibliography><layout><text variable="title"/></layout></bibliography>';
+  const numbers = (attributes) => style("in-text", `<citation><layout ${attributes}><text variable="citation-number"/></layout></citation>`, bibliography);
+  const cite = (key, text) => `<a class="xref xref-cite" href="#ref-${key}" role="doc-biblioref">${text}</a>`;
+  const citations = async (css, source = "[@doe] [@doe; @roe]", references = [doe, roe]) => {
+    const { linked: html, errors } = await render(source, { style: css, references });
+    assert.deepEqual(errors, []);
+    for (const [, id] of html.matchAll(/href="#(ref-[^"]*)"/g)) assert.ok(html.includes(`<div id="${id}">\n  <div class="csl-entry">`), id);
+    return [...html.matchAll(/<span class="citation">(.*?)<\/span>/g)].map(([, text]) => text);
+  };
+  assert.deepEqual(await citations(undefined, "[@doe]"), [`(${cite("doe", "Doe")}, ${cite("doe", "2024")})`]);
+  assert.deepEqual(await citations(numbers('vertical-align="sup" delimiter=","')),
+    [`<sup>${cite("doe", 1)}</sup>`, `<sup>${cite("doe", 1)},${cite("roe", 2)}</sup>`]);
+  // citeproc-js 2.5.0 does not call the hook for a number next to a bracket: if this fails after an update, the bug is
+  // fixed, and the README and citations.js can say so
+  const [one, two] = await citations(numbers('prefix="[" suffix="]" delimiter=","'));
+  assert.equal(one, cite("doe", "[1]"));
+  assert.equal(two, `[${cite("doe", 1)},2]`);
+  assert.deepEqual(await citations(numbers('prefix="[" suffix="]"'), "[@a/b]", [{ ...doe, id: "a/b" }]), [cite("a_2Fb", "[1]")]);
+});
+
+test("a note links the title, and a style without a bibliography has no links", async () => {
+  const layout = '<citation><layout suffix="."><group delimiter=", "><text variable="title"/><text variable="publisher"/><text variable="URL"/></group></layout></citation>';
+  const references = [{ ...doe, title: "One", publisher: "P", URL: "https://a.test/x" }];
+  const note = await render("A.[@doe]", { style: style("note", layout, '<bibliography><layout><text variable="title"/></layout></bibliography>'), references });
+  assert.match(note.linked, /role="doc-footnote"[^>]*><a class="xref xref-cite" href="#ref-doe" role="doc-biblioref">One<\/a>, P, <a href="https:\/\/a.test\/x">/);
+  const none = await render("A [@doe].", { style: style("in-text", layout), references });
+  assert.doesNotMatch(none.linked, /xref-cite/);
 });

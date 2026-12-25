@@ -209,10 +209,15 @@ in the bibliography stays as written and is named in the log; an `@word` without
 ordinary text, and so are citations inside code, links and `\[`. A key of the bibliography wins over a
 cross-reference such as `@thm:doe`.
 
-The citations and the entries of the bibliography are the HTML of citeproc-js, unchanged. Its option for links is on,
+Each work in a citation links to its entry, `<a class="xref xref-cite" href="#ref-doe2024">`, and looks like the text
+around it, as cross-references do; `a.xref-cite { color: #1a4d8f; }` in the custom CSS colours the citations. In a note
+style the title of the work is the link. Where a style puts brackets around numbers, a citation of several works,
+`[1, 2]`, has no link for the numbers next to a bracket, because citeproc-js 2.5.0 does not call its hook for them.
+
+The texts of the citations and of the bibliography are those of citeproc-js, unchanged. Its option for links is on,
 so a DOI or web address that the style prints is a link. It has two bugs in 2.5.0: an address without `https://`
 links to doi.org, and a DOI with `<` or `>`, as in older Wiley articles, is encoded twice, which breaks its link and
-in some styles the printed DOI. Citations do not link to their entries yet.
+in some styles the printed DOI.
 
 The bibliography is added at the end of the document, headed "References" (in the language of `lang`;
 `reference-section-title` changes it). The default is a simple author–date style (`public/csl/author-date.csl`).

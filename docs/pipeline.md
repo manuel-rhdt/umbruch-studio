@@ -197,7 +197,8 @@ The goal for now is a complete prototype; performance work comes last.
    - [x] a `.bib` (BibTeX) file as the bibliography, converted to CSL JSON by citation-js
    - [x] citations in the abstract (formatted in document order, before the body; the HTML is in `model.rendered.abstract`); other front matter fields do not take citations
    - [x] DOIs and web addresses of the bibliography link to their pages, by the option of citeproc-js
-   - [ ] citations link to their entries in the bibliography, without editing the output of citeproc-js
+   - [x] citations link to their entries in the bibliography, without editing the output of citeproc-js (its hook
+     `variableWrapper`; numbers next to a bracket in a citation of several works have no link)
    - [x] a golden document with citations (`test/golden/citations.md`; the golden helper prepares them, which is async)
 3. **One pipeline for the page and the command line**
    - [x] `public/pipeline.js`: `build(workspace) → { html, css, errors }`, the page's `buildOutput` moved out of `app.js`

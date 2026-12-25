@@ -121,6 +121,18 @@
     return Object.fromEntries(Object.entries(item).map(([field, value]) => [field, typeof value === "number" ? String(value) : value]));
   }
 
+  // The id of an entry in the bibliography, from the citation key.
+  const entryId = (key) => `ref-${encodeURIComponent(key).replace(/[%'()*!~]/g, "_")}`;
+  const linkTo = (key, html) => `<a class="xref xref-cite" href="#${entryId(key)}" role="doc-biblioref">${html}</a>`;
+
+  // The hook of citeproc-js for each variable that a style prints. In a citation it links to the entry of the work.
+  // A note has much of the entry in it, so there only the title is a link.
+  function linkVariable({ context, xclass, itemData, variableNames }, before, html, after) {
+    const linked = context === "citation" && html && !/<a\b/.test(html) &&
+      (xclass === "note" ? /^title/.test(variableNames[0]) : !["DOI", "URL"].includes(variableNames[0]));
+    return before + (linked ? linkTo(itemData.id, html) : html) + after;
+  }
+
   async function prepare(meta, readFile, { loadCSL = loadEngine, load = loadResource, loadBibtex: loadBibtexParser = loadBibtex } = {}) {
     const entries = await bibliographyData(meta.bibliography, workspaceText(readFile, meta.bibliography, "bibliography"), loadBibtexParser);
     const items = new Map();
@@ -145,7 +157,9 @@
     const sys = {
       retrieveItem: (id) => structuredClone(items.get(id)),
       retrieveLocale,
+      variableWrapper: linkVariable,
     };
+    if (!/<(?:[\w-]+:)?bibliography(?:\s|>)/.test(style)) delete sys.variableWrapper; // nothing to link to
     const processor = new CSL.Engine(sys, style, preferred, true);
     processor.setOutputFormat("html");
     processor.opt.development_extensions.wrap_url_and_doi = true; // links DOIs and web addresses
@@ -164,7 +178,9 @@
     throw new Error("The bibliography must be a BibTeX file, a CSL JSON array or an object with an items array.");
   }
 
-  // The HTML of citeproc-js is used as it is. It has escaped the texts of the bibliography and of the style.
+  // The HTML of citeproc-js is used as it is, with links from its hook (linkVariable). The hook is not called for a
+  // number next to a bracket of the style, `[1]` (a bug of citeproc-js 2.5.0). A citation of one work without a link gets
+  // one around it; in one of several works such a number has none. citeproc-js has escaped the texts of the bibliography and of the style.
   function format(processor, items, clusters) {
     const missing = new Set();
     const known = clusters.filter((cluster) => {
@@ -180,16 +196,18 @@
     const errors = [...missing].map((id) => `citation: unknown key @${id}`);
     if (!known.length) return { bibliography: "", errors };
     processor.rebuildProcessorState(citations, "html").forEach(([, , html], index) => {
-      known[index].html = html;
+      const { items: cited } = known[index];
+      known[index].html = processor.sys.variableWrapper && cited.length === 1 && !/<a\b/.test(html) ? linkTo(cited[0].id, html) : html;
     });
     const result = processor.makeBibliography();
     if (!result?.[1]?.length) return { bibliography: "", errors };
     const [settings, entries] = result;
+    const targets = entries.map((html, index) => `<div id="${entryId(settings.entry_ids[index][0])}">\n${html}</div>\n`);
     const hanging = settings.hangingindent ? " csl-hanging-indent" : "";
     const align = settings["second-field-align"];
     const alignment = align === "flush" || align === "margin" ? ` csl-align-${align}` : "";
     const spacing = `--csl-label-width:${Math.max(1, Number(settings.maxoffset) || 0)}ch;--csl-entry-spacing:${Math.max(0, Number(settings.entryspacing) || 0)}em;line-height:${Math.max(1, Number(settings.linespacing) || 1)}`;
-    const bibliography = `<div class="csl-bib-body${hanging}${alignment}" style="${spacing}">\n${entries.join("")}</div>\n`;
+    const bibliography = `<div class="csl-bib-body${hanging}${alignment}" style="${spacing}">\n${targets.join("")}</div>\n`;
     return { bibliography, errors };
   }
 
