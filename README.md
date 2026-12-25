@@ -353,8 +353,10 @@ the page numbers: `body.page-numbers-right { page: numbered-right; }` with `@pag
 ### The templates
 
 **Change…** in the Style sidebar shows the templates with the first page of their examples. Choosing one replaces the
-HTML and the style sheet and leaves the text and the custom CSS as they are; the **Example** button in the toolbar loads
-the example of the current template.
+HTML and the style sheet and leaves the text and the custom CSS as they are.
+
+**Examples** in the toolbar (on a phone, in the sidebar) opens a finished document for each template, with its template,
+options and files. It replaces the current document, and asks before it does if that is not an example without changes.
 
 - **Default**: the plain style the studio started with.
 - **Letter (DIN 5008)**: the front matter holds the sender (`from`, with `name`, `address`, `phone` and `email`), the

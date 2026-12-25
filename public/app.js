@@ -638,24 +638,66 @@
     persist();
   }
 
-  $("template-button").onclick = () => {
-    $("template-grid").replaceChildren(...templates.map((t) => {
+  // A dialog with a card for every template: the first page of its example, a name and a line of text
+  function chooseCard(kind, current, texts, choose) {
+    const dialog = $(`${kind}-dialog`);
+    const grid = $(`${kind}-grid`);
+    grid.replaceChildren(...templates.map((t) => {
       const card = Object.assign(document.createElement("button"), { type: "button", className: "template-card" });
-      if (t.id === state.templateId) card.setAttribute("aria-current", "true");
+      if (t.id === current) card.setAttribute("aria-current", "true");
+      const [name, text] = texts(t);
       card.append(
         Object.assign(document.createElement("img"), { src: previewOf(t.id), alt: "", width: 150, height: 212 }),
-        Object.assign(document.createElement("strong"), { textContent: t.name }),
-        Object.assign(document.createElement("small"), { textContent: t.description }),
+        Object.assign(document.createElement("strong"), { textContent: name }),
+        Object.assign(document.createElement("small"), { textContent: text }),
       );
-      card.onclick = () => chooseTemplate(t);
+      card.onclick = () => choose(t);
       return card;
     }));
-    $("template-dialog").showModal();
-    $("template-grid").querySelector("[aria-current]")?.focus();
+    dialog.onclick = (event) => {
+      if (event.target === dialog) dialog.close(); // the backdrop
+    };
+    dialog.showModal();
+    grid.querySelector("[aria-current]")?.focus();
+  }
+
+  $("template-button").onclick = () => chooseCard("template", state.templateId, (t) => [t.name, t.description], chooseTemplate);
+
+  // ---------- examples ----------
+
+  // The template whose example the text of the document is, not edited
+  const openExample = () => templates.find((t) => exampleOf(t.id) === markdownDoc.getValue());
+
+  // Is there something that opening another document would lose? The options of an example do not count.
+  async function isOwnDocument() {
+    const example = openExample();
+    if (!example || state.customCss.trim() || templateIsEdited()) return true;
+    const known = new Set((await exampleFiles(example.id)).map(({ path, id }) => `${path} ${id}`));
+    return [...workspaceAssets.values()].some(({ path, id }) => !known.has(`${path} ${id}`));
+  }
+
+  async function loadExample(t) {
+    $("examples-dialog").close();
+    $("workspace").classList.remove("drawer-open");
+    try {
+      await assetReady;
+      if (await isOwnDocument() && !confirm("Replace the current document, its custom CSS and its files with the example?")) return;
+      await setWorkspaceFiles(await exampleFiles(t.id), true);
+    } catch (error) {
+      alert(`The example could not be opened: ${error.message}`);
+      return;
+    }
+    applyWorkspace({ source: exampleOf(t.id), templateId: t.id, templateHtml: t.html, template: t.css, styleValues: {}, customCss: "" });
+    setSourceView("markdown");
+    compile();
+  }
+
+  const exampleTitle = (t) => {
+    const { title, subject } = HeliumMarkdown.splitFrontMatter(exampleOf(t.id)).meta;
+    return title ?? subject ?? t.name;
   };
-  $("template-dialog").onclick = (event) => {
-    if (event.target === event.currentTarget) event.currentTarget.close(); // the backdrop
-  };
+  $("examples-btn").onclick = $("examples-link").onclick = () =>
+    chooseCard("examples", openExample()?.id, (t) => [exampleTitle(t), t.name], loadExample);
 
   // ---------- compile ----------
 
@@ -1425,21 +1467,6 @@
     contentChanged();
   };
   document.title = `${state.name} - Umbruch Studio`;
-
-  $("reset-doc").onclick = async () => {
-    const example = exampleOf(state.templateId);
-    const isExample = templates.some((t) => exampleOf(t.id) === markdownDoc.getValue());
-    if (!isExample && !confirm("Replace the current document with the example?")) return;
-    try {
-      await assetReady;
-      const files = (await exampleFiles(state.templateId)).filter(({ path }) => !workspaceAssets.has(path));
-      if (files.length) await setWorkspaceFiles(files, false);
-    } catch (error) {
-      $("workspace-file-status").textContent = `The files of the example could not be added. ${error.message}`;
-    }
-    markdownDoc.setValue(example);
-    compile();
-  };
 
   // ---------- about ----------
 
