@@ -48,32 +48,33 @@ settings:
         value: '"TeX Gyre Heros", sans-serif'
       - label: TeX Gyre Termes (serif)
         value: '"TeX Gyre Termes", serif'
+      - { label: TeX Gyre Cursor (mono), value: '"TeX Gyre Cursor", monospace' }
   - id: size
     title: Font size
     type: variable-number
     default: 11
-    min: 9
-    max: 13
+    min: 8
+    max: 14
     step: 0.5
     format: pt
   - id: accent
     title: Name color
     type: variable-color
     default: '#262626'
-  - id: letter-line-height
+  - id: line-height
     title: Line height
     type: variable-number
     default: 1.4
     min: 1
     max: 2
     step: 0.05
-  - id: letter-paragraph-spacing
+  - id: paragraph-spacing
     title: Paragraph spacing
     type: variable-number
     default: 1
     min: 0
     max: 2
-    step: 0.1
+    step: 0.05
     format: em
   - id: signature-space
     title: Signature space (last paragraph)
@@ -120,7 +121,7 @@ body {
   margin: 0;
   font-family: var(--font);
   font-size: var(--size);
-  line-height: var(--letter-line-height);
+  line-height: var(--line-height);
   color: #111111;
 }
 
@@ -164,7 +165,7 @@ header .date { margin: 8.46mm 0 0 0; text-align: right; }
 header .subject { margin: 8.46mm 0 0 0; font-weight: bold; text-align: left; }
 main { margin-top: 8.46mm; }
 
-p { margin: 0 0 var(--letter-paragraph-spacing) 0; text-align: var(--align); }
+p { margin: 0 0 var(--paragraph-spacing) 0; text-align: var(--align); }
 strong, b { font-weight: bold; }
 em, i { font-style: italic; }
 a { color: inherit; text-decoration: none; }

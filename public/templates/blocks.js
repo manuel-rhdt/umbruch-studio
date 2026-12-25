@@ -77,9 +77,9 @@ ${words}
 :where(body) { counter-reset: section subsection subsubsection theorem figure table equation; }
 /* counter-set and not counter-reset, which would make a new counter inside the one of the body: the h3 before
    the next h2 would go on with that one, and the numbers would be 1.1, 2.2, 3.3 */
-:where(main h2) { counter-increment: section; counter-set: subsection 0 subsubsection 0; }
-:where(main h3) { counter-increment: subsection; counter-set: subsubsection 0; }
-:where(main h4) { counter-increment: subsubsection; }
+:where(main h2:not(.unnumbered)) { counter-increment: section; counter-set: subsection 0 subsubsection 0; }
+:where(main h3:not(.unnumbered)) { counter-increment: subsection; counter-set: subsubsection 0; }
+:where(main h4:not(.unnumbered)) { counter-increment: subsubsection; }
 
 /* Fenced divs start with an empty span.head, which carries the run-in label. */
 :where(.head) { font-weight: bold; font-style: normal; }
@@ -142,16 +142,17 @@ ${references}
 :where(a.xref-fig)::after { content: var(--word-figure) " " target-counter(attr(href), figure); }
 :where(a.xref-tbl)::after { content: var(--word-table) " " target-counter(attr(href), table); }
 :where(a.xref-eq)::after { content: "(" target-counter(attr(href), equation) ")"; }
-/* a section is referred to by its number if the page shows one (the option \`numbered\`; h2 to h4), else by its title */
+/* a section is referred to by its number if the page shows one (the option \`numbered\`; h2 to h4 without
+   the class unnumbered), else by its title */
 :where(a.xref-sec)::after { content: var(--word-section) " " target-counter(attr(href), section); }
 :where(a.xref-sec[class*="xref-level-"])::after {
   content: var(--word-section) " " open-quote target-text(attr(href)) close-quote;
 }
-:where(body.numbered a.xref-sec.xref-level-2)::after { content: var(--word-section) " " target-counter(attr(href), section); }
-:where(body.numbered a.xref-sec.xref-level-3)::after {
+:where(body.numbered a.xref-sec.xref-level-2:not(.xref-unnumbered))::after { content: var(--word-section) " " target-counter(attr(href), section); }
+:where(body.numbered a.xref-sec.xref-level-3:not(.xref-unnumbered))::after {
   content: var(--word-section) " " target-counter(attr(href), section) "." target-counter(attr(href), subsection);
 }
-:where(body.numbered a.xref-sec.xref-level-4)::after {
+:where(body.numbered a.xref-sec.xref-level-4:not(.xref-unnumbered))::after {
   content: var(--word-section) " " target-counter(attr(href), section) "." target-counter(attr(href), subsection) "."
     target-counter(attr(href), subsubsection);
 }
@@ -175,6 +176,38 @@ ${references}
 :where(header .abstract-title) { float: left; margin-right: 0.3em; font-weight: bold; }
 :where(header .abstract-title)::before { content: var(--word-abstract) "."; }
 `;
+
+  // An option that several templates have goes by the same id in all of them, since the page keeps the values that
+  // were changed by id: they stay when another template is chosen. These are the ones about the page.
+  root.HELIUM_PAGE_OPTIONS = ({ top, bottom, left, right, numbers }) => `  - id: page-size
+    title: Page size
+    type: variable-select
+    default: A4
+    options:
+      - { label: A4, value: A4 }
+      - { label: US Letter, value: letter }
+      - { label: A5, value: A5 }
+${Object.entries({ top, bottom, left, right }).map(([side, value]) => `  - id: margin-${side}
+    title: ${side[0].toUpperCase()}${side.slice(1)} margin
+    type: variable-number
+    default: ${value}
+    min: 0
+    max: 60
+    format: mm
+`).join("")}  - id: page-numbers
+    title: Page numbers
+    type: class-select
+    default: page-numbers-${numbers}
+    options:
+      - { label: None, value: page-numbers-none }
+      - { label: Bottom left, value: page-numbers-left }
+      - { label: Bottom center, value: page-numbers-center }
+      - { label: Bottom right, value: page-numbers-right }
+`;
+  // The page numbers are named pages: a page takes the name of the body's `page`.
+  root.HELIUM_PAGE_NUMBERS_CSS = (style) => ["left", "center", "right"].map((side) =>
+    `body.page-numbers-${side} { page: numbered-${side}; }
+@page numbered-${side} { @bottom-${side} { content: counter(page); ${style} } }`).join("\n");
 
   // The template.html of a document with a title, an abstract and a text: default and article.
   root.HELIUM_TITLE_BLOCK_HTML = String.raw`$-- The title block. $name$ is a field of the front matter, $if(name)$ asks whether the document has it.

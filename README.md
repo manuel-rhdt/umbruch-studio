@@ -147,7 +147,7 @@ custom CSS can change them: `body { --word-figure: "Fig."; }`.
 Sections are written with `#` or with `##`. If the title is in the front matter, or if there are several `#`, then `#`
 is a section; a single `#` without a title in the front matter is the title of the document, and its sections are `##`.
 In the HTML a section is always an `<h2>`. The option **Number the sections** of a template shows the numbers, for three
-levels.
+levels, except for a section with the class `unnumbered`.
 
 ## Saving, export and import
 
@@ -304,7 +304,7 @@ The `/* @settings ... */` comments declare the options that the **Style** sideba
 name: Body text
 id: body
 settings:
-  - id: body-size
+  - id: size
     title: Font size
     type: variable-number
     default: 11
@@ -317,7 +317,7 @@ settings:
     type: class-toggle
     default: true
 */
-body { font-size: var(--body-size); }
+body { font-size: var(--size); }
 body.link-underline a { text-decoration: underline; }
 ```
 
@@ -345,7 +345,13 @@ the example of the current template.
   `subject`. Fold and punch marks, a return address line.
 - **Article (two columns)**: the title block spans the page, the text is set in one to three columns.
 - **Report**: a title page (with the abstract as the summary), the sections are numbered
-  (optionally each on a new page), with a running header from the sidebar.
+  (optionally each on a new page), and the running header shows the current section or the title.
+
+An option for the same thing has the same `id` in every template: `page-size`, `margin-top` (`-bottom`, `-left`,
+`-right`), `page-numbers`, `font`, `size`, `line-height`, `align`, `hyphenate`, `indent`, `paragraph-spacing`,
+`heading-font`, `title-size`, `numbered` and `accent`. The page keeps the values that were changed by `id`, so they
+stay when another template is chosen. The letter has no options for the page, whose measures follow DIN 5008. The
+templates offer what most documents need, and the **Custom CSS** can change everything else.
 
 To write one, add a file to `public/templates/` that pushes `{ id, name, description, html, css, example }`
 onto `HELIUM_TEMPLATES`, and a `<script>` for it to `index.html`; then run `node scripts/template-previews.js`, which
@@ -376,17 +382,14 @@ settings:          # settings of its own may follow
 The group adds `<prefix>-font`, `-size`, `-weight`, `-style`, `-caps`, `-color`, `-line-height`, `-word-spacing`,
 `-letter-spacing`, `-align`, `-hyphens`, `-indent`, `-space-before`, `-space-after`, `-widows` and `-orphans`
 (`prefix:` defaults to the block's `id`; `only:` and `except:` choose the keys, `defaults:` the starting values, and
-`units:` the unit of `size`, `space-before` and `space-after`, `pt` by default or `em`). The document defaults
-(the "Document defaults" section: body font, size, line height, colour, alignment, hyphenation, paragraph spacing
-and link colour) set the root, in pt; everything inside it is relative to that, so changing the size scales the
-headings (`h1-scale`, ... are factors of the body size), code, quotes and environments (em). Note that umbruch
+`units:` the unit of `size`, `space-before` and `space-after`, `pt` by default or `em`). Note that umbruch
 resolves `em` against the size an element has from its built-in style sheet (h1–h6, `small`) instead of the
-parent's, so the headings use `calc(var(--body-size) * factor)` and not `em` until that is fixed.
+parent's, so for headings use `calc(var(--size) * factor)` and not `em` until that is fixed.
 After the template's style sheet the page appends `selector { ... }` with the declarations of the settings that
 have a value. A font of "Default" and a number or colour that is unset (empty field, or the × next to a colour;
 `optional: true` makes any number or colour setting so) write nothing, so the template's own rule for that
-property stays in force. The default template uses it for body text, headings, code, block quotes and the
-theorem-like environments; `use` is an extension of the Style Settings format.
+property stays in force. The built-in templates do not use it, to keep their options few; `use` is an extension of
+the Style Settings format.
 
 ### Your own styles
 

@@ -87,9 +87,9 @@ test("renders every font of the default template, without warnings about its sty
   require("../public/default-template.js");
   const styles = require("../public/styles.js");
   const template = globalThis.HELIUM_DEFAULT_TEMPLATE;
-  const font = styles.parseTemplate(template).sections.flatMap((s) => s.settings).find((s) => s.id === "body-font");
+  const font = styles.parseTemplate(template).sections.flatMap((s) => s.settings).find((s) => s.id === "font");
   for (const { value } of font.options) {
-    const html = styles.buildDocument("<p>Some <strong>bold</strong> and <em>italic</em> text.</p>", template, { "body-font": value }, "t");
+    const html = styles.buildDocument("<p>Some <strong>bold</strong> and <em>italic</em> text.</p>", template, { "font": value }, "t");
     const { pdf, error, log } = await render(html);
     assert.equal(error, undefined, value);
     assert.ok(isPdf(pdf), value);
@@ -105,7 +105,7 @@ test("the document font setting selects the requested built-in face", needsWasm,
     ['"TeX Gyre Heros", sans-serif', /TeXGyreHeros-Regular/],
     ['"TeX Gyre Cursor", monospace', /TeXGyreCursor-Regular/],
   ]) {
-    const html = styles.buildDocument("<p>A paragraph of ordinary text.</p>", globalThis.HELIUM_DEFAULT_TEMPLATE, { "body-font": value }, "t");
+    const html = styles.buildDocument("<p>A paragraph of ordinary text.</p>", globalThis.HELIUM_DEFAULT_TEMPLATE, { "font": value }, "t");
     const { pdf, error } = await render(html);
     assert.equal(error, undefined);
     assert.match(pdfText(pdf), expected, value);
@@ -138,10 +138,10 @@ test("template page-size options reach every page of the rendered PDF", needsWas
   require("../public/default-template.js");
   for (const file of ["letter", "article", "report"]) require(`../public/templates/${file}.js`);
   const styles = require("../public/styles.js");
-  for (const [id, setting] of [["default", "document-page-size"], ["article", "article-page-size"], ["report", "report-page-size"]]) {
+  for (const id of ["default", "article", "report"]) {
     const template = globalThis.HELIUM_TEMPLATES.find((t) => t.id === id);
     const html = styles.buildDocument("<header><h1 class=\"title\">Title</h1></header><main><p>Text.</p></main>",
-      template.css, { [setting]: "letter" }, "t");
+      template.css, { "page-size": "letter" }, "t");
     const { pdf, error, log } = await render(html);
     assert.equal(error, undefined, id);
     assert.equal(log, "", id);
@@ -217,10 +217,17 @@ test("a Google font is embedded with its regular, bold, italic and bold italic f
 });
 
 test("the rules of a style group reach the renderer, also for the :is() selector of the environments", needsWasm, async () => {
-  require("../public/default-template.js");
   const styles = require("../public/styles.js");
   const markdown = require("../public/markdown.js");
-  const template = globalThis.HELIUM_DEFAULT_TEMPLATE;
+  require("../public/templates/blocks.js");
+  const template = `/* @settings
+name: Theorems
+id: env
+use: text-style
+selector: ":is(.theorem, .lemma), :is(.theorem, .lemma) :is(p, li)"
+*/
+body { font-family: "TeX Gyre Termes", serif; }
+${globalThis.HELIUM_BLOCKS_CSS}`;
   const html = (values) =>
     styles.buildDocument(markdown.render("::: {.theorem}\nA claim.\n:::\n"), template, values, "t", "en");
   const fonts = async (values) => {
@@ -238,10 +245,9 @@ test("the rules of a style group reach the renderer, also for the :is() selector
 });
 
 test("word spacing, justification and a font from the group change the layout", needsWasm, async () => {
-  require("../public/default-template.js");
   const styles = require("../public/styles.js");
   const body = `<p>${"Internationalization of electroencephalographic instrumentation notwithstanding. ".repeat(30)}</p>`;
-  const make = (values) => render(styles.buildDocument(body, globalThis.HELIUM_DEFAULT_TEMPLATE, values, "t", "en"));
+  const make = (values) => render(styles.buildDocument(body, "/* @settings\nname: Body\nid: body\nuse: text-style\nselector: body\n*/", values, "t", "en"));
   const base = await make({});
   for (const values of [{ "body-align": "justify" }, { "body-word-spacing": 0.5 }, { "body-letter-spacing": 0.1 }, { "body-hyphens": "auto" }, { "body-line-height": 2 }]) {
     const result = await make(values);
@@ -290,4 +296,9 @@ test("the labels are in the language of the document, and English where it is un
     fr: /Résumé\. .*Théorème 1 \(G\)\. .*Démonstration\. .*Théorème 1/,
     sv: /Abstract\. .*Theorem 1 \(G\)\. .*Proof\. .*Theorem 1/,
   })) assert.match(await textOf(source(lang), "article"), pattern, lang);
+});
+
+test("a section with the class unnumbered has no number and does not count", needsWasm, async () => {
+  const text = await textOf("---\ntitle: T\n---\n\n# Preface {#sec-p .unnumbered}\n\n# Aa {#sec-a}\n\nSee @sec-p and @sec-a.\n", "report");
+  assert.match(text, /T Preface 1 Aa See Section “Preface” and Section 1\./);
 });

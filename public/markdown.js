@@ -412,14 +412,15 @@
     for (const token of headings) token.tag = `h${Math.min(Number(token.tag.slice(1)) + 1, 6)}`;
   }
 
-  // the ids of the document, with the tag of their element, for the cross-references
+  // the ids of the document, with the tag of their element (h2.unnumbered for a section without a number), for the
+  // cross-references
   // (plus `env.knownIds`, the ids of the text, when the front matter is rendered on its own)
   function collectIds(state) {
     const ids = new Map(state.env.knownIds ?? []);
     const visit = (tokens) => {
       for (const token of tokens) {
         const id = token.type === "math_block" ? token.meta?.id : token.nesting === 1 ? token.attrGet("id") : null;
-        if (id && !ids.has(id)) ids.set(id, token.type === "math_block" ? "div" : token.tag);
+        if (id && !ids.has(id)) ids.set(id, token.type === "math_block" ? "div" : token.tag + (/(^| )unnumbered( |$)/.test(token.attrGet("class") ?? "") ? ".unnumbered" : ""));
         if (token.children) visit(token.children);
       }
     };
@@ -555,7 +556,7 @@
     const kind = id.match(/^[a-z]+/)[0];
     const classes = ["xref", `xref-${kind}`];
     if (!tag) classes.push("xref-missing");
-    else if (/^h[1-6]$/.test(tag)) classes.push(`xref-level-${tag.slice(1)}`);
+    else if (/^h[1-6]\b/.test(tag)) classes.push(`xref-level-${tag[1]}`, ...(tag.endsWith(".unnumbered") ? ["xref-unnumbered"] : []));
     return `<a class="${classes.join(" ")}" href="#${escapeHtml(id)}"><span class="xref-id">${escapeHtml(id)}</span></a>`;
   };
 

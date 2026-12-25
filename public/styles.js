@@ -206,11 +206,13 @@
     }
   }
 
-  // Replaces var(--name) and var(--name, fallback) in the @page rules of the style sheet.
+  // Replaces var(--name) and var(--name, fallback) in the @page rules of the style sheet. A value can be the one of
+  // another setting, var(--font).
   function fillPageRules(css, variables) {
-    const substitute = (text) =>
+    const substitute = (text, inside = []) =>
       text.replace(/var\(\s*--([\w-]+)\s*(?:,\s*([^()]*(?:\([^()]*\)[^()]*)*))?\)/g, (match, name, fallback) =>
-        name in variables ? variables[name] : fallback !== undefined ? fallback.trim() : match,
+        name in variables && !inside.includes(name) ? substitute(variables[name], [...inside, name])
+          : fallback !== undefined ? fallback.trim() : match,
       );
     let out = "";
     let at = 0;

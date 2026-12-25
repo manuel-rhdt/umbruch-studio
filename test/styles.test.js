@@ -11,7 +11,7 @@ test("the default template parses without errors", () => {
   assert.deepEqual(errors, []);
   assert.deepEqual(
     sections.map((s) => s.name),
-    ["Page", "Document defaults", "Headings", "Code", "Block quotes", "Theorems and other environments"],
+    ["Page", "Text", "Headings", "Code"],
   );
   const ids = sections.flatMap((s) => s.settings.map((x) => x.id));
   assert.equal(new Set(ids).size, ids.length);
@@ -56,20 +56,20 @@ settings:
 test("saved values are checked against the settings", () => {
   const { sections } = styles.parseTemplate(TEMPLATE);
   const values = styles.resolve(sections, {
-    "page-margin-top": 40,
-    "page-margin-left": "wide",
-    "body-size": 999,
-    "body-color": "red",
-    "body-align": "diagonal",
+    "margin-top": 40,
+    "margin-left": "wide",
+    "size": 999,
+    "text-color": "red",
+    "align": "diagonal",
     "page-numbers": "page-numbers-right",
     unknown: 1,
   });
   const defaults = styles.defaults(sections);
-  assert.equal(values["page-margin-top"], 40);
-  assert.equal(values["page-margin-left"], defaults["page-margin-left"]);
-  assert.equal(values["body-size"], 96, "clamped to the maximum");
-  assert.equal(values["body-color"], defaults["body-color"]);
-  assert.equal(values["body-align"], defaults["body-align"]);
+  assert.equal(values["margin-top"], 40);
+  assert.equal(values["margin-left"], defaults["margin-left"]);
+  assert.equal(values["size"], 14, "clamped to the maximum");
+  assert.equal(values["text-color"], defaults["text-color"]);
+  assert.equal(values["align"], defaults["align"]);
   assert.equal(values["page-numbers"], "page-numbers-right");
   assert.equal(values.unknown, undefined);
   assert.deepEqual(styles.resolve(sections, null), defaults);
@@ -96,19 +96,21 @@ p { margin: var(--m); }
 p { margin: var(--m); }
 @page named { margin: 1cm; }`,
   );
+  const page = "@page { font-family: var(--h); }";
+  assert.equal(styles.fillPageRules(page, { h: "var(--f)", f: "serif" }), "@page { font-family: serif; }", "a value from another setting");
+  assert.equal(styles.fillPageRules(page, { h: "var(--h)" }), "@page { font-family: var(--h); }", "a circle ends");
 });
 
 test("the default template reflects the settings", () => {
   const { css, classes } = styles.build(TEMPLATE, {
-    "page-margin-top": 30,
+    "margin-top": 30,
     "page-numbers": "page-numbers-right",
-    "body-font": '"TeX Gyre Heros", sans-serif',
+    "font": '"TeX Gyre Heros", sans-serif',
     "link-underline": false,
   });
   assert.match(css, /@page \{\n  size: A4;\n  margin: 30mm 25mm 25mm 25mm;/);
-  assert.match(css, /--body-font: "TeX Gyre Heros", sans-serif;/);
-  assert.match(css, /\/\* Document defaults \*\/\nbody \{\n  font-family: "TeX Gyre Heros", sans-serif;\n  font-size: 11pt;/);
-  assert.ok(!/--heading-font/.test(css), "the heading font is unset and writes nothing");
+  assert.match(css, /--font: "TeX Gyre Heros", sans-serif;/);
+  assert.match(css, /--heading-font: var\(--font\);/);
   assert.deepEqual(classes, ["page-numbers-right"]);
 });
 
@@ -121,7 +123,7 @@ test("document wraps the body, sets the classes and escapes the title", () => {
 
 test("linked HTML uses the same resolved stylesheet and body classes as the PDF input", () => {
   const body = '<p>Text<span class="footnote">A note</span></p>\n';
-  const values = { "page-numbers": "page-numbers-none", "page-margin-top": 30 };
+  const values = { "page-numbers": "page-numbers-none", "margin-top": 30 };
   const file = 'Chapter & notes-document.css';
   const linked = styles.documentParts(body, TEMPLATE, values, "Chapter", "en", file);
   const inline = styles.buildDocument(body, TEMPLATE, values, "Chapter", "en");
@@ -222,16 +224,23 @@ test("a style group can size in em, which follows the size of its parent", () =>
   assert.match(styles.parseTemplate(group("selector: .n\nunits: { color: em }")).errors[0], /no choice of unit/);
 });
 
-test("the document defaults of the default template scale the rest of the document", () => {
-  const { sections } = styles.parseTemplate(TEMPLATE);
-  const defaults = sections.find((s) => s.name === "Document defaults");
-  assert.deepEqual(defaults.settings.filter((x) => /^(link|paragraph)/.test(x.id)).map((x) => x.id), ["paragraph-gap", "paragraph-indent", "link-color", "link-underline"]);
-  const sizes = sections.flatMap((s) => s.settings).filter((x) => /-(size|scale)$/.test(x.id) && x.id !== "body-size" && x.id !== "document-page-size");
-  for (const setting of sizes) assert.ok(setting.format === "em" || /^h\d-scale$/.test(setting.id), `${setting.id} is relative to the root size`);
-  const css = styles.build(TEMPLATE, { "body-size": 14 }).css;
-  assert.match(css, /h1 \{ font-size: calc\(var\(--body-size, 12pt\) \* var\(--h1-scale\)\); \}/);
-  assert.match(css, /--h1-scale: 2;/);
-  assert.match(css, /code, \.codeblock \{\n  font-family: "TeX Gyre Cursor", monospace;\n  font-size: 0\.86em;/);
+test("options for the same thing have the same id in every template, so that they stay when it changes", () => {
+  const settings = Object.fromEntries(globalThis.HELIUM_TEMPLATES.map(({ id, css }) =>
+    [id, Object.fromEntries(styles.parseTemplate(css).sections.flatMap((s) => s.settings).map((x) => [x.id, x]))]));
+  const page = ["page-size", "margin-top", "margin-bottom", "margin-left", "margin-right", "page-numbers", "hyphenate", "indent", "numbered"];
+  const text = ["font", "size", "line-height", "align", "paragraph-spacing"];
+  for (const [id, own] of Object.entries(settings)) {
+    for (const name of id === "letter" ? text : [...page, ...text]) assert.ok(own[name], `${id}: ${name}`);
+    assert.ok(Object.keys(own).length <= 25, `${id} has ${Object.keys(own).length} options`);
+  }
+  for (const own of Object.values(settings)) {
+    for (const [name, setting] of Object.entries(own)) {
+      for (const other of Object.values(settings).filter((o) => o[name])) {
+        for (const key of ["type", "min", "max", "step", "format"]) assert.equal(setting[key], other[name][key], `${name}: ${key}`);
+        assert.deepEqual(setting.options?.map((o) => o.value).sort(), other[name].options?.map((o) => o.value).sort(), name);
+      }
+    }
+  }
 });
 
 test("every template has a description and an up-to-date picture", () => {

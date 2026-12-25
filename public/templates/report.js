@@ -44,25 +44,21 @@ $body$
 </main>
 `,
     css: String.raw`/* @settings
-name: Title page
-id: title
+name: Page
+id: page
 settings:
+${root.HELIUM_PAGE_OPTIONS({ top: 25, bottom: 25, left: 28, right: 22, numbers: "right" })}  - id: running-header
+    title: Running header
+    type: variable-select
+    default: string(section)
+    options:
+      - { label: None, value: none }
+      - { label: Title, value: string(title) }
+      - { label: Section, value: string(section) }
   - id: title-page
     title: Title page of its own
     type: class-toggle
     default: true
-  - id: running-header
-    title: Running header
-    type: variable-text
-    quotes: true
-    default: ""
-  - id: report-title-size
-    title: Title size
-    type: variable-number
-    default: 2.3
-    min: 1.5
-    max: 3.5
-    step: 0.1
 */
 
 /* @settings
@@ -70,7 +66,7 @@ name: Text
 id: text
 settings:
   - id: font
-    title: Body font
+    title: Font
     type: variable-select
     fonts: true
     default: '"TeX Gyre Termes", serif'
@@ -79,21 +75,12 @@ settings:
         value: '"TeX Gyre Termes", serif'
       - label: TeX Gyre Heros (sans)
         value: '"TeX Gyre Heros", sans-serif'
-  - id: heading-font
-    title: Heading font
-    type: variable-select
-    fonts: true
-    default: '"TeX Gyre Heros", sans-serif'
-    options:
-      - label: TeX Gyre Heros (sans)
-        value: '"TeX Gyre Heros", sans-serif'
-      - label: TeX Gyre Termes (serif)
-        value: '"TeX Gyre Termes", serif'
+      - { label: TeX Gyre Cursor (mono), value: '"TeX Gyre Cursor", monospace' }
   - id: size
     title: Font size
     type: variable-number
     default: 11
-    min: 9
+    min: 8
     max: 14
     step: 0.5
     format: pt
@@ -113,27 +100,31 @@ settings:
         value: left
       - label: Justified
         value: justify
-  - id: accent
-    title: Accent color
-    type: variable-color
-    default: '#333333'
-  - id: report-paragraph-spacing
+  - id: hyphenate
+    title: Hyphenation
+    type: class-toggle
+    default: true
+  - id: indent
+    title: Indent paragraphs instead of spacing
+    type: class-toggle
+    default: false
+  - id: paragraph-spacing
     title: Paragraph spacing
     type: variable-number
     default: 0.7
     min: 0
     max: 2
-    step: 0.1
+    step: 0.05
     format: em
-  - id: report-hyphenate
-    title: Automatic hyphenation
-    type: class-toggle
-    default: true
+  - id: accent
+    title: Accent color
+    type: variable-color
+    default: '#333333'
 */
 
 /* @settings
-name: Sections
-id: sections
+name: Headings
+id: headings
 settings:
   - id: numbered
     title: Number the sections
@@ -143,53 +134,27 @@ settings:
     title: Each section on a new page
     type: class-toggle
     default: false
-  - id: report-page-size
-    title: Page size
+  - id: heading-font
+    title: Font
     type: variable-select
-    default: A4
+    fonts: true
+    default: '"TeX Gyre Heros", sans-serif'
     options:
-      - { label: A4, value: A4 }
-      - { label: US Letter, value: letter }
-  - id: report-page-number
-    title: Page numbers
-    type: variable-select
-    default: counter(page)
-    options:
-      - { label: Bottom right, value: counter(page) }
-      - { label: None, value: none }
-  - id: report-margin-top
-    title: Top margin
+      - { label: Same as the text, value: var(--font) }
+      - { label: TeX Gyre Heros (sans), value: '"TeX Gyre Heros", sans-serif' }
+      - { label: TeX Gyre Termes (serif), value: '"TeX Gyre Termes", serif' }
+  - id: title-size
+    title: Title size
     type: variable-number
-    default: 25
-    min: 15
-    max: 45
-    format: mm
-  - id: report-margin-bottom
-    title: Bottom margin
-    type: variable-number
-    default: 25
-    min: 15
-    max: 45
-    format: mm
-  - id: margin-inner
-    title: Left margin
-    type: variable-number
-    default: 28
-    min: 15
-    max: 45
-    format: mm
-  - id: margin-outer
-    title: Right margin
-    type: variable-number
-    default: 22
-    min: 15
-    max: 45
-    format: mm
+    default: 2.3
+    min: 1
+    max: 4
+    step: 0.05
 */
 
 @page {
-  size: var(--report-page-size);
-  margin: var(--report-margin-top) var(--margin-outer) var(--report-margin-bottom) var(--margin-inner);
+  size: var(--page-size);
+  margin: var(--margin-top) var(--margin-right) var(--margin-bottom) var(--margin-left);
   @top-right {
     content: var(--running-header);
     font-family: var(--heading-font);
@@ -198,20 +163,19 @@ settings:
     vertical-align: bottom;
     padding-bottom: 3mm;
   }
-  @bottom-right {
-    content: var(--report-page-number);
-    font-family: var(--heading-font);
-    font-size: 8.5pt;
-    color: #666666;
-  }
 }
+${root.HELIUM_PAGE_NUMBERS_CSS("font-family: var(--heading-font); font-size: 8.5pt; color: #666666;")}
+/* the running header is the title or the first section that begins on the page, else the one that goes on there;
+   the first page has none */
+header .title { string-set: title content(text); }
+main h2 { string-set: section content(before) " " content(text); }
+@page :first { @top-right { content: none; } }
 
 /* the title page: no header or number, and the page after it is page 1 */
 body.title-page header { page: cover; break-after: page; padding-top: 70mm; }
 @page cover {
   counter-increment: page 0;
   @top-right { content: none; }
-  @bottom-right { content: none; }
 }
 
 body {
@@ -227,7 +191,7 @@ header .title {
   margin: 0 0 4mm 0;
   padding-bottom: 4mm;
   border-bottom: 1.5pt solid var(--accent);
-  font-size: calc(var(--size) * var(--report-title-size));
+  font-size: calc(var(--size) * var(--title-size));
   line-height: 1.1;
   font-weight: bold;
   color: var(--accent);
@@ -248,8 +212,10 @@ header .abstract-title { float: none; margin-right: 0; font-family: var(--headin
 header .abstract-title::before { content: var(--word-summary); }
 header .abstract p { margin: 0 0 0.5em 0; text-align: var(--align); }
 
-p { margin: 0 0 var(--report-paragraph-spacing) 0; text-align: var(--align); }
-body.report-hyphenate p { hyphens: auto; }
+p { margin: 0 0 var(--paragraph-spacing) 0; text-align: var(--align); }
+body.hyphenate p { hyphens: auto; }
+body.indent main p { margin-bottom: 0; }
+body.indent main p + p { text-indent: 1.2em; }
 li { text-align: var(--align); }
 strong, b { font-weight: bold; }
 em, i { font-style: italic; }
@@ -257,9 +223,9 @@ a { color: var(--accent); text-decoration: none; }
 a.xref, sup.footnote-ref a { color: inherit; }
 
 /* headings */
-body.numbered main h2::before { content: counter(section) "  "; }
-body.numbered main h3::before { content: counter(section) "." counter(subsection) "  "; }
-body.numbered main h4::before { content: counter(section) "." counter(subsection) "." counter(subsubsection) "  "; }
+body.numbered main h2:not(.unnumbered)::before { content: counter(section) "  "; }
+body.numbered main h3:not(.unnumbered)::before { content: counter(section) "." counter(subsection) "  "; }
+body.numbered main h4:not(.unnumbered)::before { content: counter(section) "." counter(subsection) "." counter(subsubsection) "  "; }
 body.chapters main h2 { break-before: page; }
 body.chapters main > h2:first-child { break-before: auto; }
 
