@@ -239,7 +239,6 @@ h1, h2, h3, h4 {
   line-height: 1.2;
   text-align: left;
   color: var(--accent);
-  break-after: avoid;
 }
 main h1 { font-size: calc(var(--size) * var(--title-size)); margin: 0 0 1em 0; }
 main h2 { padding-top: 22mm; margin: 0 0 12mm 0; font-size: calc(var(--size) * 2); }
@@ -288,7 +287,6 @@ table { border-collapse: collapse; margin: 0.8em auto; font-size: calc(var(--siz
 th { text-align: left; border-top: 0.8pt solid #000000; border-bottom: 0.5pt solid #000000; padding: 1.5pt 8pt; }
 td { padding: 1.5pt 8pt; }
 tr:last-child td { border-bottom: 0.8pt solid #000000; }
-img { max-width: 100%; }
 ` + root.HELIUM_BLOCKS_CSS,
     example: String.raw`---
 title: Random Walks and Diffusion

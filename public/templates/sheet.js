@@ -175,7 +175,7 @@ body:not(.solutions) .solution { display: none; }
 :is(.exercise, .solution) ol { list-style-type: parts; }
 :is(.exercise, .solution) ol ol { list-style-type: subparts; }
 
-h2, h3, h4 { font-weight: bold; text-align: left; line-height: 1.2; break-after: avoid; color: var(--accent); }
+h2, h3, h4 { font-weight: bold; text-align: left; line-height: 1.2; color: var(--accent); }
 h2 { font-size: calc(var(--size) * 1.3); margin: 1em 0 0.5em 0; }
 h3 { font-size: calc(var(--size) * 1.1); margin: 1em 0 0.4em 0; }
 h4 { font-size: var(--size); margin: 0.8em 0 0.3em 0; }
@@ -205,7 +205,6 @@ code { font-family: "TeX Gyre Cursor", monospace; font-size: 0.9em; }
 table { border-collapse: collapse; margin: 0.4em 0 0.8em 0; font-size: calc(var(--size) * 0.95); }
 th { text-align: left; border-bottom: 0.8pt solid #333333; padding: 1.5pt 8pt; }
 td { padding: 1.5pt 8pt; border-bottom: 0.4pt solid #cccccc; }
-img { max-width: 100%; }
 ` + root.HELIUM_BLOCKS_CSS,
     example: String.raw`---
 title: Problem Sheet 3

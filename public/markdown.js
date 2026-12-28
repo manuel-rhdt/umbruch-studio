@@ -8,6 +8,7 @@
 //   ## Heading {#sec-intro}     attributes {#id .class key=value} on blocks and inline elements
 //   ::: {.theorem #thm-x}       fenced divs (classes, id, attributes), which nest with longer fences
 //   [text]{.smallcaps}          bracketed spans
+//   ![A caption](a.png)         an image that is a paragraph of its own: a <figure> (see figures)
 //   $$ x $$ {#eq-x}             a labelled equation: <div class="equation" id="eq-x">
 //   # Heading                   a section like ##, if the title is in the front matter (see sectionLevels)
 //   ::: {#refs}                 the place of the bibliography (see placeBibliography)
@@ -530,6 +531,85 @@
     }
   }
 
+  // Figures. An image with a caption that is a paragraph of its own becomes one, as in Pandoc:
+  // `![A caption](a.png){#fig-a width=60%}` is <figure class="figure" id="fig-a"><img width="60%"><figcaption>A caption.
+  // In a tight list, in a note and with a backslash after it, it stays an image in a paragraph. In `::: figure` the last
+  // paragraph is the caption, or the text of the image if there is nothing else.
+  const isLoneImage = (inline) => inline?.type === "inline" && inline.children.length === 1 && inline.children[0].type === "image";
+  function figures(state) {
+    const out = [];
+    const open = []; // the fenced divs and notes around a token: { token, kind, at, last }
+    const captionOf = (inline, level) => {
+      const image = inline.children[0];
+      image.meta = { ...image.meta, alt: image.attrGet("alt") || textOf(image.children) };
+      const token = (type, tag, nesting, more) => Object.assign(new state.Token(type, tag, nesting), { block: true, level }, more);
+      return [
+        token("figcaption_open", "figcaption", 1),
+        token("inline", "", 0, { content: image.content, children: image.children, map: inline.map, level: level + 1 }),
+        token("figcaption_close", "figcaption", -1),
+      ];
+    };
+    const { tokens } = state;
+    for (let i = 0; i < tokens.length; i++) {
+      const token = tokens[i];
+      const inside = open.at(-1);
+      if (token.type === "container_div_open") {
+        const isFigure = [...fencedDivInfo(token.info).classes, ...(token.attrGet("class") ?? "").split(/\s+/)].includes("figure");
+        if (isFigure) token.meta = { ...token.meta, tag: "figure" };
+        open.push({ token, kind: isFigure ? "figure" : "div", at: out.length });
+      } else if (token.type === "container_div_close") {
+        const { token: start, kind, at } = open.pop();
+        if (kind === "figure") {
+          token.meta = { ...token.meta, tag: "figure" };
+          let from = out.length - 1;
+          while (from > at && !(out[from].type === "paragraph_open" && out[from].level === start.level + 1)) from--;
+          const last = out[from + 1];
+          if (from > at && out.at(-1).type === "paragraph_close") {
+            if (isLoneImage(last)) {
+              if (from === at + 1 && last.children[0].children.length) out.push(...captionOf(last, start.level + 1));
+            } else if (from > at + 1) {
+              Object.assign(out[from], { type: "figcaption_open", tag: "figcaption" });
+              Object.assign(out.at(-1), { type: "figcaption_close", tag: "figcaption" });
+            }
+          }
+        }
+      } else if (token.type === "footnote_open") open.push({ token, kind: "note" });
+      else if (token.type === "footnote_close") open.pop();
+
+      const inline = tokens[i + 1];
+      if (token.type === "paragraph_open" && inline?.children?.length === 2 && inline.children[0].type === "image" && inline.children[1].type === "text" && inline.children[1].content === "\\") {
+        inline.children.pop(); // Pandoc's way to say that it is no figure
+      } else if (token.type === "paragraph_open" && !token.hidden && isLoneImage(inline) && inline.children[0].children.length && !open.some(({ kind }) => kind !== "div")) {
+        const image = inline.children[0];
+        const id = image.attrGet("id");
+        if (id != null) image.attrs = image.attrs.filter(([name]) => name !== "id");
+        Object.assign(token, { type: "figure_open", tag: "figure" });
+        token.attrSet("class", "figure");
+        if (id != null) token.attrSet("id", id);
+        out.push(token, inline, ...captionOf(inline, token.level + 1), Object.assign(tokens[i + 2], { type: "figure_close", tag: "figure" }));
+        i += 2;
+        continue;
+      }
+      out.push(token);
+    }
+    state.tokens = out;
+  }
+
+  // The cells of tables with a word that may be wider than its column, such as an address, get a class (see blocks.js)
+  function longWords(state) {
+    state.tokens.forEach((token, i) => {
+      if ((token.type === "td_open" || token.type === "th_open") && /\S{25}/.test(textOf(state.tokens[i + 1].children ?? []))) token.attrJoin("class", "long-word");
+    });
+  }
+
+  // the text of inline tokens without the markup (of math its TeX source)
+  function textOf(children) {
+    return children.map((token) => (
+      ["text", "code_inline", "math_inline", "image"].includes(token.type) ? token.content
+        : token.type === "softbreak" || token.type === "hardbreak" ? " "
+        : token.children ? textOf(token.children) : "")).join("");
+  }
+
   const md = markdownit({ html: true, linkify: true, typographer: true });
   md.use(mathPlugin);
   const renderImage = md.renderer.rules.image;
@@ -537,7 +617,11 @@
     const token = tokens[index];
     const src = env.resolveImage?.(token.attrGet("src"));
     if (src) token.attrSet("src", src);
-    return renderImage(tokens, index, options, env, self);
+    // `{alt="..."}` instead of the text in the brackets, which markdown-it puts there when it renders
+    const alt = token.meta?.alt ?? token.attrGet("alt");
+    if (!alt) return renderImage(tokens, index, options, env, self);
+    token.attrSet("alt", alt);
+    return self.renderToken(tokens, index, options);
   };
   md.renderer.rules.fence = (tokens, index, options, env) => {
     const token = tokens[index];
@@ -556,11 +640,11 @@
         if (id) token.attrSet("id", id);
         if (classes.length) token.attrSet("class", classes.join(" "));
         for (const [name, value] of attrs) token.attrSet(name, value);
-        token.tag = env.inFootnote ? "span" : "div";
+        token.tag = env.inFootnote ? "span" : token.meta?.tag ?? "div";
         if (env.inFootnote) token.attrJoin("class", "footnote-block");
         return `${self.renderToken(tokens, index, options)}`;
       }
-      return env.inFootnote ? "</span>\n" : "</div>\n";
+      return `</${env.inFootnote ? "span" : token.meta?.tag ?? "div"}>\n`;
     },
   });
   md.core.ruler.push("div_heads", divHeads);
@@ -570,6 +654,8 @@
   md.use(footnotePlugin);
   md.use(deflistPlugin);
   md.use(attrsPlugin, { leftDelimiter: "{", rightDelimiter: "}", allowedAttributes: [] });
+  md.core.ruler.after("curly_attributes", "figures", figures);
+  md.core.ruler.push("long_words", longWords);
   md.core.ruler.push("section_levels", sectionLevels);
   md.core.ruler.push("appendices", appendices);
   md.core.ruler.push("collect_ids", collectIds);
@@ -995,16 +1081,7 @@
   // The text of inline Markdown without its markup, for <title> and the like: "On $\int e^{-x}$ and *more*" is
   // "On \int e^{-x} and more" (math stays its TeX source).
   function plainText(text) {
-    const out = [];
-    const visit = (children) => {
-      for (const token of children) {
-        if (token.type === "text" || token.type === "code_inline" || token.type === "math_inline" || token.type === "image") out.push(token.content);
-        else if (token.type === "softbreak" || token.type === "hardbreak") out.push(" ");
-        else if (token.children) visit(token.children);
-      }
-    };
-    for (const block of md.parseInline(String(text ?? ""), {})) if (block.children) visit(block.children);
-    return out.join("").replace(/\s+/g, " ").trim();
+    return md.parseInline(String(text ?? ""), {}).map((block) => textOf(block.children ?? [])).join("").replace(/\s+/g, " ").trim();
   }
 
   // Headings (level and text), used for the outline. Code blocks are skipped.
