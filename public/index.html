@@ -117,6 +117,9 @@
           <button data-source="html" title="View the generated HTML (read-only)">Generated HTML</button>
         </div>
         <span class="pane-hint" id="source-hint"></span>
+        <button class="icon-btn" id="show-in-preview" title="Show the place of the cursor in the preview (Ctrl/⌘ + Shift + Enter). Double-click in the preview to come back." aria-label="Show the place of the cursor in the preview">
+          <svg viewBox="0 0 24 24"><path d="M3 12h11M10 7.5l4.5 4.5-4.5 4.5M18.5 5v14"/></svg>
+        </button>
         <details class="editor-settings" id="editor-settings">
           <summary title="Editor settings" aria-label="Editor settings">Aa</summary>
           <div class="popover">
@@ -321,6 +324,7 @@ $endif$
   <script src="tiles.js"></script>
   <script src="page-links.js"></script>
   <script src="text-layer.js"></script>
+  <script src="source-sync.js"></script>
   <script src="log-parse.js"></script>
   <script src="latency.js"></script>
   <script src="viewer.js"></script>

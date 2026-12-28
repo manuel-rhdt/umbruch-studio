@@ -74,6 +74,11 @@ the document: the template, the front matter and the options. The settings of th
 
 ## Writing
 
+**Double-click** a word in the preview to go to it in the source, as with SyncTeX. The arrow button above the editor, or
+Ctrl/⌘ + Shift + Enter, shows the place of the cursor in the preview. On a phone both switch to the other pane. The word
+is found by the words around it (`source-sync.js`); what the style sheet writes, such as "Theorem 1", goes to the
+nearest word of the source, and a work in the bibliography goes nowhere.
+
 ### Document structure
 
 A document may begin with fields in YAML between two lines `---`, the front matter. It holds what the document says,

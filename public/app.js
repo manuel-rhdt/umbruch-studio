@@ -165,7 +165,7 @@
   // do not work well with the touch handles, "Select all" and the keyboard.
   const plainEditor = window.matchMedia("(pointer: coarse)").matches;
   const editor = plainEditor
-    ? HeliumPlainEditor.create($("editor-host"), { value: state.source, mode: "helium-markdown", onSave: saveEditor })
+    ? HeliumPlainEditor.create($("editor-host"), { value: state.source, mode: "helium-markdown", onSave: saveEditor, onShow: () => showInPreview() })
     : CodeMirror($("editor-host"), {
     value: state.source,
     mode: "helium-markdown",
@@ -179,6 +179,8 @@
       "Cmd-S": saveEditor,
       "Ctrl-Enter": () => compile(),
       "Cmd-Enter": () => compile(),
+      "Shift-Ctrl-Enter": () => showInPreview(),
+      "Shift-Cmd-Enter": () => showInPreview(),
       Tab: (cm) => cm.execCommand(cm.somethingSelected() ? "indentMore" : "insertSoftTab"),
     },
   });
@@ -306,6 +308,7 @@
     sourceView = view;
     for (const b of document.querySelectorAll("[data-source]")) b.classList.toggle("active", b.dataset.source === view);
     const isHtml = view === "html";
+    $("show-in-preview").hidden = view !== "markdown";
     $("source-tab").textContent = { markdown: "main.md", "custom-css": "custom.css", html: "document.html" }[view];
     $("source-hint").textContent = isHtml
       ? "Read-only"
@@ -715,10 +718,13 @@
   let lastHtml = null; // what the viewer has loaded: to load it again if a later document crashes the renderer
   let loading = false; // a layout is under way: what is painted meanwhile would be of the old document
   let pageLinks = []; // the links of each page, see page-links.js
+  let laidOutSource = ""; // the Markdown that is on the pages
+  let sourceBlocks = []; // where the blocks of the Markdown are, see source-sync.js
+  let wordsOfPage = new Map(); // the words of the pages of this layout that were asked for
   let syncPoints = []; // [{ line, page, y }] by line, and by position in the document (y in CSS pixels on the page)
   let syncFollows = true; // false once the preview has been scrolled by hand, until the editor scrolls again
 
-  async function layOut(html) {
+  async function layOut(html, source) {
     if (!viewer.loaded) setStatus("Loading the renderer…");
     loading = true;
     const started = performance.now();
@@ -731,6 +737,9 @@
       loadedAt = performance.now();
       for (const slot of pageSlots) clearText(slot);
       syncPoints = HeliumScrollMap.syncPoints(result.blocks);
+      laidOutSource = source;
+      sourceBlocks = HeliumSourceSync.sourceBlocks(result.blocks);
+      wordsOfPage = new Map();
       pageLinks = HeliumPageLinks.byPage(result.links, result.sizes);
       return { ok: true, pages: result.pages, log: result.log, ms: result.ms };
     } catch (err) {
@@ -761,10 +770,11 @@
     viewer.start(); // the module can download while the citations and the files are prepared
     await assetReady;
     // Google Fonts that the style names are fetched (once, then cached) and embedded for the renderer
+    const source = markdownDoc.getValue();
     const { html, errors: markdownErrors, references } = await buildOutput();
     showMissingFiles(references);
     const fonts = await HeliumFonts.embed(html);
-    const result = await layOut(fonts.html);
+    const result = await layOut(fonts.html, source);
     if (markdownErrors.length || fonts.warnings.length) {
       result.log = [...markdownErrors.map((e) => `[WARN markdown] ${e}`), ...fonts.warnings.map((e) => `[WARN fonts] ${e}`), result.log]
         .filter(Boolean)
@@ -1178,8 +1188,9 @@
   }
 
   let syncFrame = 0;
+  let jumpedAt = -Infinity; // when a jump scrolled the editor, which the preview does not follow
   editor.on("scroll", () => {
-    if (!state.scrollSync || syncFrame) return;
+    if (!state.scrollSync || syncFrame || performance.now() < jumpedAt + 400) return;
     syncFollows = true;
     syncFrame = requestAnimationFrame(() => {
       syncFrame = 0;
@@ -1201,6 +1212,107 @@
   for (const type of ["wheel", "pointerdown", "touchstart", "keydown"]) {
     $("pdf-viewer").addEventListener(type, () => (syncFollows = false), { passive: true });
   }
+
+  // ---------- from the preview to the source and back ----------
+
+  function wordsOf(page) {
+    if (!wordsOfPage.has(page)) {
+      wordsOfPage.set(page, viewer.text(page).then(({ runs, code }) => HeliumSourceSync.pageWords(HeliumTextLayer.lines(runs, code), page)));
+    }
+    return wordsOfPage.get(page);
+  }
+  const MARK_MS = 1800;
+
+  // Puts the cursor at a place in the Markdown, in the middle of the editor, and marks the word.
+  function showInEditor(found) {
+    const text = markdownDoc.getValue();
+    const [from, to] = [found.from, found.to].map((at) => HeliumSourceSync.moved(laidOutSource, text, at));
+    jumpedAt = performance.now();
+    syncFollows = false; // the preview stays where it was clicked
+    if (sourceView !== "markdown") setSourceView("markdown");
+    if (shownLayout(state.layout) === "pdf") setLayout(narrow.matches ? "editor" : "split");
+    const before = text.slice(0, from).split("\n");
+    const place = { line: before.length - 1, ch: before.at(-1).length };
+    editor.setCursor(place);
+    editor.scrollIntoView(place, editor.getScrollInfo().clientHeight / 3);
+    if (plainEditor) editor.mark(from, to, MARK_MS); // not focused, which would open the keyboard
+    else {
+      editor.focus();
+      for (const old of markdownDoc.getAllMarks()) if (old.className === "jump-mark") old.clear();
+      const mark = markdownDoc.markText(place, { line: place.line, ch: place.ch + Math.max(1, to - from) }, { className: "jump-mark" });
+      setTimeout(() => mark.clear(), MARK_MS);
+    }
+  }
+
+  // Shows a place on a page, in the upper part of the preview if it is not in view, and marks it.
+  function showOnPage({ page, x, y, width, height }) {
+    const slot = pageSlots[page];
+    const view = $("pdf-viewer").getBoundingClientRect();
+    const box = slot.box.getBoundingClientRect();
+    const top = box.top + y * slot.scale;
+    syncFollows = false;
+    if (top < view.top + 8 || top + height * slot.scale > view.bottom - 8 || box.left + x * slot.scale < view.left || box.left + (x + width) * slot.scale > view.right) {
+      scrollToPlace({ page, x, y: y - view.height / 3 / slot.scale });
+    }
+    const mark = Object.assign(document.createElement("div"), { className: "pdf-mark" });
+    const percent = (length, whole) => `${(100 * length) / whole}%`;
+    Object.assign(mark.style, { left: percent(x - 1, slot.width), top: percent(y, slot.height), width: percent(width + 2, slot.width), height: percent(height, slot.height) });
+    for (const old of pagesBox.querySelectorAll(".pdf-mark")) old.remove();
+    slot.box.append(mark);
+    setTimeout(() => mark.remove(), MARK_MS);
+  }
+
+  // A jump looks at the document that is on the pages, whose text can be a little behind that of the editor.
+  async function jump(find, show) {
+    try {
+      while (loading) await new Promise((resolve) => setTimeout(resolve, 30));
+      if (!viewer.loaded || !pageSlots.length) return;
+      const doc = docNumber;
+      const found = await find({ source: laidOutSource, blocks: sourceBlocks, wordsOf, pages: pageSizes.length });
+      if (found && doc === docNumber) show(found);
+    } catch (err) {
+      console.warn("The place could not be found:", err); // both sides stay as they are
+    }
+  }
+
+  function jumpFromPreview(event) {
+    if (event.target.closest(".pdf-link")) return;
+    const page = pageSlots.findIndex((slot) => slot.box.contains(event.target));
+    if (page < 0) return;
+    const { box, scale } = pageSlots[page];
+    const { left, top } = box.getBoundingClientRect();
+    const [x, y] = [(event.clientX - left) / scale, (event.clientY - top) / scale];
+    jump((layout) => HeliumSourceSync.toSource({ ...layout, page, x, y }), showInEditor);
+  }
+  // Not every browser makes a "dblclick" of two taps, so these are recognised here.
+  let down = null; // the finger on the screen
+  let tap = null; // the last tap
+  const apart = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+  let touched = false;
+  $("pdf-viewer").addEventListener("pointerdown", (event) => {
+    touched = event.pointerType === "touch";
+    down = touched && event.isPrimary ? event : null;
+  });
+  $("pdf-viewer").addEventListener("pointerup", (event) => {
+    if (!down || event.pointerId !== down.pointerId) return;
+    const isTap = !zooming && event.timeStamp - down.timeStamp < 300 && apart(event, down) < 10;
+    const second = isTap && tap && event.timeStamp - tap.timeStamp < 400 && apart(event, tap) < 30;
+    tap = isTap && !second ? event : null;
+    if (second) jumpFromPreview(event);
+  });
+  $("pdf-viewer").addEventListener("dblclick", (event) => {
+    if (!touched) jumpFromPreview(event);
+  });
+
+  function showInPreview() {
+    if (sourceView !== "markdown") return;
+    const { line, ch } = editor.getCursor();
+    const text = markdownDoc.getValue();
+    const at = text.split("\n").slice(0, line).reduce((sum, { length }) => sum + length + 1, ch);
+    if (shownLayout(state.layout) === "editor") setLayout(narrow.matches ? "pdf" : "split");
+    jump((layout) => HeliumSourceSync.toPage({ ...layout, at: HeliumSourceSync.moved(text, laidOutSource, at) }), showOnPage);
+  }
+  $("show-in-preview").onclick = showInPreview;
 
   // ---------- logs ----------
 

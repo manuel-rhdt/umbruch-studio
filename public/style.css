@@ -390,6 +390,17 @@ svg {
 .template-grid .template-card img { width: 100%; height: auto; margin-bottom: 8px; }
 .template-grid .template-card[aria-current] { outline: 2px solid var(--accent); outline-offset: -1px; }
 
+#show-in-preview { margin-left: auto; flex: none; }
+#show-in-preview ~ .editor-settings { margin-left: 0; }
+
+/* where a jump between the source and the preview went, for a moment (source-sync.js) */
+.pdf-mark { position: absolute; z-index: 2; pointer-events: none; border-radius: 2px; background: rgba(var(--accent-rgb), 0.35); }
+.jump-mark, .plain-editor-layer .jump-mark { border-radius: 2px; background: rgba(var(--accent-rgb), 0.3); }
+@media (prefers-reduced-motion: no-preference) {
+  .pdf-mark { animation: mark 1.8s ease-in forwards; }
+}
+@keyframes mark { 60% { opacity: 1; } to { opacity: 0; } }
+
 /* the settings of the editor itself, a menu in its header: they are not part of the document */
 .editor-settings { position: relative; margin-left: auto; flex: none; }
 .editor-settings summary { padding: 4px 8px; border-radius: 4px; list-style: none; color: var(--muted); cursor: pointer; }

@@ -68,7 +68,7 @@
     return doc;
   }
 
-  // options: { value, mode, onSave }
+  // options: { value, mode, onSave, onShow }
   function create(host, options = {}) {
     const area = document.createElement("textarea");
     area.className = "plain-editor";
@@ -307,6 +307,34 @@
         offset += Math.min(ch, lines[at].length);
         area.setSelectionRange(offset, offset);
       },
+      getCursor() {
+        const before = doc.value.slice(0, area.selectionStart).split("\n");
+        return { line: before.length - 1, ch: before.at(-1).length };
+      },
+      // Marks some text for a while, if the coloured copy is shown
+      mark(from, to, ms) {
+        const before = doc.value.slice(0, from).split("\n");
+        const row = layer.children[before.length - 1];
+        let at = before.at(-1).length;
+        const texts = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+        for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+          if (at < node.length) {
+            const range = document.createRange();
+            range.setStart(node, at);
+            range.setEnd(node, Math.min(node.length, at + Math.max(1, to - from)));
+            const word = document.createElement("span");
+            word.className = "jump-mark";
+            range.surroundContents(word);
+            break;
+          }
+          at -= node.length;
+        }
+        setTimeout(() => {
+          const index = [...layer.children].indexOf(row);
+          if (index < 0) return; // edited
+          row.innerHTML = html[index] || "\u200b";
+        }, ms);
+      },
       scrollIntoView({ line }, margin = 0) {
         box.scrollTop = Math.max(0, editor.heightAtLine(line) - margin);
       },
@@ -331,7 +359,8 @@
     area.addEventListener("keydown", (event) => {
       if ((event.ctrlKey || event.metaKey) && (event.key === "s" || event.key === "Enter")) {
         event.preventDefault();
-        options.onSave?.();
+        if (event.shiftKey && event.key === "Enter") options.onShow?.();
+        else options.onSave?.();
       } else if (event.key === "Tab" && !event.shiftKey && !event.ctrlKey && !event.metaKey && !area.readOnly) {
         event.preventDefault();
         if (!document.execCommand("insertText", false, "  ")) {
