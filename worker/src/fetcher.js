@@ -1,14 +1,16 @@
 // Downloads what a document names, within limits, because anyone can send a document with any address in it.
 // `createFetcher(...)` is for one document. It returns `load(url, kind)`, which resolves to { bytes, type, url } or
-// throws an Error with the reason; `kind` is "image", "font", "style" or "text". Nothing here is specific to
-// Cloudflare: `fetch` and the options for it (`init`) are passed in.
+// throws a LoadError with the reason; `kind` is "image", "font", "style" or "text". Nothing here is specific to
+// Cloudflare: `fetch` and the options for it (`init(url)`) are passed in. With `network: false` nothing is asked.
+import { LoadError } from "./problems.js";
 
 export const LIMITS = {
   files: 30,
   fileBytes: 5 * 1024 * 1024,
   totalBytes: 15 * 1024 * 1024,
   redirects: 3,
-  milliseconds: 5000, // for each file, with its redirects
+  milliseconds: 8000, // for each try, with its redirects
+  pauses: [300, 1200], // before the second and the third try, if the server or the network failed
 };
 
 const IPV4 = /^\d+(?:\.\d+){3}$/; // `URL` turns every other notation into this one
@@ -46,12 +48,12 @@ export function sniff(bytes) {
 function typeOf(bytes, kind, header) {
   const declared = (header ?? "").split(";")[0].trim().toLowerCase();
   if (kind === "style") {
-    if (declared !== "text/css") throw new Error("it is not a style sheet");
+    if (declared !== "text/css") throw new LoadError("invalid_resource", "it is not a style sheet");
     return "text/css";
   }
   if (kind === "text") return "text/plain";
   const type = sniff(bytes);
-  if (!type?.startsWith(`${kind}/`)) throw new Error(`it is not ${kind === "font" ? "a font" : "an image"} that can be used`);
+  if (!type?.startsWith(`${kind}/`)) throw new LoadError("invalid_resource", `it is not ${kind === "font" ? "a font" : "an image"} that can be used`);
   return type;
 }
 
@@ -83,45 +85,63 @@ export async function readAll(body, count) {
 
 const megabytes = (bytes) => `${Math.round(bytes / 1024 / 1024)} MB`;
 
-export function createFetcher({ fetch, init = {}, blockedHosts = [], limits = LIMITS }) {
+const RETRYABLE = new Set([408, 425, 429, 500, 502, 503, 504, 520, 521, 522, 523, 524]);
+
+export function createFetcher({ fetch, init = () => ({}), blockedHosts = [], limits = LIMITS, network = true }) {
   const loaded = new Map(); // `${kind} ${url}` -> promise
   let total = 0;
 
-  async function download(address, kind) {
+  async function attempt(address, kind) {
     const signal = AbortSignal.timeout(limits.milliseconds);
     let url = new URL(address);
     for (let hop = 0; ; hop++) {
       const reason = refusal(url, blockedHosts);
-      if (reason) throw new Error(reason);
-      const response = await fetch(url.href, { ...init, redirect: "manual", signal });
+      if (reason) throw new LoadError("fetch_refused", reason);
+      const response = await fetch(url.href, { ...init(url), redirect: "manual", signal });
       const location = response.status >= 300 && response.status < 400 && response.headers.get("location");
       if (location) {
         await response.body?.cancel();
-        if (hop === limits.redirects) throw new Error("too many redirects");
+        if (hop === limits.redirects) throw new LoadError("fetch_failed", "too many redirects");
         url = new URL(location, url);
         continue;
       }
-      if (!response.ok) {
+      if (response.status !== 200) {
         await response.body?.cancel();
-        throw new Error(`the server answered ${response.status}`);
+        throw new LoadError("fetch_failed", `the server answered ${response.status}`, RETRYABLE.has(response.status));
       }
       const bytes = await readAll(response.body, (part, length) => {
         total += part;
-        if (length > limits.fileBytes) throw new Error(`it is larger than ${megabytes(limits.fileBytes)}`);
-        if (total > limits.totalBytes) throw new Error(`the files of the document are larger than ${megabytes(limits.totalBytes)} together`);
+        if (length > limits.fileBytes) throw new LoadError("limit_exceeded", `it is larger than ${megabytes(limits.fileBytes)}`);
+        if (total > limits.totalBytes) throw new LoadError("limit_exceeded", `the files of the document are larger than ${megabytes(limits.totalBytes)} together`);
       });
+      const length = response.headers.get("content-length");
+      if (length && !response.headers.get("content-encoding") && Number(length) !== bytes.length) throw new LoadError("fetch_failed", "it arrived incomplete", true);
       return { bytes, type: typeOf(bytes, kind, response.headers.get("content-type")), url: url.href };
     }
   }
 
+  async function download(address, kind) {
+    for (let tries = 0; ; tries++) {
+      try {
+        return await attempt(address, kind);
+      } catch (cause) {
+        const error = cause instanceof LoadError ? cause
+          : cause.name === "TimeoutError" ? new LoadError("fetch_failed", `no answer within ${limits.milliseconds / 1000} s`, true)
+          : !URL.canParse(address) ? new LoadError("fetch_refused", "the address is not valid")
+          : new LoadError("fetch_failed", "the server could not be reached", true);
+        if (!error.retryable || tries === limits.pauses.length) throw error;
+        await new Promise((resolve) => setTimeout(resolve, limits.pauses[tries]));
+      }
+    }
+  }
+
   return function load(url, kind) {
+    if (!network) return Promise.reject(new LoadError("network_off", "it is on the web, and the network is off for this request"));
     const key = `${kind} ${url}`;
     if (!loaded.has(key)) {
       const promise = loaded.size < limits.files
-        ? download(url, kind).catch((error) => {
-          throw error.name === "TimeoutError" ? new Error(`no answer within ${limits.milliseconds / 1000} s`) : error;
-        })
-        : Promise.reject(new Error(`a document can load ${limits.files} files at most`));
+        ? download(url, kind)
+        : Promise.reject(new LoadError("limit_exceeded", `a document can load ${limits.files} files at most`));
       promise.catch(() => {}); // reported by those who wait for it
       if (loaded.size >= limits.files) return promise;
       loaded.set(key, promise);

@@ -9,10 +9,16 @@ import locale from "../../public/csl/locales-en-US.xml";
 import locales from "../../public/csl/locales.json";
 import { BadRequest, convert, templateIds } from "./convert.js";
 import { createFetcher, LIMITS, readAll } from "./fetcher.js";
+import { engineProblems, unique } from "./problems.js";
 
 const MAX_BODY = 10 * 1024 * 1024;
 const MAX_WASM_MEMORY = 48 * 1024 * 1024; // it never shrinks, and a Worker has 128 MB for everything
-const CACHE_SECONDS = 3600;
+const MAX_PROBLEMS = 200; // in an answer
+
+// Files that never change: a commit of a repository, which is how the pipeline names its fonts and locales. Only they
+// are cached. Everything else is asked for each time, so that a PDF never has yesterday's chart.
+const PINNED = /^https:\/\/cdn\.jsdelivr\.net\/gh\/[^/]+\/[^/@]+@[\da-f]{40}\//;
+const cacheOf = (url) => (PINNED.test(url.href) ? { cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": 30 * 86400, "300-599": -1 } } } : { cache: "no-store" });
 
 const csl = { "csl/author-date.csl": style, "csl/locales-en-US.xml": locale, "csl/locales.json": JSON.stringify(locales) };
 
@@ -41,33 +47,61 @@ settings.json (Studio settings) and any assets/ files. Keep the exported setting
 
 Responses
 
-Success: 200 application/pdf. The x-umbruch-pages header gives the page count. A PDF may still be returned
-when an image, font or bibliography could not be loaded. Check x-umbruch-log for warnings; add -D - to any
-example above to print the headers without mixing them into the PDF.
+Success: 200 application/pdf. Every image, font, style sheet and bibliography that the document names was loaded,
+every character has a glyph, and every citation, cross-reference and formula was understood. The x-umbruch-pages
+header gives the page count, x-umbruch-log the warnings, such as unsupported CSS; add -D - to any example above to
+print the headers. A 200 does not mean that the layout is right: text that a box cuts off or a table that is wider
+than the page is not noticed.
 
-API errors return JSON with an error field. If a request is rate-limited (429), check Retry-After before retrying.
+Something is missing: 422 application/json and no PDF. All problems are listed at once:
+
+  { "error": "...", "code": "incomplete", "retryable": false, "problems": [
+    { "code": "file_missing", "severity": "error", "message": "...", "resource": "logo.png" } ] }
+
+If "retryable" is true, only downloads failed that may work a little later. Each has been tried ${LIMITS.pauses.length + 1} times.
+
+Other errors are JSON with "error" and "code" too. If a request is rate-limited (429), check Retry-After before retrying.
+
+Options, in the query
+
+  strict=false   Return a PDF although something is missing, for drafts. x-umbruch-errors has the number of errors
+                 and x-umbruch-log lists them first.
+  network=off    Load nothing from the web: a web address of an image, font or style sheet is an error. For generated
+                 documents, so that the result does not depend on other servers. Send the files along instead.
+  template=...   See above.
+
+An unknown option is an error.
 
 Limits
 
 The entire request body, including uploaded files, is limited to ${MAX_BODY >> 20} MiB. Remote images, fonts and style sheets
 are fetched over HTTPS, up to ${LIMITS.files} files of ${LIMITS.fileBytes >> 20} MiB each and ${LIMITS.totalBytes >> 20} MiB total. JavaScript is not run.
 
-This is a free service without any guarantee: it can be slow, change or stop. Documents are not stored. Files from the
-web are kept in a cache for a while. To run umbruch yourself: https://github.com/manuel-rhdt/umbruch
+This is a free service without any guarantee: it can be slow, change or stop. Documents are not stored, and neither
+are the files they load from the web. To run umbruch yourself: https://github.com/manuel-rhdt/umbruch
 `;
 
 const CORS = {
   "access-control-allow-origin": "*",
   "access-control-allow-methods": "GET, POST, OPTIONS",
   "access-control-allow-headers": "content-type",
-  "access-control-expose-headers": "x-umbruch-pages, x-umbruch-log, retry-after",
+  "access-control-expose-headers": "x-umbruch-pages, x-umbruch-errors, x-umbruch-log, retry-after",
 };
 const answer = (body, status, headers = {}) => new Response(body, { status, headers: { "cache-control": "no-store", ...CORS, ...headers } });
 const plain = (text, status = 200) => answer(text, status, { "content-type": "text/plain; charset=utf-8" });
-const failure = (error, status, headers) => answer(`${JSON.stringify({ error })}\n`, status, { "content-type": "application/json", ...headers });
+const failure = (code, error, status, { headers, ...more } = {}) => answer(`${JSON.stringify({ error, code, ...more })}\n`, status, { "content-type": "application/json", ...headers });
 
-// The warnings in a header, which can only have ASCII
-const logHeader = (lines) => lines.join(" | ").replace(/\s+/g, " ").replace(/[^\x20-\x7e]/g, "?").slice(0, 4000);
+// The answer without a PDF, because of `errors`
+function incomplete(problems, errors, reason) {
+  const several = errors.length === 1 ? "1 problem" : `${errors.length} problems`;
+  return failure(reason ? "render_failed" : "incomplete", reason ?? `the PDF would be incomplete: ${several}, the first is: ${errors[0].message}`, 422, {
+    retryable: !reason && errors.every(({ retryable }) => retryable),
+    problems: problems.slice(0, MAX_PROBLEMS),
+  });
+}
+
+// The problems in a header, which can only have ASCII
+const logHeader = (problems) => problems.map(({ code, message }) => `${code}: ${message}`).join(" | ").replace(/\s+/g, " ").replace(/[^\x20-\x7e]/g, "?").slice(0, 4000);
 
 // Renders without a break, so that one engine is enough for the requests that a Worker has at the same time.
 async function renderPdf(html) {
@@ -100,8 +134,25 @@ async function requestFiles(request, main) {
     throw new BadRequest("the form data cannot be read");
   }
   const files = new Map();
-  for (const [path, value] of form) files.set(path.replace(/^\.\//, ""), typeof value === "string" ? new TextEncoder().encode(value) : new Uint8Array(await value.arrayBuffer()));
+  for (const [name, value] of form) {
+    const path = name.replace(/^\.\//, "");
+    if (files.has(path)) throw new BadRequest(`the file ${path} was sent twice`);
+    files.set(path, typeof value === "string" ? new TextEncoder().encode(value) : new Uint8Array(await value.arrayBuffer()));
+  }
   return files;
+}
+
+// The options in the query. A mistake in one must not go unnoticed: `netwrok=off` would load things from the web.
+function requestOptions(params, kind) {
+  const allowed = { strict: ["true", "false"], network: ["on", "off"], ...(kind === "markdown" && { template: templateIds() }) };
+  const options = {};
+  for (const [name, value] of params) {
+    if (!Object.hasOwn(allowed, name)) throw new BadRequest(`there is no option ${name} here; there are ${Object.keys(allowed).join(", ")}`);
+    if (Object.hasOwn(options, name)) throw new BadRequest(`the option ${name} is given twice`);
+    if (!allowed[name].includes(value)) throw new BadRequest(`${name}=${value} is not possible; it can be ${allowed[name].join(", ")}`);
+    options[name] = value;
+  }
+  return { strict: options.strict !== "false", network: options.network !== "off", template: options.template };
 }
 
 // Someone with IPv6 has a whole /64
@@ -115,37 +166,38 @@ export default {
     const { origin, hostname, pathname, searchParams } = new URL(request.url);
     const kind = { "/": "html", "/markdown": "markdown" }[pathname];
     if (request.method === "OPTIONS") return answer(null, 204);
-    if (!kind) return failure("not found: POST HTML to / or Markdown to /markdown", 404);
+    if (!kind) return failure("not_found", "not found: POST HTML to / or Markdown to /markdown", 404);
     if (request.method === "GET" || request.method === "HEAD") return plain(help(origin));
-    if (request.method !== "POST") return failure("use POST", 405, { allow: "GET, POST, OPTIONS" });
-    if (!(await env.RATE_LIMIT.limit({ key: clientOf(request) })).success) return failure("too many requests, try again in a minute", 429, { "retry-after": "60" });
+    if (request.method !== "POST") return failure("method_not_allowed", "use POST", 405, { headers: { allow: "GET, POST, OPTIONS" } });
+    if (!(await env.RATE_LIMIT.limit({ key: clientOf(request) })).success) return failure("rate_limited", "too many requests, try again in a minute", 429, { headers: { "retry-after": "60" } });
 
     try {
+      const { strict, network, template } = requestOptions(searchParams, kind);
       const files = await requestFiles(request, kind === "html" ? "index.html" : "main.md");
       const load = createFetcher({
         fetch: (url, options) => fetch(url, options),
         blockedHosts: [hostname],
-        init: {
-          headers: { "user-agent": `umbruch-pdf (+${origin})` },
-          cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": CACHE_SECONDS, "300-599": 0 } },
-        },
+        network,
+        init: (url) => ({ headers: { "user-agent": `umbruch-pdf (+${origin})` }, ...cacheOf(url) }),
       });
-      const { html, problems, failed } = await convert(kind, files, { template: searchParams.get("template") ?? undefined, load, csl });
-      const { pdf, pages, log, error } = await renderPdf(html);
-      if (error) return failure(error, 422);
-      // umbruch says about what was not loaded that it never loads anything
-      const lines = log.split("\n").filter((line) => line && !failed.some((reference) => line.includes(`\`${reference}\``)));
+      const converted = await convert(kind, files, { template, load, csl });
+      const { pdf, pages, log, error } = await renderPdf(converted.html);
+      const found = unique([...converted.problems, ...engineProblems(log, converted)]);
+      const errors = found.filter(({ severity }) => severity === "error");
+      const problems = [...errors, ...found.filter(({ severity }) => severity !== "error")];
+      if (error || (strict && errors.length)) return incomplete(problems, errors, error);
       return answer(pdf, 200, {
         "content-type": "application/pdf",
         "content-disposition": 'inline; filename="document.pdf"',
         "x-umbruch-pages": String(pages),
-        ...(problems.length + lines.length && { "x-umbruch-log": logHeader([...problems, ...lines]) }),
+        "x-umbruch-errors": String(errors.length),
+        ...(problems.length && { "x-umbruch-log": logHeader(problems) }),
       });
     } catch (error) {
-      if (error instanceof BadRequest) return failure(error.message, 400);
-      if (error instanceof TooLarge) return failure(`the document is too large (${MAX_BODY >> 20} MB with its files)`, 413);
+      if (error instanceof BadRequest) return failure("bad_request", error.message, 400);
+      if (error instanceof TooLarge) return failure("too_large", `the document is too large (${MAX_BODY >> 20} MB with its files)`, 413);
       console.error(error.stack);
-      return failure("the document could not be rendered", 500);
+      return failure("internal", "the document could not be rendered", 500);
     }
   },
 };

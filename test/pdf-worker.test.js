@@ -34,14 +34,14 @@ test("pdf api: images, fonts and style sheets are put into the document, and the
   const source = `<!doctype html><TITLE>é & "</title><!-- <img src="https://a.example.org/no.png"> -->
 <link rel="stylesheet" media=print href=https://a.example.org/css/f.css>
 <style>/* url(https://a.example.org/no.png) */ p { background: url( "https://a.example.org/i.png" ) } #x { content: "url(https://a.example.org/no.png)" }</style>
-<p style='background: url("//a.example.org/i.png")'>x<img alt=a src=logo.png><img src="data:,"><img src=none.png><svg><image xlink:href="./logo.png"/><use href="#x"/></svg>`;
+<p style='background: url("//a.example.org/i.png")'>x<img alt=a src=logo.png><img src="data:,"><img src=none.png><svg><image xlink:href="./logo.png"/><use href="#x"/></svg><i id=x></i>`;
   const { html, problems } = await embed(source, { files: new Map([["logo.png", png]]), load: createFetcher({ fetch }) });
-  assert.deepEqual(problems, []);
+  assert.deepEqual(problems, [{ code: "file_missing", severity: "error", message: "none.png: it was not sent with the document", resource: "none.png" }]);
   assert.deepEqual(asked.toSorted(), ["https://a.example.org/css/f.css", "https://a.example.org/i.png", "https://a.example.org/x.woff2"], "each once, and one source of the font");
   assert.equal(html, `<!doctype html><TITLE>é & "</title><!-- <img src="https://a.example.org/no.png"> -->
 <style media="print">@font-face { font-family: X; src: url(x.eot); src: url('x.eot?#iefix'), url(data:font/woff2;base64,${btoa("wOF2....")}), url(x.ttf) } b{background:url(${pngUri})}</style>
 <style>/* url(https://a.example.org/no.png) */ p { background: url(${pngUri}) } #x { content: "url(https://a.example.org/no.png)" }</style>
-<p style="background: url(${pngUri})">x<img alt=a src="${pngUri}"><img src="data:,"><img src=none.png><svg><image xlink:href="${pngUri}"/><use href="#x"/></svg>`);
+<p style="background: url(${pngUri})">x<img alt=a src="${pngUri}"><img src="data:,"><img src=none.png><svg><image xlink:href="${pngUri}"/><use href="#x"/></svg><i id=x></i>`);
 });
 
 test("pdf api: what is not fetched", async () => {
@@ -71,6 +71,22 @@ test("pdf api: what is not fetched", async () => {
   await assert.rejects(load("https://a.example.org/slow", "image"), /no answer/);
   await assert.rejects(load("https://a.example.org/none", "image"), /answered 404/);
 
+  // a server that is busy is asked again, and one that says no is not
+  let busy = 2;
+  const later = web({
+    "https://a.example.org/busy": () => (busy-- > 0 ? new Response("", { status: 503 }) : new Response(png)),
+    "https://a.example.org/down": () => Promise.reject(new TypeError("fetch failed")),
+    "https://a.example.org/cut": () => new Response(png, { headers: { "content-length": String(png.length + 5) } }),
+  });
+  const again = createFetcher({ fetch: later.fetch, limits: { ...LIMITS, pauses: [0, 0] } });
+  assert.equal((await again("https://a.example.org/busy", "image")).type, "image/png");
+  await assert.rejects(again("https://a.example.org/down", "image"), { code: "fetch_failed", retryable: true });
+  await assert.rejects(again("https://a.example.org/cut", "image"), { message: /incomplete/, retryable: true });
+  await assert.rejects(again("https://a.example.org/none", "image"), { code: "fetch_failed", retryable: false });
+  assert.equal(later.asked.length, 3 + 3 + 3 + 1);
+  await assert.rejects(createFetcher({ fetch: later.fetch, network: false })("https://a.example.org/busy", "image"), { code: "network_off" });
+  assert.equal(later.asked.length, 10);
+
   const few = createFetcher({ fetch, limits: { ...LIMITS, files: 1 } });
   await few("https://a.example.org/i.png", "image");
   await few("https://a.example.org/i.png", "image");
@@ -97,7 +113,7 @@ test("pdf api: Markdown with the files of a project", async () => {
 
   const lato = await run({ "main.md": "x", "custom.css": 'body { font-family: "Lato", serif }' });
   assert.ok(asked.length && asked.every((url) => url.startsWith("https://cdn.jsdelivr.net/gh/google/fonts@")));
-  assert.match(lato.problems[0], /Lato-Regular\.ttf: the server answered 404/);
+  assert.match(lato.problems[0].message, /Lato-Regular\.ttf: the server answered 404/);
 
   assert.match((await run({ "main.md": "# x" }, { template: "slides" })).html, /16in|slide/i);
   await assert.rejects(run({ "main.md": "x" }, { template: "nope" }), BadRequest);
