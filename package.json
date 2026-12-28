@@ -17,6 +17,7 @@
     "markdown-it-container": "4.0.0",
     "markdown-it-deflist": "4.0.0",
     "markdown-it-footnote": "4.0.0",
+    "parse5": "8.0.1",
     "temml": "0.14.0"
   }
 }
