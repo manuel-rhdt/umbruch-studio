@@ -823,12 +823,16 @@ svg {
 /* ---------- editor colours in dark mode ---------- */
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .CodeMirror, :root:not([data-theme="light"]) .plain-editor { background: #1b2129; color: #e6eaf0; }
+  :root:not([data-theme="light"]) .CodeMirror, :root:not([data-theme="light"]) .plain-editor-box { background: #1b2129; color: #e6eaf0; }
   :root:not([data-theme="light"]) .CodeMirror-cursor { border-left-color: #e6eaf0; }
   :root:not([data-theme="light"]) .CodeMirror-selected,
   :root:not([data-theme="light"]) .CodeMirror-focused .CodeMirror-selected { background: #33415a; }
   :root:not([data-theme="light"]) .cm-s-default .cm-math { color: #f0bf80; }
   :root:not([data-theme="light"]) .cm-tag { color: #7fb0ff; }
+  :root:not([data-theme="light"]) .cm-s-default .cm-variable-2 { color: #7fb0ff; }
+  :root:not([data-theme="light"]) .cm-s-default .cm-variable-3, :root:not([data-theme="light"]) .cm-s-default .cm-type { color: #7fd8d0; }
+  :root:not([data-theme="light"]) .cm-s-default .cm-quote { color: #8fd48a; }
+  :root:not([data-theme="light"]) .cm-s-default .cm-builtin { color: #d7a6ff; }
   :root:not([data-theme="light"]) .cm-header,
   :root:not([data-theme="light"]) .cm-link { color: #7fb0ff; }
   :root:not([data-theme="light"]) .cm-url { color: #7fd8d0; }
@@ -841,7 +845,7 @@ svg {
   :root:not([data-theme="light"]) .cm-bracket, :root:not([data-theme="light"]) .cm-meta { color: #9aa5b5; }
 }
 
-:root[data-theme="dark"] .CodeMirror, :root[data-theme="dark"] .plain-editor { background:#1b2129; color:#e6eaf0; }
+:root[data-theme="dark"] .CodeMirror, :root[data-theme="dark"] .plain-editor-box { background:#1b2129; color:#e6eaf0; }
 :root[data-theme="dark"] .CodeMirror-cursor { border-left-color:#e6eaf0; }
 :root[data-theme="dark"] .cm-s-default .cm-header, :root[data-theme="dark"] .cm-s-default .cm-link,
 :root[data-theme="dark"] .cm-s-default .cm-tag { color:#7fb0ff; }
@@ -854,6 +858,10 @@ svg {
 :root[data-theme="dark"] .cm-s-default .cm-number, :root[data-theme="dark"] .cm-s-default .cm-atom { color:#f0a080; }
 :root[data-theme="dark"] .cm-s-default .cm-bracket, :root[data-theme="dark"] .cm-s-default .cm-meta { color:#b6c1d0; }
 :root[data-theme="dark"] .cm-s-default .cm-math { color:#f0bf80; }
+:root[data-theme="dark"] .cm-s-default .cm-variable-2 { color:#7fb0ff; }
+:root[data-theme="dark"] .cm-s-default .cm-variable-3, :root[data-theme="dark"] .cm-s-default .cm-type { color:#7fd8d0; }
+:root[data-theme="dark"] .cm-s-default .cm-quote { color:#8fd48a; }
+:root[data-theme="dark"] .cm-s-default .cm-builtin { color:#d7a6ff; }
 
 /* ---------- editor source switch ---------- */
 
@@ -881,8 +889,17 @@ svg {
   .source-switch button { padding-inline: 6px; font-size: 12px; }
 }
 
-/* the textarea of touch screens (plain-editor.js) and the hidden copy of its text that measures the lines */
-.plain-editor, .plain-editor-mirror {
+/* the textarea of touch screens over the coloured copy of its text (plain-editor.js): both wrap the same way */
+.plain-editor-box {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  background: #fff;
+  color: #1d2530;
+  -webkit-text-size-adjust: 100%;
+}
+.plain-editor-sheet { position: relative; min-height: 100%; }
+.plain-editor, .plain-editor-layer {
   font-family: var(--editor-mono);
   font-size: 16px; /* less and iOS zooms into the page when the editor is focused */
   line-height: 1.55;
@@ -892,6 +909,9 @@ svg {
   white-space: pre-wrap;
   overflow-wrap: break-word;
   word-break: normal;
+  letter-spacing: normal;
+  font-variant-ligatures: none;
+  text-align: left;
   tab-size: 2;
   box-sizing: border-box;
 }
@@ -902,10 +922,14 @@ svg {
   height: 100%;
   resize: none;
   outline: none;
-  background: #fff;
-  color: #1d2530;
-  overflow: auto;
-  -webkit-text-size-adjust: 100%;
+  overflow: hidden;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  -webkit-text-fill-color: transparent; /* and not the color, which is the one of the caret */
 }
-.plain-editor-readonly { opacity: 0.85; }
-.plain-editor-mirror { position: absolute; top: 0; left: 0; visibility: hidden; pointer-events: none; }
+.plain-editor-layer { padding-inline: calc(10px + var(--inset, 0px)); pointer-events: none; user-select: none; -webkit-user-select: none; }
+.plain-editor-layer span { font-weight: inherit; font-style: inherit; } /* a bold letter can be wider */
+.plain-editor-unaligned .plain-editor { -webkit-text-fill-color: currentcolor; }
+.plain-editor-unaligned .plain-editor-layer { visibility: hidden; }
+.plain-editor-readonly .plain-editor-sheet { opacity: 0.85; }

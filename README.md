@@ -549,8 +549,9 @@ sharp once when the fingers lift). Safari limits what a page's own code can do t
 compositor is not limited, which is why the panning is left to it. Switching between
 the Editor and PDF panes opens the new one at the place the other was at.
 On touch screens the buttons are larger and inputs use 16 px text, which keeps iOS from zooming into them.
-Touch screens also get a plain `<textarea>` as the editor (`plain-editor.js`, without highlighting) instead of
-CodeMirror, whose own selection and rendering do not work with the touch handles, "Select all" and the keyboard.
+Touch screens also get a plain `<textarea>` as the editor (`plain-editor.js`) instead of CodeMirror, whose own
+selection and rendering do not work with the touch handles, "Select all" and the keyboard. The colours are those of a
+copy of the text under it, which wraps the same way; if a browser wraps the two differently, the text has no colours.
 The page itself is never pinch-zoomed. `?latency` shows the 95th percentile of the time from input to
 screen, apart for keystrokes during a layout and the others. `compare.html` compares the
 preview with the PDF on the template examples.

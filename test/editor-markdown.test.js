@@ -55,3 +55,28 @@ test("front matter and math are highlighted without treating code as math", () =
   assert.ok(!result.some(({ styles, line }) => [10, 13].includes(line) && styles.includes("math")));
   assert.ok(result.some(({ styles, line }) => line === 16 && styles.includes("header-2")));
 });
+
+test("the touch editor colours the lines as CodeMirror does, one by one", () => {
+  const { highlighter } = require("../public/plain-editor.js");
+  const fence = "`".repeat(3);
+  const lines = ["---", "title: A & B", "---", "", "Setext", "===", "", "# One <b>*x*</b>", "", "Some **bold** $x^2 < 1$ and [a](b)", "",
+    fence + "python", "def f(): return 1", fence, "", "$$", "\\frac{1}{2}", "$$", "- item `code`", "\ttab"];
+  const colours = highlighter(codeMirror, "helium-markdown");
+  let state = colours.startState();
+  const result = [];
+  const read = (html) => [...html.matchAll(/<span class="([^"]*)">([^<]*)<\/span>|([^<]+)/g)].map((m) => [m[2] ?? m[3], m[1] ?? ""]);
+  for (let i = 0; i < lines.length; i++) {
+    state = colours.copyState(state); // as the editor keeps the state of every line
+    const html = colours.line(lines, i, state);
+    result.push(read(html));
+    assert.equal(html.replace(/<[^>]*>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&"), lines[i]);
+  }
+  const classes = (line) => result[line].map(([, style]) => style).join(" ");
+  assert.match(classes(0), /cm-meta/);
+  assert.match(classes(1), /cm-/);
+  assert.match(classes(4), /cm-header/, "a heading by the line under it");
+  assert.match(classes(7), /cm-header/);
+  assert.match(classes(9), /cm-strong.*cm-math.*cm-(link|url)/);
+  assert.match(classes(12), /cm-comment/, "code in a fence");
+  assert.match(classes(16), /cm-math/, "a formula over several lines");
+});

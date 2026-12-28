@@ -165,7 +165,7 @@
   // do not work well with the touch handles, "Select all" and the keyboard.
   const plainEditor = window.matchMedia("(pointer: coarse)").matches;
   const editor = plainEditor
-    ? HeliumPlainEditor.create($("editor-host"), { value: state.source, onSave: saveEditor })
+    ? HeliumPlainEditor.create($("editor-host"), { value: state.source, mode: "helium-markdown", onSave: saveEditor })
     : CodeMirror($("editor-host"), {
     value: state.source,
     mode: "helium-markdown",
@@ -202,8 +202,8 @@
   };
   applyEditorFont();
   const markdownDoc = editor.getDoc();
-  const customCssDoc = plainEditor ? HeliumPlainEditor.Doc(state.customCss) : CodeMirror.Doc(state.customCss, "css");
-  const htmlDoc = plainEditor ? HeliumPlainEditor.Doc("") : CodeMirror.Doc("", "htmlmixed");
+  const customCssDoc = plainEditor ? HeliumPlainEditor.Doc(state.customCss, "css") : CodeMirror.Doc(state.customCss, "css");
+  const htmlDoc = plainEditor ? HeliumPlainEditor.Doc("", "htmlmixed") : CodeMirror.Doc("", "htmlmixed");
   let sourceView = "markdown";
 
   // The shared HTML for export and layout, with diagnostics for the compile log (public/pipeline.js, which the
