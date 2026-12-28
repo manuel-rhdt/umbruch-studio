@@ -135,6 +135,13 @@ test("CpuViewer: lays out, paints opaque regions, finds blocks, and writes the P
   assert.equal(textOf(viewer.text(1)), "End");
   assert.throws(() => viewer.text(2), /no such page/);
 
+  // what is tagged in a paragraph, a cell or an item of a list belongs to it: links, citations, the works they lead to
+  viewer.load(`<!DOCTYPE html><p>See <a href="#b" role="doc-biblioref">Ada 2001</a> and <a href="#p">there</a>.</p>
+    <table><tr><td id="p">a <a href="#b">link</a> b</td></tr></table><ul><li id="b">Ada: <i>On X</i></li></ul><p id="w" role="doc-biblioentry">Bo: Y</p>`);
+  const roles = Object.groupBy(viewer.text(0), ({ block }) => block);
+  assert.deepEqual(Object.values(roles).map((found) => [...new Set(found.map(({ node, role }) => `${role} ${node}`))].map((each) => each.split(" ")[0])).sort(),
+    [["LBody"], ["Lbl"], ["P"], ["P"], ["TD"]]);
+
   viewer.load("<p>\u4e2d</p>");
   assert.deepEqual(missingCharacters(viewer.log), ["U+4E2D '\u4e2d'"]);
   viewer.free();

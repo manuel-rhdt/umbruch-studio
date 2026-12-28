@@ -88,7 +88,7 @@ fn marks(paragraph: &Paragraph) -> Vec<(usize, Mark)> {
 
 /// The paragraph, cell, heading, ... that a node is in, or is.
 fn block_node(tree: &StructureTree, mut node: StructNodeId) -> StructNodeId {
-    while let "Formula" | "Link" | "Span" | "Quote" | "Code" = tree.role(node)
+    while let "Formula" | "Link" | "Reference" | "BibEntry" | "Span" | "Quote" | "Code" = tree.role(node)
         && let Some(parent) = tree.nodes[node as usize].parent
     {
         node = parent;
