@@ -17,9 +17,9 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  // A git ref of google/fonts: a commit hash here would pin the files for reproducible output
-  // (a branch can see files renamed).
-  const REF = "main";
+  // The commit of google/fonts (of November 2026), so that a document looks the same tomorrow: on a branch files change
+  // or are renamed.
+  const REF = "5026800714d07231937d92eb4cceabf06e05d74e";
   const BASE = `https://cdn.jsdelivr.net/gh/google/fonts@${REF}/`;
   const CACHE_NAME = "helium-google-fonts-v1";
 

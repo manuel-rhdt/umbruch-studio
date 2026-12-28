@@ -21,7 +21,7 @@ on:
 
 # never run two deploys at once
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && github.ref || 'worker' }}
+  group: worker-${{ github.event_name == 'pull_request' && github.ref || 'deploy' }}
   cancel-in-progress: false
 
 permissions:
@@ -94,6 +94,10 @@ jobs:
       - name: Install the packages of the Markdown pipeline
         run: npm ci
 
+      # with the engine that was just built: what umbruch says about a loss must still be understood
+      - name: Test
+        run: PDF_ENGINE=1 node --test test/pdf-*.test.js
+
       - name: Bundle
         if: github.event_name == 'pull_request'
         run: npx --yes wrangler@4.173.1 deploy --dry-run --config worker/wrangler.toml
@@ -121,3 +125,7 @@ jobs:
           }
           check "" '<!doctype html><html lang="en"><title>Smoke test</title><p>Smoke test'
           check "markdown?template=article" '# Smoke test $x^2$'
+          # something is missing: no PDF, and the reason
+          status="$(curl -sS -o smoke.json -w '%{http_code}' "https://umbruch-pdf.manuel-rhdt.workers.dev/" --data-binary '<img alt="" src="missing.png">')"
+          cat smoke.json
+          [[ "$status" == 422 ]] && grep -q '"code":"file_missing"' smoke.json
