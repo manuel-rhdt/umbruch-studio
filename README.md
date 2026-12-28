@@ -639,13 +639,35 @@ a deployment:
 `wrangler.toml` serves the static application from `public/`. PDF rendering remains in the browser through
 WebAssembly. GitHub project storage is disabled; the static deployment does not run the old Netlify OAuth function.
 
-`worker/` is a second Worker, the PDF API at `https://pdf.umbruch.dev`: `POST` an HTML document, get
-`application/pdf` back (or 422 with the engine's error as JSON). A plain Worker has only 10 ms of CPU per
-request on the Workers Free plan, so the front door in `worker/src/worker.js` forwards every request to a
-Durable Object that holds the WebAssembly engine and gets 30 s of CPU. `.github/workflows/worker.yml` builds
-`umbruch_wasm` from `umbruch.ref` and deploys `worker/` with Wrangler on pushes to `main` that touch
-`worker/`, `umbruch.ref` or the workflow, and on manual runs; it uses the same repository secrets as the site
-deployment. The custom domain is declared in `worker/wrangler.toml`.
+## PDF API
+
+`worker/` is a second Worker, a free public service at `https://pdf.umbruch.dev` that turns HTML or Markdown into a PDF.
+There are no accounts and no guarantees. (The Studio does not use it: it renders in the browser.)
+
+```sh
+curl https://pdf.umbruch.dev/ --data-binary @page.html -o page.pdf
+curl "https://pdf.umbruch.dev/markdown?template=article" --data-binary @paper.md -o paper.pdf
+# with other files, each under the path that the document names it by
+curl https://pdf.umbruch.dev/markdown -F main.md=@paper.md -F assets/refs.bib=@refs.bib -o paper.pdf
+```
+
+`/markdown` runs the pipeline of the Studio and takes the files of an exported project: `main.md`, `template.html`,
+`style.css`, `custom.css`, `settings.json` and `assets/`. An error is JSON, `{ "error": ... }`. The header
+`x-umbruch-pages` has the number of pages and `x-umbruch-log` the warnings, including what could not be loaded.
+
+- **Images, fonts and style sheets** with an `https:` address are downloaded and put into the document, because umbruch
+  itself loads nothing from the web. `@import` and JavaScript are not supported.
+- **Limits**: 10 MB for a document with its files; 30 downloads of 5 MB each, 15 MB together and 5 s for each; 20
+  requests a minute for each address.
+- **Storage**: documents are not stored. Downloads are in Cloudflare's cache for an hour.
+
+`worker.js` has what is specific to Cloudflare. `convert.js`, `resources.js` and `fetcher.js` run in Node as well, for a
+container at some point. There, `fetcher.js` needs more than its check of host names, because a public name can point to
+a private address.
+
+`.github/workflows/worker.yml` builds `umbruch_wasm` from `umbruch.ref` and deploys on pushes to `main`, with the same
+secrets as the site. **It needs the Workers Paid plan** to work: the free plan has 10 ms of CPU for a request. With the
+paid plan it should also get a CPU limit (`[limits]`, `cpu_ms`), which the free one refuses. The custom domain is declared in `worker/wrangler.toml`.
 
 ## License
 

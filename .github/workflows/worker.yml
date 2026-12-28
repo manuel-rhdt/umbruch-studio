@@ -1,17 +1,27 @@
-name: Deploy PDF worker
+name: Build and deploy PDF worker
 
 on:
   push:
     branches: [main]
     paths:
       - worker/**
+      - public/**
+      - package-lock.json
+      - .github/workflows/worker.yml
+      - umbruch.ref
+  # a pull request only builds the bundle
+  pull_request:
+    paths:
+      - worker/**
+      - public/**
+      - package-lock.json
       - .github/workflows/worker.yml
       - umbruch.ref
   workflow_dispatch:
 
 # never run two deploys at once
 concurrency:
-  group: worker
+  group: ${{ github.event_name == 'pull_request' && github.ref || 'worker' }}
   cancel-in-progress: false
 
 permissions:
@@ -68,14 +78,28 @@ jobs:
         with:
           tool: wasm-bindgen@${{ steps.bindgen.outputs.version }}
 
-      # the browser features (png-output, gpu-output) are not needed here
+      # The browser features (png-output, gpu-output) are not needed here. The bindings are made again from the
+      # module that build.sh built, with the function that starts the engine anew after a crash.
       - name: Build umbruch
         run: |
           umbruch-src/umbruch_wasm/build.sh
-          mkdir -p worker/src/pkg
-          cp umbruch-src/umbruch_wasm/pkg/umbruch_wasm.js umbruch-src/umbruch_wasm/pkg/umbruch_wasm_bg.wasm worker/src/pkg/
+          wasm-bindgen --target web --experimental-reset-state-function --no-typescript --out-dir worker/src/pkg \
+            umbruch-src/target/wasm32-unknown-unknown/wasm-release/umbruch_wasm.wasm
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install the packages of the Markdown pipeline
+        run: npm ci
+
+      - name: Bundle
+        if: github.event_name == 'pull_request'
+        run: npx --yes wrangler@4.173.1 deploy --dry-run --config worker/wrangler.toml
 
       - name: Deploy to Cloudflare Workers
+        if: github.event_name != 'pull_request'
         working-directory: worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -87,9 +111,13 @@ jobs:
           --message "umbruch $UMBRUCH ${GITHUB_SHA::7} ${GITHUB_REF_NAME}"
 
       - name: Smoke test
+        if: github.event_name != 'pull_request'
         run: |
           set -euo pipefail
-          curl -fsS --retry 5 --retry-delay 3 --retry-all-errors -X POST \
-            --data-binary '<!doctype html><html><body><p>Smoke test</p></body></html>' \
-            "https://umbruch-pdf.manuel-rhdt.workers.dev/" -o smoke.pdf
-          head -c 5 smoke.pdf | grep -q '%PDF-' && echo "PDF rendered ($(wc -c < smoke.pdf) bytes)"
+          check() {
+            curl -fsS --retry 5 --retry-delay 3 --retry-all-errors "https://umbruch-pdf.manuel-rhdt.workers.dev/$1" --data-binary "$2" -o smoke.pdf
+            head -c 5 smoke.pdf | grep -q '%PDF-'
+            echo "/$1: PDF rendered ($(wc -c < smoke.pdf) bytes)"
+          }
+          check "" '<!doctype html><html lang="en"><title>Smoke test</title><p>Smoke test'
+          check "markdown?template=article" '# Smoke test $x^2$'

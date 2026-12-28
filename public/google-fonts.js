@@ -127,9 +127,9 @@
 
   // The @font-face rules for one family; the regular face must load, the others are optional
   // (a document without bold text works without the bold face).
-  async function fontFaceRules(entry, fetchFn, cache) {
+  async function fontFaceRules(entry, source) {
     const keys = [...entry.faces];
-    const results = await Promise.allSettled(keys.map((key) => face(url(entry, key), fetchFn, cache)));
+    const results = await Promise.allSettled(keys.map((key) => source(url(entry, key))));
     if (results[0].status === "rejected") throw new Error(`${entry.family}: ${results[0].reason.message}`);
     const warnings = [];
     const rules = [];
@@ -141,22 +141,23 @@
       }
       rules.push(
         `@font-face { font-family: "${entry.family}"; font-weight: ${spec.weight}; font-style: ${spec.style}; ` +
-          `src: url(data:font/ttf;base64,${result.value}) format("truetype"); }`,
+          `src: url(${result.value}) format("truetype"); }`,
       );
     });
     return { rules, warnings };
   }
 
-  async function stylesheetFonts(css, { fetch: fetchFn = globalThis.fetch } = {}) {
+  async function stylesheetFonts(css, { fetch: fetchFn = globalThis.fetch, link = false } = {}) {
     const wanted = familiesIn(css);
     if (!wanted.length) return { rules: [], warnings: [] };
-    const cache = await openCache();
+    const cache = link ? undefined : await openCache();
+    const source = async (address) => (link ? address : `data:font/ttf;base64,${await face(address, fetchFn, cache)}`);
     const warnings = [];
     const rules = [];
     await Promise.all(
       wanted.map(async (entry) => {
         try {
-          const result = await fontFaceRules(entry, fetchFn, cache);
+          const result = await fontFaceRules(entry, source);
           rules.push(...result.rules);
           warnings.push(...result.warnings);
         } catch (err) {
@@ -172,7 +173,8 @@
     return { css: rules.length ? `${rules.join("\n")}\n${css}` : css, warnings };
   }
 
-  // Adds the fonts that the document's style sheets name. Returns { html, warnings }.
+  // Adds the fonts that the document's style sheets name. Returns { html, warnings }. With `options.link` the rules
+  // have the addresses of the files, and nothing is downloaded.
   async function embed(html, options) {
     const css = [...html.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join("\n");
     const { rules, warnings } = await stylesheetFonts(css, options);

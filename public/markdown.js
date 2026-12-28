@@ -21,9 +21,14 @@
 (function (root, factory) {
   if (typeof module === "object" && module.exports) {
     const codeMirror = require("codemirror/addon/runmode/runmode.node.js");
-    for (const mode of ["xml", "javascript", "css", "htmlmixed", "python", "shell", "clike"]) {
-      require(`codemirror/mode/${mode}/${mode}.js`);
-    }
+    // (one by one, for the bundle of worker/)
+    require("codemirror/mode/xml/xml.js");
+    require("codemirror/mode/javascript/javascript.js");
+    require("codemirror/mode/css/css.js");
+    require("codemirror/mode/htmlmixed/htmlmixed.js");
+    require("codemirror/mode/python/python.js");
+    require("codemirror/mode/shell/shell.js");
+    require("codemirror/mode/clike/clike.js");
     module.exports = factory(
       require("markdown-it"),
       require("temml"),

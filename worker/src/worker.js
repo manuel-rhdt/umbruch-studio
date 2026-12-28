@@ -1,82 +1,135 @@
-// HTML → PDF: POST an HTML document, get application/pdf back.
+// The PDF API: POST HTML or Markdown, get a PDF back. This file has what is specific to Cloudflare: the requests, the
+// limits and the WebAssembly module. convert.js makes the HTML and loads what it names.
 //
-// A plain Worker only gets 10 ms of CPU per request on the free plan, which no umbruch render
-// fits into. A Durable Object gets 30 s (configurable to 5 min) on the same free plan, so the
-// front door does nothing but forward the request to a singleton DO that owns the wasm engine.
-//
-// src/pkg/ is filled by the deploy workflow (.github/workflows/worker.yml), which builds
-// umbruch_wasm from umbruch.ref.
-import init, { render } from "./pkg/umbruch_wasm.js";
+// src/pkg/ is filled by the deploy workflow (.github/workflows/worker.yml), which builds umbruch_wasm from umbruch.ref.
+import init, { __wbg_reset_state, render } from "./pkg/umbruch_wasm.js";
 import wasmModule from "./pkg/umbruch_wasm_bg.wasm";
+import style from "../../public/csl/author-date.csl";
+import locale from "../../public/csl/locales-en-US.xml";
+import locales from "../../public/csl/locales.json";
+import { BadRequest, convert, templateIds } from "./convert.js";
+import { createFetcher, LIMITS, readAll } from "./fetcher.js";
 
-let booted;
-function boot() {
-  booted ??= init({ module_or_path: wasmModule });
-  return booted;
-}
+const MAX_BODY = 10 * 1024 * 1024;
+const MAX_WASM_MEMORY = 48 * 1024 * 1024; // it never shrinks, and a Worker has 128 MB for everything
+const CACHE_SECONDS = 3600;
 
-const MAX_BODY = 25 * 1024 * 1024;
+const csl = { "csl/author-date.csl": style, "csl/locales-en-US.xml": locale, "csl/locales.json": JSON.stringify(locales) };
+
+const help = (origin) => `umbruch: HTML or Markdown to PDF
+
+  curl ${origin}/ --data-binary @page.html -o page.pdf
+  curl ${origin}/markdown --data-binary @paper.md -o paper.pdf
+  curl "${origin}/markdown?template=article" --data-binary @paper.md -o paper.pdf
+
+With other files, each under the path that the document names it by:
+
+  curl ${origin}/ -F index.html=@page.html -F logo.svg=@logo.svg -o page.pdf
+  curl ${origin}/markdown -F main.md=@paper.md -F assets/refs.bib=@refs.bib -o paper.pdf
+
+A project exported from https://app.umbruch.dev has these files: main.md, template.html, style.css, custom.css,
+settings.json and assets/.
+
+Templates: ${templateIds().join(", ")}
+
+Images, fonts and style sheets with an https: address are loaded, up to ${LIMITS.files} files of ${LIMITS.fileBytes >> 20} MB each and ${LIMITS.totalBytes >> 20} MB
+together. JavaScript is not run. A document can have ${MAX_BODY >> 20} MB with its files. What could not be loaded, and other
+warnings, are in the header x-umbruch-log.
+
+This is a free service without any guarantee: it can be slow, change or stop. Documents are not stored. Files from the
+web are kept in a cache for a while. To run umbruch yourself: https://github.com/manuel-rhdt/umbruch
+`;
 
 const CORS = {
   "access-control-allow-origin": "*",
   "access-control-allow-methods": "GET, POST, OPTIONS",
   "access-control-allow-headers": "content-type",
-  "access-control-expose-headers": "x-umbruch-ms, x-umbruch-pages",
+  "access-control-expose-headers": "x-umbruch-pages, x-umbruch-log, retry-after",
 };
+const answer = (body, status, headers = {}) => new Response(body, { status, headers: { "cache-control": "no-store", ...CORS, ...headers } });
+const plain = (text, status = 200) => answer(text, status, { "content-type": "text/plain; charset=utf-8" });
+const failure = (error, status, headers) => answer(`${JSON.stringify({ error })}\n`, status, { "content-type": "application/json", ...headers });
 
-export class RenderDO {
-  async fetch(request) {
-    await boot();
-    const html = await request.text();
-    if (!html.trim()) {
-      return new Response(JSON.stringify({ error: "empty document" }), {
-        status: 400, headers: { "content-type": "application/json" },
-      });
-    }
-    const t = Date.now();
+// The warnings in a header, which can only have ASCII
+const logHeader = (lines) => lines.join(" | ").replace(/\s+/g, " ").replace(/[^\x20-\x7e]/g, "?").slice(0, 4000);
+
+// Renders without a break, so that one engine is enough for the requests that a Worker has at the same time.
+async function renderPdf(html) {
+  const { memory } = await init({ module_or_path: wasmModule });
+  try {
     const result = render(html);
-    const ms = Date.now() - t;
-    if (result.error) {
-      return new Response(JSON.stringify({ error: result.error, log: result.log }), {
-        status: 422, headers: { "content-type": "application/json", "x-umbruch-ms": String(ms) },
-      });
-    }
-    const headers = {
-      "content-type": "application/pdf",
-      "content-disposition": 'inline; filename="document.pdf"',
-      "cache-control": "no-store",
-      "x-umbruch-ms": String(ms),
-      "x-umbruch-pages": String(result.pages),
-    };
-    if (result.log) headers["x-umbruch-log"] = result.log.slice(0, 4000).replace(/[\r\n]+/g, " | ");
-    return new Response(new Uint8Array(result.pdf), { headers });
+    const { pdf, pages, log, error } = result;
+    result.free();
+    if (memory.buffer.byteLength > MAX_WASM_MEMORY) __wbg_reset_state();
+    return { pdf, pages, log, error };
+  } catch (error) {
+    __wbg_reset_state(); // it cannot be used after a crash
+    throw error;
   }
 }
 
-// The front door: one subrequest, no wasm of its own.
+class TooLarge extends Error {}
+
+// The files of a request, a Map from path to bytes
+async function requestFiles(request, main) {
+  const bytes = await readAll(request.body, (part, length) => {
+    if (length > MAX_BODY) throw new TooLarge();
+  });
+  const type = request.headers.get("content-type") ?? "";
+  if (!/^multipart\/form-data/i.test(type)) return new Map(bytes.length ? [[main, bytes]] : []);
+  let form;
+  try {
+    form = await new Response(bytes, { headers: { "content-type": type } }).formData();
+  } catch {
+    throw new BadRequest("the form data cannot be read");
+  }
+  const files = new Map();
+  for (const [path, value] of form) files.set(path.replace(/^\.\//, ""), typeof value === "string" ? new TextEncoder().encode(value) : new Uint8Array(await value.arrayBuffer()));
+  return files;
+}
+
+// Someone with IPv6 has a whole /64
+const clientOf = (request) => {
+  const address = request.headers.get("cf-connecting-ip") ?? "";
+  return address.includes(":") ? address.split(":").slice(0, 4).join(":") : address;
+};
+
 export default {
   async fetch(request, env) {
-    if (request.method === "OPTIONS") return new Response(null, { headers: CORS });
-    if (request.method !== "POST") {
-      const status = request.method === "GET" || request.method === "HEAD" ? 200 : 405;
-      return new Response("POST HTML to render a PDF.\n", {
-        status, headers: { "content-type": "text/plain; charset=utf-8", ...CORS },
+    const { origin, hostname, pathname, searchParams } = new URL(request.url);
+    const kind = { "/": "html", "/markdown": "markdown" }[pathname];
+    if (request.method === "OPTIONS") return answer(null, 204);
+    if (!kind) return failure("not found: POST HTML to / or Markdown to /markdown", 404);
+    if (request.method === "GET" || request.method === "HEAD") return plain(help(origin));
+    if (request.method !== "POST") return failure("use POST", 405, { allow: "GET, POST, OPTIONS" });
+    if (!(await env.RATE_LIMIT.limit({ key: clientOf(request) })).success) return failure("too many requests, try again in a minute", 429, { "retry-after": "60" });
+
+    try {
+      const files = await requestFiles(request, kind === "html" ? "index.html" : "main.md");
+      const load = createFetcher({
+        fetch: (url, options) => fetch(url, options),
+        blockedHosts: [hostname],
+        init: {
+          headers: { "user-agent": `umbruch-pdf (+${origin})` },
+          cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": CACHE_SECONDS, "300-599": 0 } },
+        },
       });
-    }
-    const length = Number(request.headers.get("content-length") ?? 0);
-    if (length > MAX_BODY) {
-      return new Response("document too large (limit 25 MiB)\n", {
-        status: 413, headers: { "content-type": "text/plain; charset=utf-8", ...CORS },
+      const { html, problems, failed } = await convert(kind, files, { template: searchParams.get("template") ?? undefined, load, csl });
+      const { pdf, pages, log, error } = await renderPdf(html);
+      if (error) return failure(error, 422);
+      // umbruch says about what was not loaded that it never loads anything
+      const lines = log.split("\n").filter((line) => line && !failed.some((reference) => line.includes(`\`${reference}\``)));
+      return answer(pdf, 200, {
+        "content-type": "application/pdf",
+        "content-disposition": 'inline; filename="document.pdf"',
+        "x-umbruch-pages": String(pages),
+        ...(problems.length + lines.length && { "x-umbruch-log": logHeader([...problems, ...lines]) }),
       });
+    } catch (error) {
+      if (error instanceof BadRequest) return failure(error.message, 400);
+      if (error instanceof TooLarge) return failure(`the document is too large (${MAX_BODY >> 20} MB with its files)`, 413);
+      console.error(error.stack);
+      return failure("the document could not be rendered", 500);
     }
-    const stub = env.RENDER.get(env.RENDER.idFromName("singleton"));
-    const response = await stub.fetch("https://do/render", {
-      method: "POST",
-      body: await request.text(),
-      headers: { "content-type": "text/html; charset=utf-8" },
-    });
-    const out = new Response(response.body, response);
-    for (const [k, v] of Object.entries(CORS)) out.headers.set(k, v);
-    return out;
   },
 };

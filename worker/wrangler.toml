@@ -1,5 +1,6 @@
-# The PDF API: POST an HTML document, get a PDF back. The Worker itself only forwards the
-# request; the wasm engine lives in a Durable Object (see src/worker.js).
+# The PDF API: POST HTML or Markdown, get a PDF back (see src/worker.js). It needs the Workers Paid plan to work: the
+# free one has 10 ms of CPU for a request, which a document does not fit into. A CPU limit of our own ([limits], cpu_ms)
+# can only be set with the paid plan, and a deployment with it fails on the free one.
 name = "umbruch-pdf"
 main = "src/worker.js"
 compatibility_date = "2026-12-13"
@@ -10,14 +11,29 @@ routes = [
   { pattern = "pdf.umbruch.dev", custom_domain = true }
 ]
 
-# A plain Worker fetch handler gets 10 ms of CPU on the free plan; a Durable Object gets 30 s.
-[[durable_objects.bindings]]
-name = "RENDER"
-class_name = "RenderDO"
+# the files of public/csl
+rules = [
+  { type = "Text", globs = ["**/*.csl", "**/*.xml"], fallthrough = true }
+]
 
+# For each address and each location of Cloudflare
+[[ratelimits]]
+name = "RATE_LIMIT"
+namespace_id = "1001"
+simple = { limit = 20, period = 60 }
+
+[alias]
+"codemirror/addon/runmode/runmode.node.js" = "./src/codemirror.cjs"
+"../../lib/codemirror" = "./src/codemirror.cjs"
+
+# RenderDO rendered the documents before the Worker did it itself
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["RenderDO"]
+
+[[migrations]]
+tag = "v2"
+deleted_classes = ["RenderDO"]
 
 [observability]
 enabled = true
