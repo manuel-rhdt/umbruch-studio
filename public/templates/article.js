@@ -154,7 +154,7 @@ a.xref, sup.footnote-ref a { color: inherit; }
 body.numbered main h2:not(.unnumbered)::before { content: var(--section) ". "; }
 body.numbered main h3:not(.unnumbered)::before { content: var(--section) "." counter(subsection) " "; }
 body.numbered main h4:not(.unnumbered)::before { content: var(--section) "." counter(subsection) "." counter(subsubsection) " "; }
-h2, h3, h4 { font-weight: bold; text-align: left; line-height: 1.2; break-after: avoid; }
+h2, h3, h4 { font-weight: bold; text-align: left; line-height: 1.2; }
 h2 { font-size: calc(var(--size) * 1.15); margin: 1.1em 0 0.45em 0; }
 h3 { font-size: var(--size); margin: 0.9em 0 0.35em 0; }
 h4 { font-size: var(--size); font-style: italic; font-weight: normal; margin: 0.8em 0 0.3em 0; }
@@ -178,7 +178,6 @@ table { border-collapse: collapse; margin: 0.6em auto; font-size: calc(var(--siz
 th, td { padding: 1pt 5pt; }
 th { border-top: 0.8pt solid #000000; border-bottom: 0.5pt solid #000000; }
 tr:last-child td { border-bottom: 0.8pt solid #000000; }
-img { max-width: 100%; }
 
 /* environments: small caps labels, as in many journals */
 .theorem .head, .lemma .head, .corollary .head, .proposition .head, .definition .head { font-variant-caps: small-caps; }

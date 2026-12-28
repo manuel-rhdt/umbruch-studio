@@ -254,7 +254,6 @@ h1, h2, h3, h4 {
   color: var(--accent);
   text-align: left;
   line-height: 1.2;
-  break-after: avoid;
 }
 main h1 { font-size: calc(var(--size) * 1.8); margin: 1.2em 0 0.5em 0; }
 h2 { font-size: calc(var(--size) * 1.45); margin: 1.4em 0 0.5em 0; }
@@ -285,7 +284,6 @@ code { font-family: "TeX Gyre Cursor", monospace; font-size: calc(var(--size) * 
 table { border-collapse: collapse; margin: 0.4em 0 1em 0; font-size: calc(var(--size) * 0.92); }
 th { font-family: var(--heading-font); text-align: left; color: #ffffff; background-color: var(--accent); padding: 2pt 8pt; }
 td { padding: 2pt 8pt; border-bottom: 0.5pt solid #cccccc; }
-img { max-width: 100%; }
 hr { border: none; border-top: 0.5pt solid #cccccc; margin: 1em 0; }
 ` + (root.HELIUM_BLOCKS_CSS ?? ""),
     example: String.raw`---

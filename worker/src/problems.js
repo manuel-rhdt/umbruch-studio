@@ -1,4 +1,4 @@
-// What is wrong with a document: { code, severity, message, resource?, retryable? }.
+// What is wrong with a document: { code, severity, message, resource?, retryable?, page?, line? }.
 //
 // An "error" is something that the document names or has and that is missing in the PDF. With one the API returns no
 // PDF, unless the client asks for it. Everything else is a "warning".
@@ -11,7 +11,9 @@
 //   invalid_resource    a file that is not what it has to be, or is damaged
 //   missing_character   a character that no font has
 //   not_supported       content that umbruch cannot show, such as what a script would write
-//   content_cut_off     content that did not fit on its page
+//   content_cut_off     content that is taller than its page
+//   content_overflow    content that runs over the edge of the page or into the next column, with its `page` and in
+//                       Markdown the `line` (see overflow.js); a warning if it only runs into the margin
 //   document_error      an unknown citation or cross-reference, a formula or front matter that cannot be read
 //   not_rendered        any other error of umbruch
 // and the warnings unused_file, dead_link, unknown_field, unsupported_css and render_warning.

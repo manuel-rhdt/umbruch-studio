@@ -1,6 +1,7 @@
 // The style of the document structure that the Markdown has beyond HTML's own elements (see the top of
 // markdown.js): numbered environments, proofs, figures and tables with captions, numbered equations,
-// notes, cross-references, footnotes, definition lists and the span classes of Pandoc. Every template
+// notes, cross-references, footnotes, definition lists and the span classes of Pandoc; and what keeps any
+// content on the page (test/stress.test.js tries it with every template). Every template
 // includes it, after its own rules. All selectors are in :where(), so they have no specificity: a
 // template changes any of it with an ordinary rule, wherever that rule is.
 //
@@ -100,6 +101,19 @@ ${words}
   counter-set: subsection 0 subsubsection 0 theorem 0 figure 0 table 0 equation 0;
 }
 
+/* Page breaks: a heading stays with its text. A table or a code block of up to seven rows or lines stays whole, and of
+   a longer one at least four are on each page, so that there is never a large gap (\`break-inside: avoid\` leaves one). */
+:where(h1, h2, h3, h4, h5, h6) { break-after: avoid; }
+:where(tr, .codeblock > div) { break-inside: avoid; }
+:where(thead tr, tr:nth-child(-n+3), .codeblock > div:nth-child(-n+3)) { break-after: avoid; }
+:where(tr:nth-last-child(-n+3), .codeblock > div:nth-last-child(-n+3)) { break-before: avoid; }
+
+/* Widths and heights: an image fits the page with its caption; a word that is longer than the line is broken. In a table
+   only the cells with a very long word break it (see longWords in markdown.js), or the numbers beside it would break too. */
+:where(img, svg) { max-width: 100%; max-height: 80vh; object-fit: contain; }
+:where(body) { overflow-wrap: break-word; }
+:where(.long-word) { overflow-wrap: anywhere; }
+
 /* Fenced divs start with an empty span.head, which carries the run-in label. */
 :where(.head) { font-weight: bold; font-style: normal; }
 :where(.head-only) { margin-bottom: 0.2em; }
@@ -116,15 +130,15 @@ ${environments}
 :where(.solution) > :first-child > .head[title]::before { content: var(--word-solution) " (" attr(title) "). "; }
 :where(.proof) > p:last-child::after { content: "\\A0\\A0\\A0\\220E"; }
 
-/* ::: {.figure #fig-name}: the content, then the caption as the last paragraph.
+/* ![The caption](image.png){#fig-name} in a paragraph of its own, or ::: {.figure #fig-name}: the content, then the
+   caption as the last paragraph.
    ::: {.table #tbl-name}: the caption as the first paragraph, then the table. */
 :where(.figure) { counter-increment: figure; margin: 1em 0; text-align: center; break-inside: avoid; }
 :where(.figure) > p { text-align: center; }
-:where(.figure) > p:last-child { font-size: 0.9em; margin-top: 0.4em; }
-:where(.figure) > p:last-child::before { content: var(--word-figure) " " var(--chapter) counter(figure) ". "; font-weight: bold; }
-:where(.figure) > p:only-child::before { content: none; }
-:where(.table) { counter-increment: table; margin: 1em 0; break-inside: avoid; }
-:where(.table) > p:first-child { font-size: 0.9em; text-align: center; margin-bottom: 0.4em; }
+:where(.figure) > figcaption { font-size: 0.9em; margin-top: 0.4em; }
+:where(.figure) > figcaption::before { content: var(--word-figure) " " var(--chapter) counter(figure) ". "; font-weight: bold; }
+:where(.table) { counter-increment: table; margin: 1em 0; }
+:where(.table) > p:first-child { font-size: 0.9em; text-align: center; margin-bottom: 0.4em; break-after: avoid; }
 :where(.table) > p:first-child::before { content: var(--word-table) " " var(--chapter) counter(table) ". "; font-weight: bold; }
 :where(.table) table { margin-left: auto; margin-right: auto; }
 

@@ -381,3 +381,27 @@ test("an appendix is an element from its heading to the next one of the top leve
   const noted = markdown.renderBody("---\ntitle: T\n---\n\n# A {.appendix}\n\nText[^1]\n\n[^1]: Note\n").body_html;
   assert.match(noted, /Note<\/span><\/p>\n<\/section>\n/, "the element ends before the notes, which are taken out of the end of the text");
 });
+
+test("figures: an image with a caption in a paragraph of its own, and ::: figure", () => {
+  const body = (source) => markdown.render(source).replace(/<span class="head"><\/span>/g, "").replace(/\n/g, "");
+  const figure = (img, caption, attrs = "") => `<figure class="figure"${attrs}>${img}<figcaption>${caption}</figcaption></figure>`;
+  assert.equal(body('![A *b* -- c](a.png "t"){#fig-a .big width=60%}'), figure('<img src="a.png" alt="A b -- c" title="t" class="big" width="60%">', "A <em>b</em> – c", ' id="fig-a"'));
+  assert.equal(body('![A](a.png){alt="Other"}'), figure('<img src="a.png" alt="Other">', "A"));
+  assert.match(body("See @fig-a.\n\n![A](a.png){#fig-a}"), /<a class="xref xref-fig" href="#fig-a">/);
+  assert.equal(body("> ![A](a.png)"), `<blockquote>${figure('<img src="a.png" alt="A">', "A")}</blockquote>`);
+  assert.match(markdown.render("![$x^2$ of @thm-a](a.png)\n\n::: {.theorem #thm-a}\nx\n:::"), /alt="x\^2 of [^"]*"><figcaption><math[^]*xref-thm[^]*<\/figcaption>/);
+
+  // no figure: without a caption, with text beside it, with Pandoc's backslash, in a tight list or a note
+  for (const source of ["![](a.png)", "![A](a.png) x", "![A](a.png)\\", "- ![A](a.png)", "x[^1]\n\n[^1]: ![A](a.png)", "| ![A](a.png) |\n|---|"]) {
+    assert.doesNotMatch(body(source), /figure|figcaption|\\/, source);
+    assert.match(body(source), /<img/);
+  }
+
+  // the last paragraph is the caption, else the text of the only image
+  const img = '<p><img src="a.png" alt="A"></p>';
+  assert.equal(body("::: {.figure #fig-a}\n![A](a.png)\n\nB\n:::"), `<figure class="figure" id="fig-a">${img}<figcaption>B</figcaption></figure>`);
+  assert.equal(body("::: figure\n![A](a.png)\n:::"), `<figure class="figure">${img}<figcaption>A</figcaption></figure>`);
+  assert.equal(body("::: figure\n![A](a.png)\n\n![A](a.png)\n:::"), `<figure class="figure">${img}${img}</figure>`);
+  assert.equal(body("::: figure\n![A](a.png)\n\n- x\n:::"), `<figure class="figure">${img}<ul><li>x</li></ul></figure>`);
+  assert.match(body("::: note\n![A](a.png)\n:::"), /<div class="note">.*<figure class="figure">.*<\/figure><\/div>/);
+});

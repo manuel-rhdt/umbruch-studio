@@ -147,11 +147,21 @@ Besides math, the Markdown follows [Pandoc](https://pandoc.org/MANUAL.html) and
 
 The blocks styled by `templates/blocks.js`: `theorem`, `lemma`, `corollary`, `proposition`, `conjecture`,
 `definition`, `example`, `exercise` (numbered with one shared counter), `remark`, `proof` (with ∎), `solution`, `figure`
-(the last paragraph is the caption), `table` (the first paragraph is the caption), `note`, `tip`, `warning`,
+(the last paragraph is the caption, or else the text of a single image), `table` (the first paragraph is the caption), `note`, `tip`, `warning`,
 `important`, and the spans `smallcaps`, `underline`, `mark`. `:::: columns` with a `::: column` for each puts text side
 by side. Their labels are in English, German, French, Spanish,
 Italian, Dutch or Portuguese, after `lang`; every other language gets English. The words are custom properties, so the
 custom CSS can change them: `body { --word-figure: "Fig."; }`.
+
+An image with a caption that is a paragraph of its own is a numbered figure, as in Pandoc: `![The caption](assets/a.png){#fig-a
+width=60%}`. The caption is also the text alternative, unless there is an `alt="..."`. A backslash after the image keeps it
+an ordinary image, and one with an empty caption is never a figure. `::: figure` is for anything else that needs a
+caption, and for a figure that floats.
+
+`templates/blocks.js` also has what keeps any content on the page, for all templates: headings stay with their text,
+tables and code of up to seven rows stay whole and longer ones are split with at least four on each page, images fit the
+page, and words that are longer than a line are broken. `test/stress.test.js` lays out difficult documents with every
+template.
 
 Sections are written with `#` or with `##`. If the title is in the front matter, or if there are several `#`, then `#`
 is a section; a single `#` without a title in the front matter is the title of the document, and its sections are `##`.
@@ -656,10 +666,10 @@ curl https://pdf.umbruch.dev/markdown -F main.md=@paper.md -F assets/refs.bib=@r
 `x-umbruch-log` the warnings.
 
 - **A PDF means that nothing known is missing.** If an image, font, style sheet or bibliography could not be loaded, a
-  character has no glyph, a citation, cross-reference or formula was not understood, or the document needs a script,
-  the answer is a 422 with all problems as JSON, `{ error, code, retryable, problems: [{ code, severity, message,
-  resource }] }`; `worker/src/problems.js` lists the codes. `?strict=false` returns the PDF anyway. Not noticed: text
-  that a box with `overflow: hidden` cuts off, a table that is wider than the page, and a `font-family` that is neither
+  character has no glyph, a citation, cross-reference or formula was not understood, the document needs a script, or
+  text, a table or a formula runs over the edge of the page, the answer is a 422 with all problems as JSON,
+  `{ error, code, retryable, problems: [{ code, severity, message, resource, page, line }] }`; `worker/src/problems.js` lists the codes. `?strict=false` returns the PDF anyway. Not noticed: text
+  that a box with `overflow: hidden` cuts off, and a `font-family` that is neither
   built in nor loaded, for which another font is used.
 - **`?network=off`** loads nothing from the web, so the result depends only on what was sent.
 
@@ -670,7 +680,7 @@ curl https://pdf.umbruch.dev/markdown -F main.md=@paper.md -F assets/refs.bib=@r
 - **Storage**: documents are not stored. Files are asked for each time; only the fonts and locales that the pipeline
   names by the commit of their repository are in Cloudflare's cache.
 
-`worker.js` has what is specific to Cloudflare. `convert.js`, `resources.js` and `fetcher.js` run in Node as well, for a
+`worker.js` has what is specific to Cloudflare. `convert.js`, `resources.js`, `overflow.js` and `fetcher.js` run in Node as well, for a
 container at some point. There, `fetcher.js` needs more than its check of host names, because a public name can point to
 a private address.
 

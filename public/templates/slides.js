@@ -181,7 +181,6 @@ h1, h2, h3, h4 {
   line-height: 1.15;
   text-align: left;
   color: var(--accent);
-  break-after: avoid;
 }
 main h1 { margin: 0 0 4mm 0; font-size: calc(var(--size) * var(--title-size)); }
 h2 { margin: 0 0 4mm 0; font-size: calc(var(--size) * var(--section-size)); }
@@ -217,7 +216,7 @@ table { border-collapse: collapse; margin: 0 0 0.8em 0; font-size: calc(var(--si
 th { text-align: left; border-bottom: 0.8pt solid var(--accent); padding: 1.5pt 8pt; }
 td { padding: 1.5pt 8pt; border-bottom: 0.4pt solid #cccccc; }
 /* a picture leaves room for the title and the caption */
-img { max-width: 100%; max-height: 52mm; }
+img { max-height: 52mm; }
 .footnote { font-size: calc(var(--size) * 0.7); }
 .bibliography { font-size: calc(var(--size) * 0.8); }
 ` + root.HELIUM_BLOCKS_CSS,
