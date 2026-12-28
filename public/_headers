@@ -1,3 +1,0 @@
-# Cache content-hashed renderer bundles immutably; the URL changes when bytes change.
-/v/*
-  Cache-Control: public, max-age=31536000, immutable
