@@ -83,7 +83,6 @@ async function markdownToHtml(files, { template, load, csl }) {
     files: assets,
   }, {
     linkFiles: true, // `embed` puts them in, with its limit
-    sourceLines: true, // for overflow.js
     citationLoaders: {
       loadCSL: async () => citeproc,
       loadBibtex: async () => (bibtex) => new Cite(bibtex).data,

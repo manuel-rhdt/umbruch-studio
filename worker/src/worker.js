@@ -2,14 +2,13 @@
 // limits and the WebAssembly module. convert.js makes the HTML and loads what it names.
 //
 // src/pkg/ is filled by the deploy workflow (.github/workflows/worker.yml), which builds umbruch_wasm from umbruch.ref.
-import init, { __wbg_reset_state, Server } from "./pkg/umbruch_wasm.js";
+import init, { __wbg_reset_state, render } from "./pkg/umbruch_wasm.js";
 import wasmModule from "./pkg/umbruch_wasm_bg.wasm";
 import style from "../../public/csl/author-date.csl";
 import locale from "../../public/csl/locales-en-US.xml";
 import locales from "../../public/csl/locales.json";
 import { BadRequest, convert, templateIds } from "./convert.js";
 import { createFetcher, LIMITS, readAll } from "./fetcher.js";
-import { overflow } from "./overflow.js";
 import { engineProblems, unique } from "./problems.js";
 
 const MAX_BODY = 10 * 1024 * 1024;
@@ -49,10 +48,10 @@ settings.json (Studio settings) and any assets/ files. Keep the exported setting
 Responses
 
 Success: 200 application/pdf. Every image, font, style sheet and bibliography that the document names was loaded,
-every character has a glyph, every citation, cross-reference and formula was understood, and no text, table or
-formula runs over the edge of the page. The x-umbruch-pages
+every character has a glyph, and every citation, cross-reference and formula was understood. The x-umbruch-pages
 header gives the page count, x-umbruch-log the warnings, such as unsupported CSS; add -D - to any example above to
-print the headers. Text that a box with a fixed size cuts off is not noticed.
+print the headers. A 200 does not mean that the layout is right: text that a box cuts off or a table that is wider
+than the page is not noticed.
 
 Something is missing: 422 application/json and no PDF. All problems are listed at once:
 
@@ -105,22 +104,16 @@ function incomplete(problems, errors, reason) {
 const logHeader = (problems) => problems.map(({ code, message }) => `${code}: ${message}`).join(" | ").replace(/\s+/g, " ").replace(/[^\x20-\x7e]/g, "?").slice(0, 4000);
 
 // Renders without a break, so that one engine is enough for the requests that a Worker has at the same time.
-let server;
-function restart() {
-  server = undefined;
-  __wbg_reset_state();
-}
-async function renderPdf(html, kind) {
+async function renderPdf(html) {
   const { memory } = await init({ module_or_path: wasmModule });
   try {
-    server ??= new Server();
-    const [{ pages, page_size_pt: pageSize, warnings }, pdf] = server.render(html);
-    const overflows = overflow(server, html, { kind, pageSize });
-    if (memory.buffer.byteLength > MAX_WASM_MEMORY) restart();
-    return { pdf, pages, log: warnings.join("\n"), overflows };
+    const result = render(html);
+    const { pdf, pages, log, error } = result;
+    result.free();
+    if (memory.buffer.byteLength > MAX_WASM_MEMORY) __wbg_reset_state();
+    return { pdf, pages, log, error };
   } catch (error) {
-    if (error.code) return { pages: 0, log: "", overflows: [], error: error.message }; // the document cannot be rendered
-    restart(); // it cannot be used after a crash
+    __wbg_reset_state(); // it cannot be used after a crash
     throw error;
   }
 }
@@ -188,8 +181,8 @@ export default {
         init: (url) => ({ headers: { "user-agent": `umbruch-pdf (+${origin})` }, ...cacheOf(url) }),
       });
       const converted = await convert(kind, files, { template, load, csl });
-      const { pdf, pages, log, overflows, error } = await renderPdf(converted.html, kind);
-      const found = unique([...converted.problems, ...engineProblems(log, converted), ...overflows]);
+      const { pdf, pages, log, error } = await renderPdf(converted.html);
+      const found = unique([...converted.problems, ...engineProblems(log, converted)]);
       const errors = found.filter(({ severity }) => severity === "error");
       const problems = [...errors, ...found.filter(({ severity }) => severity !== "error")];
       if (error || (strict && errors.length)) return incomplete(problems, errors, error);

@@ -59,7 +59,6 @@ ${table(2, 3, (_, j) => (j ? `https://example.org/${"segment".repeat(7)}` : mark
 let viewer;
 async function layOut(template, source) {
   const { convert } = await import("../worker/src/convert.js");
-  const { overflow } = await import("../worker/src/overflow.js");
   const { engineProblems, unique } = await import("../worker/src/problems.js");
   if (!viewer) {
     const module = await import(pathToFileURL(js).href);
@@ -69,10 +68,11 @@ async function layOut(template, source) {
   const files = new Map(Object.entries({ "main.md": Buffer.from(source), ...Object.fromEntries(Object.entries(FILES).filter(([name]) => source.includes(name))) }));
   const converted = await convert("markdown", files, { template, csl: {}, load: async (url) => assert.fail(`${url} was asked for`) });
   const count = viewer.load(converted.html);
-  const server = { layout: (html, { select }) => ({ elements: viewer.query(select.selector, select.attributes, select.lines) }) };
-  const [width] = viewer.page_size(0);
-  const problems = unique([...converted.problems, ...engineProblems(viewer.log, converted), ...overflow(server, converted.html, { kind: "markdown", pageSize: [width * 0.75] })]);
+  const problems = unique([...converted.problems, ...engineProblems(viewer.log, converted)]);
   const pages = times(count, (page) => viewer.text(page));
+  const outside = pages.flatMap((runs, page) => runs.flatMap((run) => run.words)
+    .filter(([word, x, width]) => word.trim() && (x < 0 || x + width > viewer.page_size(page)[0]))
+    .map(([word]) => `page ${page + 1}: ${word.slice(0, 30)}`));
   // where each unique word is: word -> [{ page, y }]
   const words = new Map();
   pages.forEach((runs, page) => {
@@ -81,7 +81,7 @@ async function layOut(template, source) {
     }
   });
   const images = viewer.query("img", [], false).map(({ fragments }) => fragments[0]);
-  return { problems, pages, words, images };
+  return { problems, outside, pages, words, images };
 }
 
 for (const template of TEMPLATES) {
@@ -90,9 +90,10 @@ for (const template of TEMPLATES) {
       await t.test(name, async () => {
         const marks = [];
         const source = make(() => marks[marks.push(`q${marks.length}z`) - 1]);
-        const { problems, pages, words, images } = await layOut(template, source);
+        const { problems, outside, pages, words, images } = await layOut(template, source);
         // (not every template has an abstract, and umbruch says how it shapes a long text)
-        assert.deepEqual(problems.filter(({ severity, code }) => severity === "error" || code === "content_overflow").map(({ code, message }) => `${code}: ${message}`), []);
+        assert.deepEqual(problems.filter(({ severity }) => severity === "error").map(({ code, message }) => `${code}: ${message}`), []);
+        assert.deepEqual(outside, []);
         assert.deepEqual(marks.filter((mark) => words.get(mark)?.length !== 1).map((mark) => `${mark}: ${words.get(mark)?.length ?? 0} times`), []);
         const blank = pages.flatMap((runs, page) => (runs.length || images.some((image) => image.page === page) ? [] : [page + 1]));
         // (a book begins its parts on right-hand pages)

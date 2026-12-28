@@ -14,16 +14,14 @@ const csl = Object.fromEntries(["csl/author-date.csl", "csl/locales-en-US.xml", 
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 const web = async (url) => (url.endsWith("/ok.png") ? new Response(png) : url.endsWith("/busy.png") ? new Response("", { status: 503 }) : new Response("", { status: 404 }));
 
-let server;
+let engine;
 async function check(kind, main, files = {}, options = {}) {
   const { convert } = await import("../worker/src/convert.js");
   const { createFetcher, LIMITS } = await import("../worker/src/fetcher.js");
   const { engineProblems, unique } = await import("../worker/src/problems.js");
-  const { overflow } = await import("../worker/src/overflow.js");
-  if (!server) {
-    const engine = await import("../worker/src/pkg/umbruch_wasm.js");
+  if (!engine) {
+    engine = await import("../worker/src/pkg/umbruch_wasm.js");
     await engine.default({ module_or_path: fs.readFileSync(path.join(pkg, "umbruch_wasm_bg.wasm")) });
-    server = new engine.Server();
   }
   const sent = Object.entries({ [kind === "html" ? "index.html" : "main.md"]: main, ...files });
   const converted = await convert(kind, new Map(sent.map(([name, value]) => [name, typeof value === "string" ? new TextEncoder().encode(value) : value])), {
@@ -31,8 +29,9 @@ async function check(kind, main, files = {}, options = {}) {
     load: createFetcher({ fetch: web, limits: { ...LIMITS, pauses: [0, 0] }, network: options.network }),
     template: options.template,
   });
-  const [{ warnings, pages, page_size_pt: pageSize }] = server.render(converted.html);
-  const problems = unique([...converted.problems, ...engineProblems(warnings.join("\n"), converted), ...overflow(server, converted.html, { kind, pageSize })]);
+  const { log, error, pages } = engine.render(converted.html);
+  assert.equal(error, undefined);
+  const problems = unique([...converted.problems, ...engineProblems(log, converted)]);
   const of = (severity) => problems.filter((each) => each.severity === severity);
   return { problems, pages, errors: of("error").map(({ code, resource }) => (resource === undefined ? code : `${code} ${resource}`)), warnings: of("warning").map(({ code }) => code) };
 }
@@ -67,10 +66,6 @@ const CASES = {
   "a damaged font": [`<style>@font-face { font-family: Q; src: url(q.ttf) } p { font-family: Q }</style><p>x`, ["invalid_resource q.ttf"], { "q.ttf": Buffer.from("\0\x01\0\0broken", "latin1") }],
   "characters without a glyph": [`<p>漢字`, ["missing_character"]],
   "a character without a glyph in an SVG": [svg(`<text y="20">漢</text>`), ["missing_character"]],
-  "a table that is wider than the page": [`<table><tr><td style="white-space: nowrap">${"wide ".repeat(60)}</table>`, ["content_overflow"]],
-  "a long word": [`<p>${"x".repeat(200)}`, ["content_overflow"]],
-  "a long word from right to left": [`<p dir="rtl">${"\u05d0".repeat(200)}`, ["content_overflow"]],
-  "a wide formula": [`<math display="block"><mtext>${"x".repeat(200)}</mtext></math>`, ["content_overflow"]],
   "a box that is taller than the page": [`<div style="height: 3000px; break-inside: avoid; overflow: hidden"><p>x</div>`, ["content_cut_off"]],
 };
 
@@ -88,13 +83,6 @@ test("pdf api: what is only a warning, and what is fine", { skip }, async () => 
   const body = `<style>p { text-shadow: 1px 1px red }</style><p>x<a href="#no">y</a><a href="#top">z</a><picture><source srcset="${web404}"><img alt=a src="https://a.example.org/ok.png"></picture>`;
   const some = await check("html", html(body), { "logo.png": png });
   assert.deepEqual([some.errors, some.warnings.sort()], [[], ["dead_link", "render_warning", "unsupported_css", "unused_file"]]);
-
-  // over the edge on purpose, not on the page, or on a page of another size
-  const wide = '<table><tr><td style="white-space: nowrap">wide wide wide wide wide wide wide wide wide wide wide wide wide wide wide wide</table>';
-  const beside = `<style>@page { size: 100mm 100mm } @page wide { size: 200mm 100mm }</style><img alt=a style="margin-left: -50mm; width: 200mm; height: 10mm" src=a.png>
-    <p style="position: absolute; left: -9999px">x</p><p style="text-indent: -9999px">y</p><div style="page: wide">${wide}</div>`;
-  assert.deepEqual((await check("html", html(beside), { "a.png": png })).problems, []);
-  assert.deepEqual((await check("html", html(beside.replace("page: wide", "")), { "a.png": png })).errors, ["content_overflow"]);
 
   const font = fs.readFileSync(path.join(__dirname, "../node_modules/temml/dist/Temml.woff2"));
   const good = html(`<style>@font-face { font-family: Q; src: url(q.eot); src: url("q.eot?#x") format("eot"), url(q.woff2), url(q.ttf) } p { font-family: Q }</style>
