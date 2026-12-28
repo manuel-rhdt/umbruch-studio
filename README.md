@@ -658,7 +658,7 @@ curl https://pdf.umbruch.dev/markdown -F main.md=@paper.md -F assets/refs.bib=@r
 - **Images, fonts and style sheets** with an `https:` address are downloaded and put into the document, because umbruch
   itself loads nothing from the web. `@import` and JavaScript are not supported.
 - **Limits**: 10 MB for a document with its files; 30 downloads of 5 MB each, 15 MB together and 5 s for each; 20
-  requests a minute for each address; 10 s of CPU.
+  requests a minute for each address.
 - **Storage**: documents are not stored. Downloads are in Cloudflare's cache for an hour.
 
 `worker.js` has what is specific to Cloudflare. `convert.js`, `resources.js` and `fetcher.js` run in Node as well, for a
@@ -666,8 +666,8 @@ container at some point. There, `fetcher.js` needs more than its check of host n
 a private address.
 
 `.github/workflows/worker.yml` builds `umbruch_wasm` from `umbruch.ref` and deploys on pushes to `main`, with the same
-secrets as the site. **It needs the Workers Paid plan**: the free plan has 10 ms of CPU for a request and no CPU limit to
-set. The custom domain is declared in `worker/wrangler.toml`.
+secrets as the site. **It needs the Workers Paid plan** to work: the free plan has 10 ms of CPU for a request. With the
+paid plan it should also get a CPU limit (`[limits]`, `cpu_ms`), which the free one refuses. The custom domain is declared in `worker/wrangler.toml`.
 
 ## License
 

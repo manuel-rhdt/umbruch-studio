@@ -1,5 +1,6 @@
-# The PDF API: POST HTML or Markdown, get a PDF back (see src/worker.js). It needs the Workers Paid plan: the free one
-# has 10 ms of CPU for a request, which no document fits into, and no [limits].
+# The PDF API: POST HTML or Markdown, get a PDF back (see src/worker.js). It needs the Workers Paid plan to work: the
+# free one has 10 ms of CPU for a request, which a document does not fit into. A CPU limit of our own ([limits], cpu_ms)
+# can only be set with the paid plan, and a deployment with it fails on the free one.
 name = "umbruch-pdf"
 main = "src/worker.js"
 compatibility_date = "2026-12-13"
@@ -14,10 +15,6 @@ routes = [
 rules = [
   { type = "Text", globs = ["**/*.csl", "**/*.xml"], fallthrough = true }
 ]
-
-# A document that needs more is stopped: nothing else can stop a layout that has begun.
-[limits]
-cpu_ms = 10000
 
 # For each address and each location of Cloudflare
 [[ratelimits]]
