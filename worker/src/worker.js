@@ -18,23 +18,39 @@ const csl = { "csl/author-date.csl": style, "csl/locales-en-US.xml": locale, "cs
 
 const help = (origin) => `umbruch: HTML or Markdown to PDF
 
-  curl ${origin}/ --data-binary @page.html -o page.pdf
-  curl ${origin}/markdown --data-binary @paper.md -o paper.pdf
-  curl "${origin}/markdown?template=article" --data-binary @paper.md -o paper.pdf
+POST UTF-8 HTML to / or UTF-8 Markdown to /markdown. No API key is needed.
 
-With other files, each under the path that the document names it by:
+  curl --fail-with-body ${origin}/ --data-binary @page.html -o page.pdf
+  curl --fail-with-body ${origin}/markdown --data-binary @paper.md -o paper.pdf
+  curl --fail-with-body "${origin}/markdown?template=article" --data-binary @paper.md -o paper.pdf
 
-  curl ${origin}/ -F index.html=@page.html -F logo.svg=@logo.svg -o page.pdf
-  curl ${origin}/markdown -F main.md=@paper.md -F assets/refs.bib=@refs.bib -o paper.pdf
+Markdown templates: ${templateIds().join(", ")}. If neither the query nor the project selects
+one, the default template is used. On /markdown, ?template= overrides the project's template.
 
-A project exported from https://app.umbruch.dev has these files: main.md, template.html, style.css, custom.css,
-settings.json and assets/.
+Sending files with a document
 
-Templates: ${templateIds().join(", ")}
+Use multipart/form-data. The main field must be index.html for HTML or main.md for Markdown.
+For each attachment, use its path in the document as the field name. Put Markdown attachments under assets/.
 
-Images, fonts and style sheets with an https: address are loaded, up to ${LIMITS.files} files of ${LIMITS.fileBytes >> 20} MB each and ${LIMITS.totalBytes >> 20} MB
-together. JavaScript is not run. A document can have ${MAX_BODY >> 20} MB with its files. What could not be loaded, and other
-warnings, are in the header x-umbruch-log.
+  curl --fail-with-body ${origin}/ -F index.html=@page.html -F logo.svg=@logo.svg -o page.pdf
+  curl --fail-with-body ${origin}/markdown -F main.md=@paper.md -F assets/refs.bib=@refs.bib -o paper.pdf
+
+For a project exported from https://app.umbruch.dev, unzip it and send the files to /markdown as separate fields:
+main.md, template.html (layout), style.css (template styles), custom.css (extra styles, if present),
+settings.json (Studio settings) and any assets/ files. Keep the exported settings.json as-is.
+
+Responses
+
+Success: 200 application/pdf. The x-umbruch-pages header gives the page count. A PDF may still be returned
+when an image, font or bibliography could not be loaded. Check x-umbruch-log for warnings; add -D - to any
+example above to print the headers without mixing them into the PDF.
+
+API errors return JSON with an error field. If a request is rate-limited (429), check Retry-After before retrying.
+
+Limits
+
+The entire request body, including uploaded files, is limited to ${MAX_BODY >> 20} MiB. Remote images, fonts and style sheets
+are fetched over HTTPS, up to ${LIMITS.files} files of ${LIMITS.fileBytes >> 20} MiB each and ${LIMITS.totalBytes >> 20} MiB total. JavaScript is not run.
 
 This is a free service without any guarantee: it can be slow, change or stop. Documents are not stored. Files from the
 web are kept in a cache for a while. To run umbruch yourself: https://github.com/manuel-rhdt/umbruch
