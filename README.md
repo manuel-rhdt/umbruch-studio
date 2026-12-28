@@ -74,6 +74,11 @@ the document: the template, the front matter and the options. The settings of th
 
 ## Writing
 
+**Double-click** a word in the preview to go to it in the source, as with SyncTeX. The arrow button above the editor, or
+Ctrl/⌘ + Shift + Enter, shows the place of the cursor in the preview. On a phone both switch to the other pane. The word
+is found by the words around it (`source-sync.js`); what the style sheet writes, such as "Theorem 1", goes to the
+nearest word of the source, and a work in the bibliography goes nowhere.
+
 ### Document structure
 
 A document may begin with fields in YAML between two lines `---`, the front matter. It holds what the document says,
@@ -549,8 +554,9 @@ sharp once when the fingers lift). Safari limits what a page's own code can do t
 compositor is not limited, which is why the panning is left to it. Switching between
 the Editor and PDF panes opens the new one at the place the other was at.
 On touch screens the buttons are larger and inputs use 16 px text, which keeps iOS from zooming into them.
-Touch screens also get a plain `<textarea>` as the editor (`plain-editor.js`, without highlighting) instead of
-CodeMirror, whose own selection and rendering do not work with the touch handles, "Select all" and the keyboard.
+Touch screens also get a plain `<textarea>` as the editor (`plain-editor.js`) instead of CodeMirror, whose own
+selection and rendering do not work with the touch handles, "Select all" and the keyboard. The colours are those of a
+copy of the text under it, which wraps the same way; if a browser wraps the two differently, the text has no colours.
 The page itself is never pinch-zoomed. `?latency` shows the 95th percentile of the time from input to
 screen, apart for keystrokes during a layout and the others. `compare.html` compares the
 preview with the PDF on the template examples.

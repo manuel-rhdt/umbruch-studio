@@ -389,3 +389,51 @@ test("a block with the id refs puts the bibliography before an appendix, with th
   assert.match(numbered, /3\. Works Doe/, "it is an ordinary section, so it can have a number");
   assert.match(await textOf(source, "book", {}, BIBLIOGRAPHY), /Contents 1 Aa .* 2 Bb .* Works .* A Cc .*Works Doe, J.*Appendix A Cc End\./);
 });
+
+test("a word on the page leads to its place in the source, and back", needsWasm, async () => {
+  await renderer();
+  const { CpuViewer } = await import(pathToFileURL(path.join(pkg, "umbruch_wasm.js")).href);
+  const sync = require("../public/source-sync.js");
+  const { lines } = require("../public/text-layer.js");
+  const long = "The first line of a text that goes on until it needs an incomprehensibilities of hyphenation, and then the first word again. ".repeat(6);
+  const source = `---\ntitle: On waves\nauthor: Ada Example\n---\n\n# Intro\n\n${long}\n\nThe energy $E = mc^2$ of the wave[^n] is the energy of the field, see @eq-w.\n\n$$ \\omega = c k $$ {#eq-w}\n\n- one wave\n- two **waves**\n\n[^n]: Only a note on the medium.\n`;
+  const { css, html: templateHtml } = globalThis.HELIUM_TEMPLATES.find(({ id }) => id === "article");
+  const { html } = await require("../public/pipeline.js").build({ source, name: "t", template: css, templateHtml, styleValues: {} }, { sourceLines: true });
+  const viewer = new CpuViewer();
+  const pages = viewer.load(html);
+  const blocks = sync.sourceBlocks(viewer.query("[data-src-line]", ["data-src-line", "data-src-end"], false));
+  const all = Array.from({ length: pages }, (_, i) => sync.pageWords(lines(viewer.text(i)), i));
+  viewer.free();
+  const layout = { source, blocks, pages, wordsOf: async (page) => all[page] };
+  const from = async (word) => {
+    const found = await sync.toSource({ ...layout, page: word.page, x: word.x + word.width / 2, y: word.y + word.height / 2 });
+    return found && { at: found.from, text: source.slice(found.from, found.to) };
+  };
+  const words = (key) => all.flat().filter((word) => word.key === key);
+  const places = (text) => [...source.matchAll(new RegExp(text, "g"))].map((m) => m.index);
+
+  const energies = await Promise.all(words("energy").map(from));
+  assert.deepEqual(energies.map(({ at }) => at), places("energy"), "the same word twice in a sentence");
+  assert.deepEqual((await Promise.all(words("first").map(from))).map(({ at }) => at), places("first"), "and often in a paragraph");
+  assert.equal(words("incomprehensibilities").length, 6, "a hyphenated word is one word");
+  assert.equal((await from(words("waves")[0])).at, source.indexOf("waves"), "the title is in the front matter");
+  assert.equal((await from(words("ada")[0])).text, "Ada");
+  assert.equal((await from(words("medium")[0])).text, "medium", "a note");
+  assert.equal((await from(words("two")[0])).text, "two");
+  const [inline, display] = await Promise.all(words("$").map(from));
+  assert.equal(inline.text, "$E = mc^2$");
+  assert.match(display.text, /omega/);
+
+  for (const text of ["energy of the field", "Example", "medium", "waves\\*\\*"]) {
+    const [at] = places(text);
+    const word = await sync.toPage({ ...layout, at });
+    assert.equal(word.key, text.match(/\w+/)[0].toLowerCase());
+    assert.equal((await from(word)).at, at, text);
+  }
+  assert.equal(await sync.toSource({ ...layout, page: 0, x: 2, y: 2 }), null, "nothing in the margin");
+
+  const { moved } = sync; // the text was edited after the layout
+  assert.equal(moved("one two three", "one 2 and three", 1), 1);
+  assert.equal(moved("one two three", "one 2 and three", 8), 10);
+  assert.equal(moved("ab cd ef", "ab ef", 4), 3, "what is gone: where it was");
+});

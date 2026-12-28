@@ -20,8 +20,8 @@
   const BOX_BELOW = 0.3;
 
   // The runs of a page -> its lines, in the order in which the text is read. A line has its box { x, top, right,
-  // height }, the baseline `y`, the font size, `words` as { text, width } where each reaches to the next, and
-  // what `joined` needs. `code` has the places of the blocks of code on the page,
+  // height }, the baseline `y`, the font size, `words` as { text, width } where each reaches to the next (with
+  // `formula` if it is one), and what `joined` needs. `code` has the places of the blocks of code on the page,
   // { id, x, y, width, height, oneText }.
   function lines(runs, code = []) {
     const found = [];
@@ -82,7 +82,7 @@
   function formulas(runs, withText) {
     const units = [];
     for (const run of runs) {
-      const words = run.words.map(([text, x, w]) => ({ text: text.replace(INVISIBLE, ""), x, right: x + w }));
+      const words = run.words.map(([text, x, w]) => ({ text: text.replace(INVISIBLE, ""), x, right: x + w, ...(run.formula && { formula: true }) }));
       const unit = {
         ...run,
         words,
@@ -103,7 +103,7 @@
       last.top = Math.min(last.top, unit.top);
       last.bottom = Math.max(last.bottom, unit.bottom);
       last.size = Math.max(last.size, unit.size);
-      last.words = [{ text: last.words[0].text + words.map((word) => word.text).join(""), x: last.x, right: last.right }];
+      last.words = [{ text: last.words[0].text + words.map((word) => word.text).join(""), x: last.x, right: last.right, formula: true }];
     }
     return units;
   }
@@ -131,7 +131,7 @@
   // which is not that of their places if it runs from right to left.)
   function stretched(words, right) {
     const starts = words.map((word) => word.x).sort((a, b) => a - b);
-    return words.map(({ text, x }) => ({ text, width: Math.max(0.1, (starts.find((start) => start > x) ?? right) - x) }));
+    return words.map(({ text, x, formula }) => ({ text, ...(formula && { formula }), width: Math.max(0.1, (starts.find((start) => start > x) ?? right) - x) }));
   }
 
   // The text does not say whether a line ended because it was full: it was not if the first word of the next line
