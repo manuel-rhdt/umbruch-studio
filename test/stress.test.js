@@ -11,7 +11,7 @@ const pkg = path.join(__dirname, "../public/umbruch");
 const js = path.join(pkg, "umbruch_wasm.js");
 const skip = fs.existsSync(js) && /class CpuViewer/.test(fs.readFileSync(js, "utf8")) ? false : "public/umbruch has no CpuViewer (run scripts/build-viewer.sh)";
 
-const TEMPLATES = ["default", "letter", "article", "report", "book", "slides", "sheet"];
+const TEMPLATES = ["default", "letter", "article", "report", "book", "slides", "sheet", "blank"];
 const times = (n, make) => Array.from({ length: n }, (_, i) => make(i));
 const LOREM = "Lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.";
 const svg = (width, height) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="#abc"/></svg>`);

@@ -161,9 +161,9 @@ test("every font option of the default template ends with a generic family", () 
 });
 
 test("every template parses, and every variable it uses is one of its settings or set in it", () => {
-  for (const file of ["letter", "article", "report", "book", "slides", "sheet"]) require(`../public/templates/${file}.js`);
+  for (const file of ["letter", "article", "report", "book", "slides", "sheet", "blank"]) require(`../public/templates/${file}.js`);
   const templates = globalThis.HELIUM_TEMPLATES;
-  assert.deepEqual(templates.map((t) => t.id), ["default", "letter", "article", "report", "book", "slides", "sheet"]);
+  assert.deepEqual(templates.map((t) => t.id), ["default", "letter", "article", "report", "book", "slides", "sheet", "blank"]);
   for (const template of templates) {
     const { sections, errors } = styles.parseTemplate(template.css);
     assert.deepEqual(errors, [], template.id);
@@ -228,9 +228,10 @@ test("options for the same thing have the same id in every template, so that the
   const settings = Object.fromEntries(globalThis.HELIUM_TEMPLATES.map(({ id, css }) =>
     [id, Object.fromEntries(styles.parseTemplate(css).sections.flatMap((s) => s.settings).map((x) => [x.id, x]))]));
   const page = ["page-size", "margin-top", "margin-bottom", "margin-left", "margin-right", "page-numbers", "hyphenate", "indent", "numbered"];
-  const text = ["font", "size", "line-height", "align", "paragraph-spacing"];
+  const text = ["font", "size", "line-height", "align", "paragraph-spacing", "text-color", "link-color"];
   for (const [id, own] of Object.entries(settings)) {
-    const without = { letter: page, slides: page.filter((name) => !["page-numbers", "numbered"].includes(name)), sheet: ["indent", "numbered"], book: ["page-numbers"] }[id] ?? [];
+    const without = { letter: page, slides: page.filter((name) => !["page-numbers", "numbered"].includes(name)), sheet: ["indent", "numbered"], book: ["page-numbers"],
+      blank: ["page-numbers", "hyphenate", "indent", "numbered", "align", "paragraph-spacing"] }[id] ?? [];
     for (const name of [...page, ...text].filter((option) => !without.includes(option))) assert.ok(own[name], `${id}: ${name}`);
     assert.ok(Object.keys(own).length <= 25, `${id} has ${Object.keys(own).length} options`);
   }
@@ -248,9 +249,10 @@ test("every template has a description and an up-to-date picture", () => {
   const { sources, dir } = require("../scripts/template-previews.js");
   const fs = require("node:fs");
   const path = require("node:path");
-  for (const { id, description } of globalThis.HELIUM_TEMPLATES) {
+  for (const { id, description, exampleCss } of globalThis.HELIUM_TEMPLATES) {
     assert.ok(description, id);
     assert.ok(fs.existsSync(path.join(dir, `${id}.png`)), id);
+    assert.equal(fs.existsSync(path.join(dir, `${id}-example.png`)), Boolean(exampleCss), id);
   }
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, "sources.json"), "utf8")), sources(), "run node scripts/template-previews.js");
 });

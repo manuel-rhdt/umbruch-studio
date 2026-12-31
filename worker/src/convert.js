@@ -15,6 +15,7 @@ import "../../public/templates/report.js";
 import "../../public/templates/book.js";
 import "../../public/templates/slides.js";
 import "../../public/templates/sheet.js";
+import "../../public/templates/blank.js";
 import pipeline from "../../public/pipeline.js";
 import workspace from "../../public/workspace.js";
 import googleFonts from "../../public/google-fonts.js";

@@ -272,6 +272,13 @@
     contentChanged();
   });
 
+  // the syntax is that of the Markdown
+  function updateSyntaxButton() {
+    const possible = sourceView === "markdown" && state.markdownPreprocessing;
+    $("syntax-btn").hidden = !possible;
+    if (!possible) showSyntax(false);
+  }
+
   // Markdown, or HTML that is placed in the template or sent as it is
   const inputFormat = $("input-format");
   function updateInputControls() {
@@ -279,6 +286,7 @@
     inputFormat.value = state.markdownPreprocessing ? "markdown" : direct ? "complete" : "fragment";
     if (sourceView === "markdown") editor.setOption("mode", state.markdownPreprocessing ? "helium-markdown" : "htmlmixed");
     $("template-controls").hidden = direct;
+    updateSyntaxButton();
     $("outline-section").hidden = !state.markdownPreprocessing;
     document.querySelector('[data-source="custom-css"]').disabled = direct;
     if (direct && sourceView === "custom-css") setSourceView("markdown");
@@ -312,6 +320,7 @@
     const isHtml = view === "html";
     $("show-in-preview").hidden = view !== "markdown";
     $("css-help").hidden = view !== "custom-css";
+    updateSyntaxButton();
     $("source-tab").textContent = { markdown: "main.md", "custom-css": "custom.css", html: "document.html" }[view];
     $("source-hint").textContent = isHtml
       ? "Read-only"
@@ -659,7 +668,8 @@ main h2 { color: #8b1e3f; }
   // Choosing one replaces the HTML and the style sheet; the text and the custom CSS stay.
   const templates = window.HELIUM_TEMPLATES;
   const exampleOf = (id) => templates.find((t) => t.id === id)?.example ?? window.HELIUM_EXAMPLE;
-  const previewOf = (id) => `templates/previews/${id}.png`; // the first page of its example, see scripts/template-previews.js
+  const previewOf = (id, kind = "template") => // the first page of its example, see scripts/template-previews.js
+    `templates/previews/${id}${kind === "examples" && templates.find((t) => t.id === id)?.exampleCss ? "-example" : ""}.png`;
   // a project from outside can have a template that was changed by hand
   // the files that the example of a template names (its figure, its bibliography), as workspace files
   const exampleFiles = (id) => HeliumAssets.fromTexts(templates.find((t) => t.id === id)?.files);
@@ -690,7 +700,7 @@ main h2 { color: #8b1e3f; }
       if (t.id === current) card.setAttribute("aria-current", "true");
       const [name, text] = texts(t);
       card.append(
-        Object.assign(document.createElement("img"), { src: previewOf(t.id), alt: "", width: 150, height: 212 }),
+        Object.assign(document.createElement("img"), { src: previewOf(t.id, kind), alt: "", width: 150, height: 212 }),
         Object.assign(document.createElement("strong"), { textContent: name }),
         Object.assign(document.createElement("small"), { textContent: text }),
       );
@@ -714,8 +724,9 @@ main h2 { color: #8b1e3f; }
   // Is there something that opening another document would lose? The options of an example do not count.
   async function isOwnDocument() {
     const example = openExample();
-    const rules = HeliumStyles.resetCss(HeliumStyles.parseTemplate(state.template).sections, state.customCss);
-    if (!example || rules.trim() || templateIsEdited()) return true;
+    const { sections } = HeliumStyles.parseTemplate(state.template);
+    const rulesOf = (css) => HeliumStyles.resetCss(sections, css ?? "").trim();
+    if (!example || rulesOf(state.customCss) !== rulesOf(example.exampleCss) || templateIsEdited()) return true;
     const known = new Set((await exampleFiles(example.id)).map(({ path, id }) => `${path} ${id}`));
     return [...workspaceAssets.values()].some(({ path, id }) => !known.has(`${path} ${id}`));
   }
@@ -731,7 +742,7 @@ main h2 { color: #8b1e3f; }
       alert(`The example could not be opened: ${error.message}`);
       return;
     }
-    applyWorkspace({ source: exampleOf(t.id), templateId: t.id, templateHtml: t.html, template: t.css, customCss: "" });
+    applyWorkspace({ source: exampleOf(t.id), templateId: t.id, templateHtml: t.html, template: t.css, customCss: t.exampleCss ?? "" });
     setSourceView("markdown");
     compile();
   }
@@ -742,6 +753,43 @@ main h2 { color: #8b1e3f; }
   };
   $("examples-btn").onclick = $("examples-link").onclick = () =>
     chooseCard("examples", openExample()?.id, (t) => [exampleTitle(t), t.name], loadExample);
+
+  $("template-import").onclick = () => $("import-input").click();
+
+  // ---------- the syntax ----------
+
+  function showSyntax(open) {
+    $("syntax-help").hidden = !open;
+    $("syntax-btn").setAttribute("aria-expanded", String(open));
+    if (open && !$("syntax-groups").childElementCount) {
+      const make = (tag, className, textContent) => Object.assign(document.createElement(tag), { className, textContent });
+      for (const { name, note, entries } of HeliumSyntaxHelp.GROUPS) {
+        const group = make("section", "syntax-group", "");
+        group.append(make("h3", "", name), ...(note ? [make("p", "", note)] : []), ...entries.map((entry) => {
+          const button = Object.assign(make("button", "syntax-entry", ""), { type: "button" });
+          button.append(make("span", "", entry.name), make("code", "", entry.text), ...(entry.note ? [make("small", "", entry.note)] : []));
+          button.onclick = () => insertSyntax(entry);
+          return button;
+        }));
+        $("syntax-groups").append(group);
+      }
+    }
+    editor.refresh();
+  }
+  function insertSyntax({ text, block, field }) {
+    if (field) return openField(field);
+    if (!block) editor.replaceSelection(text);
+    else {
+      const at = HeliumSyntaxHelp.place(markdownDoc.getValue(), editor.getCursor().line, text);
+      editor.setCursor({ line: at.line, ch: at.ch });
+      editor.replaceSelection(at.text);
+      editor.setCursor(at.cursor);
+      editor.scrollIntoView(at.cursor, 60);
+    }
+    if (!narrow.matches) editor.focus(); // (on a phone that would bring up the keyboard)
+  }
+  $("syntax-btn").onclick = () => showSyntax($("syntax-help").hidden);
+  $("syntax-close").onclick = () => showSyntax(false);
 
   // ---------- compile ----------
 

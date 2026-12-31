@@ -62,15 +62,7 @@ settings:
     max: 2
     step: 0.05
     format: em
-  - id: text-color
-    title: Text color
-    type: variable-color
-    default: '#111111'
-  - id: link-color
-    title: Link color
-    type: variable-color
-    default: '#0645ad'
-  - id: link-underline
+${root.HELIUM_COLOR_OPTIONS({ text: "#111111", link: "#0645ad" })}  - id: link-underline
     title: Underline links
     type: class-toggle
     default: true

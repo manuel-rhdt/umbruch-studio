@@ -117,6 +117,8 @@ ${words}
 /* Fenced divs start with an empty span.head, which carries the run-in label. */
 :where(.head) { font-weight: bold; font-style: normal; }
 :where(.head-only) { margin-bottom: 0.2em; }
+/* a paragraph for nothing but the label, which only these have: a class of one's own starts with its content */
+:where(div:not(.theorem, .lemma, .corollary, .proposition, .conjecture, .definition, .example, .exercise, .remark, .proof, .solution, .table, .note, .tip, .warning, .important)) > .head-only { display: none; }
 :where(.theorem, .lemma, .corollary, .proposition, .conjecture, .definition, .example, .exercise, .remark, .proof, .solution) {
   margin: 0.8em 0;
 }
@@ -197,7 +199,6 @@ ${references}
 /* :::: columns, with a ::: column for each */
 :where(.columns) { display: flex; gap: 1.5em; }
 :where(.column) { flex: 1; }
-:where(.columns, .column) > .head-only { display: none; }
 
 /* the table of contents, $toc$ in template.html */
 :where(.toc) ul { margin: 0; padding: 0; list-style: none; }
@@ -265,6 +266,17 @@ ${Object.entries({ top, bottom, left, right }).map(([side, value]) => `  - id: m
     max: 60
     format: mm
 `).join("")}${numbers ? root.HELIUM_PAGE_NUMBERS_OPTION(numbers) : ""}`;
+  // The colours of the text and of the links. Links are left to the template as long as no colour is chosen:
+  // `a { color: var(--link-color, var(--accent)); }`.
+  root.HELIUM_COLOR_OPTIONS = ({ text, link = null }) => `  - id: text-color
+    title: Text color
+    type: variable-color
+    default: '${text}'
+  - id: link-color
+    title: Link color
+    type: variable-color
+    optional: true
+${link ? `    default: '${link}'\n` : ""}`;
   // The page numbers are named pages: a page takes the name of the body's `page`.
   root.HELIUM_PAGE_NUMBERS_CSS = (style) => ["left", "center", "right"].map((side) =>
     `body.page-numbers-${side} { page: numbered-${side}; }

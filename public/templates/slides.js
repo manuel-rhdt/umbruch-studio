@@ -91,7 +91,7 @@ settings:
     options:
       - { label: Left, value: left }
       - { label: Justified, value: justify }
-  - id: paragraph-spacing
+${root.HELIUM_COLOR_OPTIONS({ text: "#1a1a1a" })}  - id: paragraph-spacing
     title: Paragraph spacing
     type: variable-number
     default: 0.6
@@ -144,7 +144,7 @@ body {
   font-size: var(--size);
   line-height: var(--line-height);
   text-align: var(--align);
-  color: #1a1a1a;
+  color: var(--text-color);
 }
 
 /* the title slide */
@@ -196,7 +196,7 @@ li { margin-bottom: 0.3em; }
 li > ul, li > ol { margin: 0.3em 0 0 0; }
 strong, b { font-weight: bold; }
 em, i { font-style: italic; }
-a { color: var(--accent); text-decoration: none; }
+a { color: var(--link-color, var(--accent)); text-decoration: none; }
 a.xref, sup.footnote-ref a { color: inherit; }
 blockquote { margin: 0 0 var(--paragraph-spacing) 0; padding-left: 4mm; border-left: 1.5pt solid #cccccc; color: #444444; }
 math[display="block"] { margin-top: 0.6em; margin-bottom: 0.6em; }

@@ -7,7 +7,7 @@ const pipeline = require("../public/pipeline.js");
 
 globalThis.window ??= globalThis;
 require("../public/default-template.js");
-for (const id of ["letter", "article", "report", "book", "slides", "sheet"]) require(`../public/templates/${id}.js`);
+for (const id of ["letter", "article", "report", "book", "slides", "sheet", "blank"]) require(`../public/templates/${id}.js`);
 const template = (id) => globalThis.HELIUM_TEMPLATES.find((t) => t.id === id);
 
 test("css variables: reads what :root sets, and nothing else", () => {

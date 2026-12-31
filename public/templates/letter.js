@@ -68,7 +68,7 @@ settings:
     min: 1
     max: 2
     step: 0.05
-  - id: paragraph-spacing
+${root.HELIUM_COLOR_OPTIONS({ text: "#111111" })}  - id: paragraph-spacing
     title: Paragraph spacing
     type: variable-number
     default: 1
@@ -122,7 +122,7 @@ body {
   font-family: var(--font);
   font-size: var(--size);
   line-height: var(--line-height);
-  color: #111111;
+  color: var(--text-color);
 }
 
 header { position: relative; }
@@ -168,7 +168,7 @@ main { margin-top: 8.46mm; }
 p { margin: 0 0 var(--paragraph-spacing) 0; text-align: var(--align); }
 strong, b { font-weight: bold; }
 em, i { font-style: italic; }
-a { color: inherit; text-decoration: none; }
+a { color: var(--link-color, inherit); text-decoration: none; }
 /* an address that is written with | instead of as a list keeps its lines */
 header div > p { margin: 0; white-space: pre-line; text-align: inherit; }
 ul, ol { margin: 0 0 1em 0; }

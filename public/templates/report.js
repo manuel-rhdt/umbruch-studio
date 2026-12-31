@@ -118,7 +118,7 @@ settings:
     title: Indent paragraphs instead of spacing
     type: class-toggle
     default: false
-  - id: paragraph-spacing
+${root.HELIUM_COLOR_OPTIONS({ text: "#1a1a1a" })}  - id: paragraph-spacing
     title: Paragraph spacing
     type: variable-number
     default: 0.7
@@ -193,7 +193,7 @@ body {
   font-family: var(--font);
   font-size: var(--size);
   line-height: var(--line-height);
-  color: #1a1a1a;
+  color: var(--text-color);
 }
 
 header { margin-bottom: 12mm; font-family: var(--heading-font); }
@@ -229,7 +229,7 @@ body.indent main p + p { text-indent: 1.2em; }
 li { text-align: var(--align); }
 strong, b { font-weight: bold; }
 em, i { font-style: italic; }
-a { color: var(--accent); text-decoration: none; }
+a { color: var(--link-color, var(--accent)); text-decoration: none; }
 a.xref, sup.footnote-ref a { color: inherit; }
 
 /* the table of contents: sections and subsections, on pages of their own */
