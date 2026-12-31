@@ -47,10 +47,26 @@
     <aside class="side-panel" id="side-panel">
       <div class="side-tabs" role="tablist">
         <button data-side-tab="style" class="active" role="tab">Style</button>
-        <button data-side-tab="outline" role="tab">Outline</button>
+        <button data-side-tab="document" role="tab">Document</button>
         <button data-side-tab="files" role="tab">Files</button>
       </div>
       <div class="side-body" id="style-panel">
+        <p class="side-note" id="input-description" hidden>Complete HTML goes to Umbruch as it is, with its own CSS. It has no template, options or custom CSS.</p>
+        <fieldset id="template-controls" class="template-controls">
+          <h2 class="side-heading">Template</h2>
+          <button class="template-card current" id="template-button" type="button" aria-haspopup="dialog">
+            <img id="template-image" alt="" width="60" height="85">
+            <span><strong id="template-name"></strong><small id="template-description"></small><span class="template-change">Change…</span></span>
+          </button>
+          <div class="side-heading-row">
+            <h2 class="side-heading">Options</h2>
+            <button class="link-btn" id="reset-style" type="button" title="Take all options out of the custom CSS, so that the template's own values count">Reset</button>
+          </div>
+          <p class="side-note">Those you change (in bold) are CSS variables in your custom CSS, where you can add rules of your own. <button class="link-btn inline" id="open-custom-css" type="button">Open it</button></p>
+          <div id="style-controls"></div>
+        </fieldset>
+      </div>
+      <div class="side-body" id="document-panel" hidden>
         <label class="control input-format">
           <span>Input</span>
           <span class="field"><select id="input-format">
@@ -59,27 +75,15 @@
             <option value="complete">Complete HTML</option>
           </select></span>
         </label>
-        <p class="side-note" id="input-description" hidden>The HTML is sent directly to Umbruch, without a template, options or custom CSS.</p>
-        <fieldset id="template-controls" class="template-controls">
-          <h2 class="side-heading">Template</h2>
-          <button class="template-card current" id="template-button" type="button" aria-haspopup="dialog">
-            <img id="template-image" alt="" width="60" height="85">
-            <span><strong id="template-name"></strong><small id="template-description"></small><span class="template-change">Change…</span></span>
-          </button>
-          <section id="front-matter" aria-labelledby="front-matter-heading">
-            <h2 class="side-heading" id="front-matter-heading">Front matter</h2>
-            <p class="side-note">Fields between two lines <code>---</code> at the top of the text. Choose one to go to it or to add it. <button class="link-btn inline" id="front-matter-help" type="button">How it works</button></p>
-            <div id="front-matter-fields"></div>
-          </section>
-          <div class="side-heading-row">
-            <h2 class="side-heading">Template options</h2>
-            <button class="link-btn" id="reset-style" type="button" title="Set all options of the template back to their defaults">Reset</button>
-          </div>
-          <div id="style-controls"></div>
-        </fieldset>
-      </div>
-      <div class="side-body" id="outline-panel" hidden>
-        <ul class="outline" id="outline"></ul>
+        <section id="front-matter" aria-labelledby="front-matter-heading">
+          <h2 class="side-heading" id="front-matter-heading">Front matter</h2>
+          <p class="side-note">Fields between two lines <code>---</code> at the top of the text. Choose one to go to it or to add it. <button class="link-btn inline" id="front-matter-help" type="button">How it works</button></p>
+          <div id="front-matter-fields"></div>
+        </section>
+        <section id="outline-section" aria-labelledby="outline-heading">
+          <h2 class="side-heading" id="outline-heading">Outline</h2>
+          <ul class="outline" id="outline"></ul>
+        </section>
       </div>
       <div class="side-body" id="files-panel" hidden>
         <div class="reset-row">
@@ -135,6 +139,10 @@
             </label>
           </div>
         </details>
+      </div>
+      <div class="css-help" id="css-help" hidden>
+        <p>These rules come after those of the template and stay when you choose another one. The options of the <b>Style</b> panel are the variables in <code>:root</code>; change them here or there. <b>Generated HTML</b> shows the elements that a rule can select.</p>
+        <button class="reset-btn" id="css-example" type="button">Insert an example rule</button>
       </div>
       <div class="editor-host" id="editor-host"></div>
     </section>
@@ -303,6 +311,7 @@ $endif$
   <script src="front-matter.js"></script>
   <script src="google-fonts.js"></script>
   <script src="style-groups.js"></script>
+  <script src="css-variables.js"></script>
   <script src="styles.js"></script>
   <script src="templates/blocks.js"></script>
   <script src="default-template.js"></script>

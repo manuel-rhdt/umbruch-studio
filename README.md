@@ -67,10 +67,11 @@ The page turns the Markdown and the style settings into one HTML document and ha
 **Generated HTML** switch above the editor shows that generated document (read-only). Raw HTML inside the
 Markdown passes through.
 
-**Input** at the top of the Style sidebar says what the source is: Markdown, HTML that is placed in the template, or
-a complete HTML document that is sent to Umbruch as it is, with its own CSS. The sidebar holds only what belongs to
-the document: the template, the front matter and the options. The settings of the editor itself (its font) are in the
-**Aa** menu above the editor and stay in the browser.
+The sidebar holds only what belongs to the document. **Style** has the template and its options, and changes the custom
+CSS. **Document** has what the text says about itself: the fields of the front matter and the outline. **Input** at its
+top says what the source is: Markdown, HTML that is placed in the template, or a complete HTML document that is sent to
+Umbruch as it is, with its own CSS. **Files** has the images and the bibliography. The settings of the editor itself
+(its font) are in the **Aa** menu above the editor and stay in the browser.
 
 ## Writing
 
@@ -108,7 +109,7 @@ bibliography: assets/refs.bib
 - The Studio reads `lang` (for hyphenation and the words that the style sheet writes, such as "Figure"), `bibliography`, `csl` and `reference-section-title` itself, whatever the
   template.
 
-The **Style** sidebar lists the fields that the template knows. Choose one to go to it, or to add it if the document does
+The **Document** sidebar lists the fields that the template knows. Choose one to go to it, or to add it if the document does
 not have it. Fields that nothing uses are listed too, with the name that was probably meant; the page does not show them.
 The command line prints a note for each. Errors in the YAML appear in the log.
 
@@ -174,7 +175,7 @@ The document is saved in the browser's `localStorage`. A tab does not overwrite 
 tab saved: it says so and offers to download its copy, reload or overwrite. Below the sidebar, **Export** offers:
 
 - **Project (.zip)**: everything, as the folder that the command line reads: `main.md`, `template.html` and
-  `style.css` (the template), `custom.css`, `settings.json` (the options) and `assets/`. **Import** opens it again and replaces the document.
+  `style.css` (the template), `custom.css` (the options that were changed, and your rules), `settings.json` and `assets/`. **Import** opens it again and replaces the document.
 - **HTML and CSS (.zip)**: the document as umbruch gets it: `index.html`, `style.css` (with the values of the options
   and embedded Google Fonts) and the images it uses. Browsers do not show the numbers of cross-references (see above).
 - **Markdown (.md)**: the source alone.
@@ -271,7 +272,7 @@ The branch needs an initial commit, such as a README added when creating the rep
 
 Click **Save** or press **Ctrl/⌘ + S** to commit changed project files together. The status shows a link to
 the commit. Umbruch Studio uses `main.md` for the Markdown, `template.html` and `style.css` for the
-template, and `settings.json` for the name and style settings. These are ordinary files you can edit outside Studio.
+template, and `settings.json` for the name and the custom CSS, which has the options. These are ordinary files you can edit outside Studio.
 Typing saves a browser draft. If the project files changed on GitHub, compare the two versions before
 opening the GitHub copy or saving the local draft over the version you reviewed.
 
@@ -325,6 +326,32 @@ To show a field of your own, name it: with `$if(version)$<p class="version">Vers
 Both files, and the custom CSS, can use an image of the workspace by its path: `<img src="assets/logo.svg">`,
 `url(assets/logo.svg)`.
 
+### Options and custom CSS
+
+Every option of a template is a CSS variable. The **Style** sidebar writes the ones that you change into the custom CSS,
+and shows what is there, so it does not matter where you change them:
+
+```css
+:root {
+  --size: 12pt;
+  --columns: 1;
+  --numbered: no;
+}
+
+/* your own rules */
+main h2 { color: #8b1e3f; }
+```
+
+Only the last value in a `:root` rule at the top level counts for the sidebar. A value that an option does not offer, such
+as `--size: 0.4cm`, works as well, and the sidebar shows it as it is. The lines stay when you choose another template,
+and count there if it has the same option. The command line and the PDF API read them from `custom.css`.
+
+A choice of a value, such as a size, a font or a number of columns, needs nothing but `var()`. An option such as
+`--numbered: no` decides which rules apply. CSS has style queries for that, `@container style(--numbered: yes)`, which
+umbruch does not support yet: the Studio reads these values and puts a class on `<body>` instead. So they can only be set
+in `:root`, not for a part of the document, and only as `yes` and `no` (`--page-numbers`: `none`, `left`, `center`,
+`right`); anything else is an error in the log.
+
 ### style.css
 
 The `/* @settings ... */` comments declare the options that the **Style** sidebar shows, in the format of Obsidian's
@@ -356,13 +383,15 @@ body.link-underline a { text-decoration: underline; }
 The setting types are `variable-number`, `variable-number-slider`, `variable-select`, `variable-color` and
 `variable-text`, which become the custom property `--<id>` (with `format` as the unit), `class-toggle` and
 `class-select`, which put a class on `<body>`, and `heading` and `info-text`, which only add text to the sidebar.
+In the custom CSS their values are `yes` and `no`, or the class without `<id>-` in front.
+The sidebar shows the options that many templates have under **Text and page**, in the same order for each, and the rest
+as the options of the template, under the `name` of their comment (`arrange` in `styles.js`).
 Compared with Style Settings, numbers may have `min`, `max` and `step`, colours are `#rrggbb` only, and the
 other types (`color-gradient`, colour formats, `variable-themed-color`) are not supported. A block or setting
 that cannot be read is listed in the sidebar and left out.
 
-The values are added after the style sheet as one `:root` block. umbruch does not resolve `var()` in `@page`
-rules, so there the studio fills in the values of the settings itself (other custom properties are not
-available in `@page`). To change the pages with a class, use named pages, as the default style sheet does for
+The defaults are added after the style sheet as one `:root` block, and the custom CSS follows. In `@page` rules the
+studio fills in the values itself, those of the options and of any other variable in a `:root` rule of the custom CSS. To change the pages with a class, use named pages, as the default style sheet does for
 the page numbers: `body.page-numbers-right { page: numbered-right; }` with `@page numbered-right { ... }`.
 
 ### The templates
@@ -398,7 +427,7 @@ options and files. It replaces the current document, and asks before it does if 
 
 An option for the same thing has the same `id` in every template: `page-size`, `margin-top` (`-bottom`, `-left`,
 `-right`), `page-numbers`, `font`, `size`, `line-height`, `align`, `hyphenate`, `indent`, `paragraph-spacing`,
-`heading-font`, `title-size`, `numbered` and `accent`. The page keeps the values that were changed by `id`, so they
+`heading-font`, `title-size`, `numbered` and `accent`. The custom CSS keeps the values that were changed, so they
 stay when another template is chosen. The letter has no options for the page, whose measures follow DIN 5008, and
 the slides have their own formats. The
 templates offer what most documents need, and the **Custom CSS** can change everything else.
@@ -556,7 +585,7 @@ With `?gpu` the preview has neither links nor text.
 
 ## Phones and other narrow screens
 
-Below 760 px one pane is shown at a time (the Split layout shows the editor), and the Style/Outline sidebar is a
+Below 760 px one pane is shown at a time (the Split layout shows the editor), and the sidebar is a
 drawer that the menu button slides in. The preview toolbar drops the labels and the zoom buttons. A
 pinch with two fingers zooms the preview: while the fingers are down the browser pans natively and the page only
 scales the pages around the point between the fingers (drawn by the compositor; the pages are laid out and painted
@@ -582,9 +611,10 @@ preview with the PDF on the template examples.
   - `template.js` – the language of `template.html`
   - `front-matter.js` – which fields the document has and the template uses, for the sidebar
   - `styles.js` – reads the `@settings` of a style sheet and builds the document's CSS
+  - `css-variables.js` – finds and changes the options in the text of the custom CSS
   - `default-template.js`, `templates/*.js` – the templates (default, letter, two-column article,
     report), each with an example document
-  - `app.js`, `index.html`, `style.css` – CodeMirror editor, **Style**/**Outline** sidebar, the preview
+  - `app.js`, `index.html`, `style.css` – CodeMirror editor, sidebar, the preview
   - `viewer.js`, `viewer-worker.js` – the worker that lays the document out and paints its pages
   - `tiles.js` – which part of a page is painted, around what is in view
   - `page-links.js` – which links go over the pages of the preview, and where

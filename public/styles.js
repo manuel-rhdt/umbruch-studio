@@ -21,12 +21,15 @@
 //
 // Every setting has an `id` and a `title`, and may have a `description` (a tooltip).
 //
-// The values of all settings are added after the template as one `:root` block. umbruch does not
-// resolve var() in @page rules, so there the values are filled into the template's text instead.
+// The defaults of all settings are added after the template as one `:root` block. The custom CSS of the document
+// follows and holds the values that were changed, `:root { --size: 12pt; }`: the sidebar writes them there. A class is
+// written there too, as `--numbered: no` and `--page-numbers: left`. CSS has container style queries to choose rules
+// by such a value; umbruch does not know them yet, so they are read here and the class is put on <body>.
+// In @page rules the values are filled into the text of the template.
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) module.exports = factory(require("js-yaml"), require("./google-fonts.js"), require("./style-groups.js"));
-  else root.HeliumStyles = factory(root.jsyaml, root.HeliumFonts, root.HeliumStyleGroups);
-})(typeof self !== "undefined" ? self : this, function (yaml, fonts, groups) {
+  if (typeof module === "object" && module.exports) module.exports = factory(require("js-yaml"), require("./google-fonts.js"), require("./style-groups.js"), require("./css-variables.js"));
+  else root.HeliumStyles = factory(root.jsyaml, root.HeliumFonts, root.HeliumStyleGroups, root.HeliumCssVariables);
+})(typeof self !== "undefined" ? self : this, function (yaml, fonts, groups, cssVariables) {
   "use strict";
 
   const VALUE_TYPES = new Set([
@@ -201,9 +204,94 @@
         return `${Math.round(value * 10000) / 10000}${setting.format}`;
       case "variable-text":
         return setting.quotes ? cssString(value) : value;
+      case "class-toggle":
+        return value ? "yes" : "no";
+      case "class-select":
+        return !value ? "none" : value.startsWith(`${setting.id}-`) ? value.slice(setting.id.length + 1) : value;
       default:
         return String(value);
     }
+  }
+
+  // The value of a setting from its CSS text, or undefined if it is one that the setting does not have (`1.2cm` for a
+  // number of points): then it is still good for the custom property, but the sidebar can only show the text.
+  const sameText = (text) => text.replace(/\s*,\s*/g, ",").replace(/\s+/g, " ").replace(/'/g, '"').trim().toLowerCase();
+  function fromCss(setting, text) {
+    switch (setting.type) {
+      case "variable-number":
+      case "variable-number-slider": {
+        const [, number, unit] = /^([+-]?(?:\d+\.?\d*|\.\d+))([a-z%]*)$/i.exec(text) ?? [];
+        return number !== undefined && (unit.toLowerCase() === setting.format.toLowerCase() || (!unit && Number(number) === 0)) ? Number(number) : undefined;
+      }
+      case "variable-color": {
+        const hex = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(text) ? text.toLowerCase() : undefined;
+        return hex?.length === 4 ? `#${[...hex.slice(1)].map((digit) => digit + digit).join("")}` : hex;
+      }
+      case "variable-text": {
+        const quoted = /^(["'])([^]*)\1$/.exec(text);
+        return setting.quotes ? quoted?.[2].replace(/\\a /gi, "\n").replace(/\\(.)/g, "$1") : text;
+      }
+      case "class-toggle":
+        return { yes: true, no: false }[text.toLowerCase()];
+      default:
+        return setting.options.find((option) => sameText(cssValue(setting, option.value)) === sameText(text))?.value;
+    }
+  }
+
+  // What the custom CSS sets: { values, texts }, both by the id of the setting. `texts` has all of them, `values`
+  // those that are one of the setting's own.
+  function readCss(sections, css) {
+    const declared = cssVariables.read(css);
+    const values = {};
+    const texts = {};
+    for (const setting of valueSettings(sections)) {
+      if (!Object.hasOwn(declared, setting.id)) continue;
+      texts[setting.id] = declared[setting.id];
+      const value = fromCss(setting, declared[setting.id]);
+      if (value !== undefined) values[setting.id] = value;
+    }
+    return { values, texts, declared };
+  }
+
+  // The custom CSS with another value of a setting. The default is not written.
+  const writeCss = (css, setting, value) =>
+    cssVariables.write(css, setting.id, value === null || value === setting.default ? null : cssValue(setting, value));
+
+  // The custom CSS without the values of any setting
+  const resetCss = (sections, css) => valueSettings(sections).reduce((text, { id }) => cssVariables.write(text, id, null), css);
+
+  // Documents used to have the values on their own, in `styleValues`: this puts them into the custom CSS.
+  function adoptValues(doc) {
+    const { styleValues, ...rest } = doc;
+    if (!styleValues) return doc;
+    const { sections } = parseTemplate(doc.template);
+    const { texts } = readCss(sections, doc.customCss ?? "");
+    let customCss = doc.customCss ?? "";
+    for (const setting of valueSettings(sections)) {
+      const value = check(setting, styleValues[setting.id]);
+      if (value !== undefined && !Object.hasOwn(texts, setting.id)) customCss = writeCss(customCss, setting, value);
+    }
+    return { ...rest, customCss };
+  }
+
+  // The settings in the order of the sidebar: { own, common }. The options that are about any document come under the
+  // same names and in the same order for every template that has them. The others belong to the template.
+  const COMMON = {
+    Page: ["page-size", "margin-top", "margin-bottom", "margin-left", "margin-right", "page-numbers"],
+    Text: ["font", "size", "line-height", "align", "hyphenate", "indent", "paragraph-spacing", "accent", "text-color", "link-color", "link-underline"],
+    Headings: ["numbered", "heading-font", "heading-color", "title-size", "section-size", "subsection-size"],
+    Code: ["code-font", "code-size", "code-background"],
+  };
+  function arrange(sections) {
+    const byId = new Map(valueSettings(sections).map((setting) => [setting.id, setting]));
+    const common = Object.entries(COMMON)
+      .map(([name, ids]) => ({ id: name.toLowerCase(), name, settings: ids.filter((id) => byId.has(id)).map((id) => byId.get(id)) }))
+      .filter(({ settings }) => settings.length);
+    const isCommon = new Set(Object.values(COMMON).flat());
+    const own = sections
+      .map((section) => ({ ...section, settings: section.settings.filter(({ id }) => !id || !isCommon.has(id)) }))
+      .filter(({ settings }) => settings.some(({ id }) => id));
+    return { own, common };
   }
 
   // Replaces var(--name) and var(--name, fallback) in the @page rules of the style sheet. A value can be the one of
@@ -230,12 +318,20 @@
     return out + css.slice(at);
   }
 
-  // The style sheet and the classes of <body> for a template and the values of its settings.
-  function build(template, values) {
+  // The style sheet and the classes of <body> for a template, the values of its settings and the custom CSS, whose
+  // values count more: { css, classes, errors }
+  function build(template, values, customCss = "") {
     const { sections } = parseTemplate(template);
-    const resolved = resolve(sections, values);
+    const custom = readCss(sections, customCss);
+    const resolved = { ...resolve(sections, values), ...custom.values };
     const variables = {};
     const classes = [];
+    const errors = valueSettings(sections)
+      .filter(({ type, id }) => /^class-/.test(type) && Object.hasOwn(custom.texts, id) && !Object.hasOwn(custom.values, id))
+      .map((setting) => {
+        const possible = setting.type === "class-toggle" ? ["yes", "no"] : setting.options.map(({ value }) => cssValue(setting, value));
+        return `custom.css: --${setting.id}: ${custom.texts[setting.id].slice(0, 60)} is not possible; it can be ${possible.join(", ")}`;
+      });
     for (const setting of valueSettings(sections)) {
       const value = resolved[setting.id];
       if (setting.type === "class-toggle") {
@@ -252,20 +348,20 @@
       .filter((section) => section.group)
       .map((section) => {
         const lines = section.group.entries
-          .filter(({ id }) => resolved[id] !== null && resolved[id] !== "inherit")
-          .map(({ id, prop }) => `  ${prop}: ${cssValue(settingById.get(id), resolved[id])};`);
+          .filter(({ id }) => Object.hasOwn(custom.texts, id) || (resolved[id] !== null && resolved[id] !== "inherit"))
+          .map(({ id, prop }) => `  ${prop}: ${custom.texts[id] ?? cssValue(settingById.get(id), resolved[id])};`);
         return lines.length ? `/* ${section.name} */\n${section.group.selector} {\n${lines.join("\n")}\n}\n` : "";
       })
       .filter(Boolean);
     const declarations = Object.entries(variables).map(([name, value]) => `  --${name}: ${value};`);
     // the @settings comments are for the sidebar; the document does not need them
     const sheet = String(template).replace(/\/\*\s*@settings\b[\s\S]*?\*\/\n?/g, "");
-    const css = `${fillPageRules(sheet, variables).trimStart().trimEnd()}\n${
+    const css = `${fillPageRules(sheet, { ...variables, ...custom.declared }).trimStart().trimEnd()}\n${
       groupRules.length ? `\n${groupRules.join("\n")}` : ""
     }${
       declarations.length ? `\n/* the values of the settings */\n:root {\n${declarations.join("\n")}\n}\n` : ""
     }`;
-    return { css, classes };
+    return { css, classes, errors };
   }
 
   const escapeHtml = (text) =>
@@ -318,7 +414,7 @@ body main section.bibliography.bibliography > h2::before { content: none; }
 `;
 
   function documentParts(bodyHtml, template, values, title, lang, stylesheetHref, extraCss = "") {
-    const { css, classes } = build(template, values);
+    const { css, classes, errors } = build(template, values, extraCss);
     const defaults = (bodyHtml.includes('class="footnote"') ? footnoteCss : "") +
       (bodyHtml.includes('class="syntax-') ? syntaxCss : "") +
       (bodyHtml.includes('class="csl-bib-body') ? cslCss : "");
@@ -337,12 +433,12 @@ ${styleTag}
 ${bodyHtml}</body>
 </html>
 `;
-    return { html, css: stylesheet };
+    return { html, css: stylesheet, errors };
   }
 
   function buildDocument(bodyHtml, template, values, title, lang) {
     return documentParts(bodyHtml, template, values, title, lang).html;
   }
 
-  return { parseTemplate, defaults, resolve, check, build, fillPageRules, buildDocument, documentParts };
+  return { parseTemplate, defaults, resolve, check, readCss, writeCss, resetCss, adoptValues, arrange, cssValue, build, fillPageRules, buildDocument, documentParts };
 });
