@@ -111,7 +111,7 @@ settings:
     title: Hyphenation
     type: class-toggle
     default: true
-  - id: paragraph-spacing
+${root.HELIUM_COLOR_OPTIONS({ text: "#111111", link: "#1a4d8f" })}  - id: paragraph-spacing
     title: Paragraph spacing
     type: variable-number
     default: 0.6
@@ -136,7 +136,7 @@ body {
   font-family: var(--font);
   font-size: var(--size);
   line-height: var(--line-height);
-  color: #111111;
+  color: var(--text-color);
 }
 
 /* the head: the course and the authors on one line, the title below, then the dates */
@@ -186,7 +186,7 @@ body.hyphenate main { hyphens: auto; }
 ul, ol { margin: 0 0 var(--paragraph-spacing) 0; padding-left: 2em; }
 strong, b { font-weight: bold; }
 em, i { font-style: italic; }
-a { color: #1a4d8f; text-decoration: none; }
+a { color: var(--link-color); text-decoration: none; }
 a.xref, sup.footnote-ref a { color: inherit; }
 blockquote { margin: 0 0 var(--paragraph-spacing) 0; padding-left: 4mm; border-left: 1.5pt solid #cccccc; color: #444444; }
 math[display="block"] { margin-top: 0.6em; margin-bottom: 0.6em; }

@@ -113,7 +113,7 @@ settings:
     title: Indent paragraphs instead of spacing
     type: class-toggle
     default: true
-  - id: paragraph-spacing
+${root.HELIUM_COLOR_OPTIONS({ text: "#111111", link: "#1a4d8f" })}  - id: paragraph-spacing
     title: Paragraph spacing
     type: variable-number
     default: 0.6
@@ -213,7 +213,7 @@ body {
   font-family: var(--font);
   font-size: var(--size);
   line-height: var(--line-height);
-  color: #111111;
+  color: var(--text-color);
 }
 
 header { padding-top: 45mm; text-align: center; }
@@ -267,7 +267,7 @@ body.hyphenate main, body.hyphenate .abstract { hyphens: auto; }
 ul, ol { margin: 0.6em 0; padding-left: 1.6em; }
 strong, b { font-weight: bold; }
 em, i { font-style: italic; }
-a { color: #1a4d8f; text-decoration: none; }
+a { color: var(--link-color); text-decoration: none; }
 a.xref, sup.footnote-ref a { color: inherit; }
 blockquote { margin: 0.8em 1.5em; }
 math[display="block"] { margin-top: 0.7em; margin-bottom: 0.7em; }

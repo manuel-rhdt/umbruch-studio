@@ -116,14 +116,14 @@ test("the example of every template renders without warnings", needsWasm, async 
   global.window ??= {};
   require("../public/example.js");
   require("../public/default-template.js");
-  for (const file of ["letter", "article", "report", "book", "slides", "sheet"]) require(`../public/templates/${file}.js`);
+  for (const file of ["letter", "article", "report", "book", "slides", "sheet", "blank"]) require(`../public/templates/${file}.js`);
   const assets = require("../public/workspace-assets.js");
   const pipeline = require("../public/pipeline.js");
   const { citationLoaders } = require("../scripts/helium.js");
   for (const template of globalThis.HELIUM_TEMPLATES) {
     const files = new Map((await assets.fromTexts(template.files)).map((file) => [file.path, file]));
     const doc = await pipeline.build({ source: template.example ?? global.window.HELIUM_EXAMPLE, name: template.name,
-      template: template.css, styleValues: {}, files }, { citationLoaders });
+      template: template.css, templateHtml: template.html, customCss: template.exampleCss, files }, { citationLoaders });
     assert.deepEqual(doc.errors, [], template.id);
     assert.deepEqual(doc.references.filter(({ found }) => !found), [], template.id);
     assert.deepEqual([...files.keys()].sort(), doc.references.map(({ path }) => path).sort(), `${template.id}: no file without a use`);
@@ -134,9 +134,37 @@ test("the example of every template renders without warnings", needsWasm, async 
   }
 });
 
+test("a block with a class of one's own has no empty line above its content, and a labelled one keeps its label", needsWasm, async () => {
+  const pipeline = require("../public/pipeline.js");
+  const { css: template, html: templateHtml } = globalThis.HELIUM_TEMPLATES.find(({ id }) => id === "blank");
+  const height = async (source, selector) => {
+    const { html } = await pipeline.build({ source, name: "t", template, templateHtml });
+    await renderer(); // (it starts the module)
+    const { Server } = await import(pathToFileURL(path.join(pkg, "umbruch_wasm.js")).href);
+    return new Server().layout(html, { select: { selector } }).elements[0].fragments[0];
+  };
+  const own = await height("::: mine\n- item\n:::\n\n- item\n", ".mine");
+  const list = await height("::: mine\n- item\n:::\n\n- item\n", "main > ul");
+  assert.ok(Math.abs(own.height - list.height) < 0.5, `${own.height} and ${list.height}`);
+  assert.ok((await height("::: theorem\n- item\n:::\n", ".theorem")).height > list.height * 1.8);
+});
+
+test("the colours of the text and the links are options of every template", needsWasm, async () => {
+  const pipeline = require("../public/pipeline.js");
+  for (const { id, css: template, html: templateHtml } of globalThis.HELIUM_TEMPLATES) {
+    const colours = async (customCss) => {
+      const { html } = await pipeline.build({ source: "Text and [link](https://example.org).", name: "t", template, templateHtml, customCss });
+      return new Set(pdfText((await render(html)).pdf).match(/\b[\d.]+ [\d.]+ [\d.]+ rg\b/g));
+    };
+    const before = await colours("");
+    const after = await colours(":root { --text-color: #ff0000; --link-color: #00ff00; }");
+    for (const colour of ["1 0 0 rg", "0 1 0 rg"]) assert.ok(!before.has(colour) && after.has(colour), `${id}: ${colour} in ${[...after]}`);
+  }
+});
+
 test("template page-size options reach every page of the rendered PDF", needsWasm, async () => {
   require("../public/default-template.js");
-  for (const file of ["letter", "article", "report", "book", "slides", "sheet"]) require(`../public/templates/${file}.js`);
+  for (const file of ["letter", "article", "report", "book", "slides", "sheet", "blank"]) require(`../public/templates/${file}.js`);
   const styles = require("../public/styles.js");
   for (const id of ["default", "article", "report"]) {
     const template = globalThis.HELIUM_TEMPLATES.find((t) => t.id === id);
@@ -262,7 +290,7 @@ async function textOf(source, templateId, styleValues = {}, files = new Map()) {
   await renderer();
   const { CpuViewer } = await import(pathToFileURL(path.join(pkg, "umbruch_wasm.js")).href);
   require("../public/default-template.js");
-  for (const name of ["letter", "article", "report", "book", "slides", "sheet"]) require(`../public/templates/${name}.js`);
+  for (const name of ["letter", "article", "report", "book", "slides", "sheet", "blank"]) require(`../public/templates/${name}.js`);
   const { css, html: templateHtml } = globalThis.HELIUM_TEMPLATES.find(({ id }) => id === templateId);
   const { html } = await require("../public/pipeline.js").build({ source, name: "t", template: css, templateHtml, styleValues, files }, { citationLoaders: require("../scripts/helium.js").citationLoaders });
   const viewer = new CpuViewer();

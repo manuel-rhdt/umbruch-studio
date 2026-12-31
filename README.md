@@ -80,6 +80,10 @@ Ctrl/⌘ + Shift + Enter, shows the place of the cursor in the preview. On a pho
 is found by the words around it (`source-sync.js`); what the style sheet writes, such as "Theorem 1", goes to the
 nearest word of the source, and a work in the bibliography goes nowhere.
 
+**Syntax** above the editor opens a short reference under the text. A click inserts an entry at the cursor, a block after
+the paragraph that the cursor is in, and a field into the front matter. The entries are in `syntax-help.js`, and a test
+runs each of them.
+
 ### Document structure
 
 A document may begin with fields in YAML between two lines `---`, the front matter. It holds what the document says,
@@ -396,11 +400,11 @@ the page numbers: `body.page-numbers-right { page: numbered-right; }` with `@pag
 
 ### The templates
 
-**Change…** in the Style sidebar shows the templates with the first page of their examples. Choosing one replaces the
+**Change…** in the **Style** sidebar shows the templates with the first page of their examples. Choosing one replaces the
 HTML and the style sheet and leaves the text and the custom CSS as they are.
 
-**Examples** in the toolbar (on a phone, in the sidebar) opens a finished document for each template, with its template,
-options and files. It replaces the current document, and asks before it does if that is not an example without changes.
+**Examples** in the toolbar (on a phone, at the top of the sidebar) opens a finished document for each template, with its template,
+CSS and files. It replaces the current document, and asks before it does if that is not an example without changes.
 
 - **Default**: the plain style the studio started with.
 - **Letter (DIN 5008)**: the front matter holds the sender (`from`, with `name`, `address`, `phone` and `email`), the
@@ -425,15 +429,18 @@ options and files. It replaces the current document, and asks before it does if 
   (b), ... The front matter holds the `title`, the `course`, the `author`, the `date` and the day it is `due`. The PDF
   of a sheet without the solutions does not contain them, but **Project** and **HTML** in **Export** do.
 
+- **Blank**: hardly a design, only the page, the font and what all templates share: for a document that gets its look from
+  the custom CSS. Its example, a recipe card, is one that none of the other templates could be.
+
 An option for the same thing has the same `id` in every template: `page-size`, `margin-top` (`-bottom`, `-left`,
-`-right`), `page-numbers`, `font`, `size`, `line-height`, `align`, `hyphenate`, `indent`, `paragraph-spacing`,
+`-right`), `page-numbers`, `font`, `size`, `line-height`, `align`, `hyphenate`, `indent`, `paragraph-spacing`, `text-color`, `link-color`,
 `heading-font`, `title-size`, `numbered` and `accent`. The custom CSS keeps the values that were changed, so they
 stay when another template is chosen. The letter has no options for the page, whose measures follow DIN 5008, and
 the slides have their own formats. The
 templates offer what most documents need, and the **Custom CSS** can change everything else.
 
 To write one, add a file to `public/templates/` that pushes `{ id, name, description, html, css, example }`
-onto `HELIUM_TEMPLATES`, and a `<script>` for it to `index.html`; then run `node scripts/template-previews.js`, which
+(and `exampleCss`, the custom CSS of the example, if it has any) onto `HELIUM_TEMPLATES`, and a `<script>` for it to `index.html`; then run `node scripts/template-previews.js`, which
 paints the pictures of the chooser (a test fails when they are out of date). The sidebar adds a missing field with its
 value from `example`. Append `root.HELIUM_BLOCKS_CSS` to the CSS to get
 the shared blocks; its rules use `:where()`, so any rule of the template overrides them.
@@ -611,6 +618,7 @@ preview with the PDF on the template examples.
   - `template.js` – the language of `template.html`
   - `front-matter.js` – which fields the document has and the template uses, for the sidebar
   - `styles.js` – reads the `@settings` of a style sheet and builds the document's CSS
+  - `syntax-help.js` – the reference of the syntax, and where an entry is inserted
   - `css-variables.js` – finds and changes the options in the text of the custom CSS
   - `default-template.js`, `templates/*.js` – the templates (default, letter, two-column article,
     report), each with an example document

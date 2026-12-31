@@ -45,6 +45,10 @@
 
   <main class="workspace" id="workspace" data-layout="split">
     <aside class="side-panel" id="side-panel">
+      <div class="side-top">
+        <button class="reset-btn" id="examples-link" type="button" aria-haspopup="dialog">Examples…</button>
+        <button class="reset-btn" id="about-link" type="button" aria-haspopup="dialog">About</button>
+      </div>
       <div class="side-tabs" role="tablist">
         <button data-side-tab="style" class="active" role="tab">Style</button>
         <button data-side-tab="document" role="tab">Document</button>
@@ -107,8 +111,6 @@
         </select>
         <button class="reset-btn" id="import-btn">Import…</button>
         <input type="file" id="import-input" accept=".zip,.md,.markdown,.qmd,.txt,.css,.json,.html" multiple hidden>
-        <button class="link-btn" id="examples-link" type="button" aria-haspopup="dialog">Examples</button>
-        <button class="link-btn" id="about-link" type="button" aria-haspopup="dialog">About Umbruch Studio</button>
       </div>
     </aside>
 
@@ -121,6 +123,7 @@
           <button data-source="html" title="View the generated HTML (read-only)">Generated HTML</button>
         </div>
         <span class="pane-hint" id="source-hint"></span>
+        <button class="toolbar-btn syntax-btn" id="syntax-btn" title="What you can write, to insert with a click" aria-expanded="false" aria-label="Syntax" aria-controls="syntax-help">Syntax</button>
         <button class="icon-btn" id="show-in-preview" title="Show the place of the cursor in the preview (Ctrl/⌘ + Shift + Enter). Double-click in the preview to come back." aria-label="Show the place of the cursor in the preview">
           <svg viewBox="0 0 24 24"><path d="M3 12h11M10 7.5l4.5 4.5-4.5 4.5M18.5 5v14"/></svg>
         </button>
@@ -145,6 +148,16 @@
         <button class="reset-btn" id="css-example" type="button">Insert an example rule</button>
       </div>
       <div class="editor-host" id="editor-host"></div>
+      <section class="syntax-help" id="syntax-help" aria-label="Syntax" hidden>
+        <div class="syntax-header">
+          <h2>Syntax</h2>
+          <span>Click to insert at the cursor</span>
+          <button class="icon-btn" id="syntax-close" aria-label="Close the syntax">
+            <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+        <div class="syntax-scroll"><div class="syntax-groups" id="syntax-groups"></div></div>
+      </section>
     </section>
 
     <div class="drawer-backdrop" id="drawer-backdrop"></div>
@@ -212,12 +225,14 @@
     <h2 id="template-dialog-title">Choose a template</h2>
     <p>A template sets the look of the whole document, like a LaTeX document class, and brings its own options and front matter fields. Your text and your custom CSS stay.</p>
     <div class="template-grid" id="template-grid"></div>
-    <form method="dialog"><button class="reset-btn">Cancel</button></form>
+    <h3>None of these?</h3>
+    <p>A template is not a limit. <b>Custom CSS</b> can change everything that you see, and <b>Blank</b> leaves all of it to you; its example shows how far a little CSS goes. To change the HTML as well, export the project, edit its <code>template.html</code> and <code>style.css</code>, and import the two files again.</p>
+    <form method="dialog"><button class="reset-btn" id="template-import" value="import">Import template files…</button><button class="reset-btn">Cancel</button></form>
   </dialog>
 
   <dialog class="template-dialog" id="examples-dialog" aria-labelledby="examples-dialog-title">
     <h2 id="examples-dialog-title">Open an example</h2>
-    <p>A finished document for each template. It opens in place of the current document, with its own template, options and files.</p>
+    <p>A finished document for each template. It opens in place of the current document, with its own template, CSS and files. To look something up while you write, use <b>Syntax</b> above the editor.</p>
     <div class="template-grid" id="examples-grid"></div>
     <form method="dialog"><button class="reset-btn">Cancel</button></form>
   </dialog>
@@ -321,6 +336,8 @@ $endif$
   <script src="templates/book.js"></script>
   <script src="templates/slides.js"></script>
   <script src="templates/sheet.js"></script>
+  <script src="templates/blank.js"></script>
+  <script src="syntax-help.js"></script>
   <script src="example.js"></script>
   <script src="editor-markdown.js"></script>
   <script src="plain-editor.js"></script>
