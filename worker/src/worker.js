@@ -45,6 +45,12 @@ For a project exported from https://app.umbruch.dev, unzip it and send the files
 main.md, template.html (layout), style.css (template styles), custom.css (extra styles, if present),
 settings.json (Studio settings) and any assets/ files. Keep the exported settings.json as-is.
 
+The options of a template are CSS variables, which custom.css can set along with any other rules:
+
+  :root { --size: 12pt; --font: "Lato", sans-serif; --margin-left: 30mm; --numbered: no; }
+
+  curl --fail-with-body ${origin}/markdown -F main.md=@paper.md -F custom.css=@custom.css -o paper.pdf
+
 Responses
 
 Success: 200 application/pdf. Every image, font, style sheet and bibliography that the document names was loaded,

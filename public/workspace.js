@@ -9,7 +9,8 @@
   const FORMAT = "helium-studio-workspace";
   const isObject = (v) => Boolean(v) && typeof v === "object" && !Array.isArray(v);
 
-  const settings = (doc) => ({ name: doc.name, templateId: doc.templateId, styleValues: doc.styleValues,
+  const settings = (doc) => ({ name: doc.name, templateId: doc.templateId,
+    ...(doc.styleValues && { styleValues: doc.styleValues }), // (only older versions had them)
     ...(typeof doc.markdownPreprocessing === "boolean" && { markdownPreprocessing: doc.markdownPreprocessing }),
     ...(typeof doc.completeHtml === "boolean" && { completeHtml: doc.completeHtml }),
     ...(typeof doc.customCss === "string" && { customCss: doc.customCss }) });
@@ -76,7 +77,7 @@
         } catch {
           throw new Error(`${name} is not valid JSON`);
         }
-        if (!isObject(data) || !(data.format === FORMAT || isObject(data.styleValues))) {
+        if (!isObject(data) || !(data.format === FORMAT || ["templateId", "styleValues", "customCss"].some((key) => Object.hasOwn(data, key)))) {
           throw new Error(`${name} is not a Umbruch Studio workspace or settings file`);
         }
         for (const key of ["name", "templateId", "source", "templateHtml", "template"]) if (typeof data[key] === "string") changes[key] = data[key];

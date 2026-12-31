@@ -31,23 +31,23 @@
     const builtIn = window.HELIUM_TEMPLATES.find((t) => t.id === saved.templateId) ?? window.HELIUM_TEMPLATES[0];
     Object.assign(saved, { templateId: builtIn.id, templateHtml: builtIn.html, template: builtIn.css });
   }
+  Object.assign(saved, HeliumStyles.adoptValues(saved)); // (older versions kept the options in `styleValues`)
   const state = {
     name: saved.name || "Untitled Document",
     source: typeof saved.source === "string" ? saved.source : window.HELIUM_EXAMPLE,
     // the document's copy of its template: the HTML (see template.js) and the style sheet with its @settings (see
-    // styles.js), and the values chosen for those settings
+    // styles.js). The values chosen for those settings are in the custom CSS.
     templateHtml: saved.templateHtml,
     template: saved.template,
     templateId: window.HELIUM_TEMPLATES.some((t) => t.id === saved.templateId) ? saved.templateId : "default",
     markdownPreprocessing: saved.markdownPreprocessing ?? true,
     completeHtml: saved.completeHtml ?? (saved.markdownPreprocessing === false),
     customCss: typeof saved.customCss === "string" ? saved.customCss : "",
-    styleValues: saved.styleValues && typeof saved.styleValues === "object" ? saved.styleValues : {},
     layout: saved.layout || "split",
     editorFont: Object.hasOwn(EDITOR_FONTS, stored.prefs.editorFont) ? stored.prefs.editorFont : "geist",
     editorWidth: saved.editorWidth || null,
     showSidebar: saved.showSidebar ?? true,
-    sideTab: ["outline", "files"].includes(saved.sideTab) ? saved.sideTab : "style",
+    sideTab: ["document", "files"].includes(saved.sideTab) ? saved.sideTab : "style",
     zoom: saved.zoom || "fit-width",
     scrollSync: saved.scrollSync ?? true, // the preview follows the editor
     ...(saved.githubProject && { githubProject: saved.githubProject }),
@@ -212,7 +212,7 @@
   // command line uses too). It takes a snapshot, so that an edit during the await cannot change it.
   function buildOutput(options = { sourceLines: true }) {
     return HeliumPipeline.build(
-      { source: markdownDoc.getValue(), name: state.name, templateHtml: state.templateHtml, template: state.template, styleValues: state.styleValues, markdownPreprocessing: state.markdownPreprocessing, completeHtml: state.completeHtml, customCss: state.customCss, files: new Map(workspaceAssets) },
+      { source: markdownDoc.getValue(), name: state.name, templateHtml: state.templateHtml, template: state.template, markdownPreprocessing: state.markdownPreprocessing, completeHtml: state.completeHtml, customCss: state.customCss, files: new Map(workspaceAssets) },
       options,
     );
   }
@@ -268,6 +268,7 @@
 
   customCssDoc.on("change", () => {
     state.customCss = customCssDoc.getValue();
+    showStyleValues();
     contentChanged();
   });
 
@@ -278,6 +279,7 @@
     inputFormat.value = state.markdownPreprocessing ? "markdown" : direct ? "complete" : "fragment";
     if (sourceView === "markdown") editor.setOption("mode", state.markdownPreprocessing ? "helium-markdown" : "htmlmixed");
     $("template-controls").hidden = direct;
+    $("outline-section").hidden = !state.markdownPreprocessing;
     document.querySelector('[data-source="custom-css"]').disabled = direct;
     if (direct && sourceView === "custom-css") setSourceView("markdown");
     $("front-matter").hidden = !state.markdownPreprocessing;
@@ -309,11 +311,12 @@
     for (const b of document.querySelectorAll("[data-source]")) b.classList.toggle("active", b.dataset.source === view);
     const isHtml = view === "html";
     $("show-in-preview").hidden = view !== "markdown";
+    $("css-help").hidden = view !== "custom-css";
     $("source-tab").textContent = { markdown: "main.md", "custom-css": "custom.css", html: "document.html" }[view];
     $("source-hint").textContent = isHtml
       ? "Read-only"
       : view === "custom-css"
-          ? "Kept when you change the template"
+          ? "Applied after the template"
         : GITHUB_CLIENT_ID && state.githubProject ? "Ctrl/⌘ + S to save" : "";
     editor.setOption("readOnly", isHtml);
     editor.swapDoc({ markdown: markdownDoc, "custom-css": customCssDoc, html: htmlDoc }[view]);
@@ -428,7 +431,7 @@
     state.sideTab = tab;
     for (const b of document.querySelectorAll("[data-side-tab]")) b.classList.toggle("active", b.dataset.sideTab === tab);
     $("style-panel").hidden = tab !== "style";
-    $("outline-panel").hidden = tab !== "outline";
+    $("document-panel").hidden = tab !== "document";
     $("files-panel").hidden = tab !== "files";
     persist();
   }
@@ -437,6 +440,7 @@
   // The options are generated from the @settings comments of the template (see styles.js). They are rebuilt only
   // when those change.
   let panelKey = null;
+  let styleRows = []; // the controls: { setting, input, show(value, text) }, `text` being CSS that is not a value of the setting
   const openSections = new Map(); // section id -> open, as the user left it
   function buildStylePanel() {
     showTemplate();
@@ -445,7 +449,7 @@
     if (key === panelKey) return;
     panelKey = key;
 
-    const values = HeliumStyles.resolve(sections, state.styleValues);
+    styleRows = [];
     const panel = $("style-controls");
     panel.textContent = "";
 
@@ -463,53 +467,76 @@
       panel.appendChild(p);
     }
 
-    for (const section of sections) {
+    const { own, common } = HeliumStyles.arrange(sections);
+    const heading = (text) => panel.append(Object.assign(document.createElement("h2"), { className: "side-heading", textContent: text }));
+    if (own.length) {
+      const { name } = templates.find((t) => t.id === state.templateId);
+      heading(`${name.replace(/ \(.*\)$/, "")} options`);
+      for (const section of own) {
+        if (own.length > 1 && section.settings.length > 1) panel.append(note("control-heading", section.name));
+        panel.append(...section.settings.map(settingRow));
+      }
+    }
+    if (common.length) heading("Text and page");
+    for (const section of common) {
       const details = document.createElement("details");
-      details.open = openSections.get(section.id) ?? !section.collapsed;
+      details.open = openSections.get(section.id) ?? section.id !== "code";
       details.ontoggle = () => openSections.set(section.id, details.open);
       const summary = document.createElement("summary");
       summary.textContent = section.name;
-      details.appendChild(summary);
-
-      for (const setting of section.settings) {
-        if (setting.type === "heading") {
-          const h = document.createElement("div");
-          h.className = "control-heading";
-          h.textContent = setting.title;
-          details.appendChild(h);
-          continue;
-        }
-        if (setting.type === "info-text") {
-          const p = document.createElement("p");
-          p.className = "control-info";
-          p.textContent = setting.description || setting.title;
-          details.appendChild(p);
-          continue;
-        }
-        details.appendChild(settingControl(setting, values[setting.id]));
-      }
+      details.append(summary, ...section.settings.map(settingRow));
       panel.appendChild(details);
+    }
+    showStyleValues();
+  }
+
+  const note = (className, textContent) => Object.assign(document.createElement("div"), { className, textContent });
+
+  // Shows what the custom CSS says in the controls, except in the one that is being used
+  function showStyleValues() {
+    const settings = styleRows.map(({ setting }) => setting);
+    const { values, texts } = HeliumStyles.readCss([{ settings }], state.customCss);
+    for (const { setting, input, row, show } of styleRows) {
+      const other = Object.hasOwn(texts, setting.id) && !Object.hasOwn(values, setting.id) ? texts[setting.id] : undefined;
+      row.classList.toggle("changed", Object.hasOwn(texts, setting.id));
+      row.title = `${setting.description ? `${setting.description}\n` : ""}--${setting.id}: ${texts[setting.id] ?? (setting.default === null ? "not set" : HeliumStyles.cssValue(setting, setting.default))}`;
+      if (input !== document.activeElement || input.type === "checkbox") show(other === undefined ? values[setting.id] ?? setting.default : null, other);
     }
   }
 
-  function settingControl(setting, value) {
+  // Writes the value of an option into the custom CSS. Only the text that differs is replaced, so that the cursor and
+  // the undo history of the editor stay.
+  function setOption(setting, value) {
+    changeCustomCss(HeliumStyles.writeCss(customCssDoc.getValue(), setting, value));
+  }
+  function changeCustomCss(next) {
+    const now = customCssDoc.getValue();
+    if (next === now) return;
+    if (!customCssDoc.replaceRange) return customCssDoc.setValue(next);
+    let start = 0;
+    while (start < now.length && now[start] === next[start]) start++;
+    let same = 0;
+    while (same < Math.min(now.length, next.length) - start && now[now.length - 1 - same] === next[next.length - 1 - same]) same++;
+    customCssDoc.replaceRange(next.slice(start, next.length - same), customCssDoc.posFromIndex(start), customCssDoc.posFromIndex(now.length - same));
+  }
+
+  function settingRow(setting) {
+    if (setting.type === "heading") return note("control-heading", setting.title);
+    if (setting.type === "info-text") return note("control-info", setting.description || setting.title);
     const row = document.createElement("label");
     row.className = "control";
-    if (setting.description) row.title = setting.description;
     const label = document.createElement("span");
     label.textContent = setting.title;
-    row.appendChild(label);
     const field = document.createElement("span");
     field.className = "field";
+    row.append(label, field);
 
-    const apply = (v) => {
-      state.styleValues[setting.id] = v;
-      contentChanged();
-    };
+    const apply = (value) => setOption(setting, value);
     let input;
+    let show;
     switch (setting.type) {
       case "variable-select":
-      case "class-select":
+      case "class-select": {
         input = document.createElement("select");
         for (const option of setting.options) {
           let parent = input;
@@ -519,87 +546,89 @@
           }
           parent.append(new Option(option.label, option.value));
         }
-        input.value = value;
+        // a value from the custom CSS that is not in the list
+        const other = new Option("", "");
+        other.disabled = true;
         input.onchange = () => apply(input.value);
+        show = (value, text) => {
+          other.remove();
+          if (text === undefined) return void (input.value = value);
+          other.textContent = text;
+          input.prepend(other);
+          other.selected = true;
+        };
         break;
-      case "variable-color":
+      }
+      case "variable-color": {
         input = document.createElement("input");
         input.type = "color";
-        input.value = value ?? "#000000";
-        if (setting.optional) {
-          // unset (null) writes nothing; the × button unsets it again
-          const clear = document.createElement("button");
-          clear.type = "button";
-          clear.className = "unset-button";
-          clear.textContent = "×";
-          clear.title = "Unset: use the template's own color";
+        input.oninput = () => apply(input.value);
+        const clear = Object.assign(document.createElement("button"), {
+          type: "button", className: "unset-button", textContent: "×", title: "Use the template's own color",
+        });
+        clear.onclick = (event) => {
+          event.preventDefault();
+          apply(null);
+        };
+        if (setting.optional) field.append(clear);
+        show = (value, text) => {
+          input.value = value ?? "#000000";
           input.classList.toggle("unset", value === null);
-          clear.hidden = value === null;
-          input.oninput = () => {
-            input.classList.remove("unset");
-            clear.hidden = false;
-            apply(input.value);
-          };
-          clear.onclick = (event) => {
-            event.preventDefault();
-            input.classList.add("unset");
-            clear.hidden = true;
-            apply(null);
-          };
-          field.appendChild(clear);
-          field.insertBefore(input, clear);
-          row.appendChild(field);
-          return row;
-        }
-        input.oninput = () => apply(input.value);
+          clear.hidden = value === null && text === undefined;
+        };
         break;
-      case "variable-text":
-        input = document.createElement("input");
-        input.type = "text";
-        input.value = value;
-        input.oninput = () => apply(input.value);
-        break;
+      }
       case "class-toggle":
         input = document.createElement("input");
         input.type = "checkbox";
-        input.checked = value;
         input.onchange = () => apply(input.checked);
+        show = (value) => (input.checked = value ?? setting.default);
         break;
       case "variable-number-slider": {
         input = document.createElement("input");
         input.type = "range";
-        Object.assign(input, { min: setting.min, max: setting.max, step: setting.step, value });
-        const shown = document.createElement("span");
-        shown.className = "slider-value";
-        shown.textContent = `${value}${setting.format}`;
+        Object.assign(input, { min: setting.min, max: setting.max, step: setting.step });
+        const shown = Object.assign(document.createElement("span"), { className: "slider-value" });
         input.oninput = () => {
           shown.textContent = `${input.valueAsNumber}${setting.format}`;
           apply(input.valueAsNumber);
         };
+        show = (value, text) => {
+          input.value = value ?? setting.default;
+          shown.textContent = text ?? `${value}${setting.format}`;
+        };
         field.append(input, shown);
-        row.appendChild(field);
-        return row;
+        break;
       }
+      case "variable-text":
+        input = document.createElement("input");
+        input.type = "text";
+        input.oninput = () => apply(input.value);
+        show = (value, text) => (input.value = text ?? value);
+        break;
       default: {
         input = document.createElement("input");
         input.type = "number";
         if (Number.isFinite(setting.min)) input.min = setting.min;
         if (Number.isFinite(setting.max)) input.max = setting.max;
         input.step = setting.step;
-        input.value = value ?? "";
-        if (setting.optional) input.placeholder = "—"; // empty: the setting writes nothing
         input.oninput = () => {
           if (setting.optional && input.value === "") return apply(null);
           const v = HeliumStyles.check(setting, input.valueAsNumber);
           if (v !== undefined) apply(v);
         };
-        input.onblur = () =>
-          (input.value = HeliumStyles.resolve([{ settings: [setting] }], state.styleValues)[setting.id] ?? "");
+        input.onblur = showStyleValues; // (what was typed can be out of range)
+        const unit = setting.format ? document.createTextNode(` ${setting.format}`) : null;
+        field.append(input, ...(unit ? [unit] : []));
+        show = (value, text) => {
+          input.value = value ?? "";
+          input.placeholder = text ?? (setting.optional ? "—" : ""); // such as `1.2cm` from the custom CSS
+          if (unit) unit.textContent = text === undefined ? ` ${setting.format}` : "";
+        };
       }
     }
-    field.appendChild(input);
-    if (setting.format && setting.type === "variable-number") field.append(` ${setting.format}`);
-    row.appendChild(field);
+    if (!input.parentNode) field.prepend(input);
+    styleRows.push({ setting, input, row, show });
     return row;
   }
 
@@ -609,9 +638,20 @@
   }
 
   $("reset-style").onclick = () => {
-    state.styleValues = {};
-    rebuildStylePanel();
-    contentChanged();
+    changeCustomCss(HeliumStyles.resetCss(HeliumStyles.parseTemplate(state.template).sections, state.customCss));
+  };
+  $("open-custom-css").onclick = () => {
+    setSourceView("custom-css");
+    if (!narrow.matches) return editor.focus();
+    workspace.classList.remove("drawer-open");
+    if (workspace.dataset.layout === "pdf") setLayout("editor");
+  };
+  $("css-example").onclick = () => {
+    const css = customCssDoc.getValue().trimEnd();
+    changeCustomCss(`${css}${css ? "\n\n" : ""}/* The headings of the sections, and a class of your own: [some words]{.key} */
+main h2 { color: #8b1e3f; }
+.key { font-weight: bold; }
+`);
   };
 
   // ---------- templates (public/default-template.js and public/templates/*.js) ----------
@@ -674,7 +714,8 @@
   // Is there something that opening another document would lose? The options of an example do not count.
   async function isOwnDocument() {
     const example = openExample();
-    if (!example || state.customCss.trim() || templateIsEdited()) return true;
+    const rules = HeliumStyles.resetCss(HeliumStyles.parseTemplate(state.template).sections, state.customCss);
+    if (!example || rules.trim() || templateIsEdited()) return true;
     const known = new Set((await exampleFiles(example.id)).map(({ path, id }) => `${path} ${id}`));
     return [...workspaceAssets.values()].some(({ path, id }) => !known.has(`${path} ${id}`));
   }
@@ -690,7 +731,7 @@
       alert(`The example could not be opened: ${error.message}`);
       return;
     }
-    applyWorkspace({ source: exampleOf(t.id), templateId: t.id, templateHtml: t.html, template: t.css, styleValues: {}, customCss: "" });
+    applyWorkspace({ source: exampleOf(t.id), templateId: t.id, templateHtml: t.html, template: t.css, customCss: "" });
     setSourceView("markdown");
     compile();
   }
@@ -1387,7 +1428,9 @@
       document.title = `${state.name} - Umbruch Studio`;
     }
     if (templates.some((t) => t.id === changes.templateId)) state.templateId = changes.templateId;
-    if (changes.styleValues) state.styleValues = { ...changes.styleValues };
+    if (changes.styleValues) {
+      changes = HeliumStyles.adoptValues({ ...changes, template: changes.template ?? state.template, customCss: changes.customCss ?? state.customCss });
+    }
     if (typeof changes.markdownPreprocessing === "boolean" || changes.source !== undefined) {
       state.markdownPreprocessing = changes.markdownPreprocessing ?? true;
       state.completeHtml = changes.completeHtml ?? (changes.markdownPreprocessing === false);
@@ -1557,7 +1600,7 @@
         await assetReady;
         await setWorkspaceFiles(files, true);
         const builtIn = templates.find((t) => t.id === changes.templateId) ?? templates[0];
-        applyWorkspace({ customCss: "", styleValues: {}, templateHtml: builtIn.html, template: builtIn.css, ...changes, templateId: builtIn.id });
+        applyWorkspace({ customCss: "", templateHtml: builtIn.html, template: builtIn.css, ...changes, templateId: builtIn.id });
         return;
       }
       const changes = HeliumWorkspace.parse(await Promise.all(list.map(async (f) => ({ name: f.name, text: await f.text() }))), { cssAsCustom: true });
@@ -1919,14 +1962,14 @@
         },
         async replaceDocument(files, name, assets) {
           await assetReady;
-          const next = {
+          const next = HeliumStyles.adoptValues({
             name, source: "", templateHtml: templates[0].html, template: templates[0].css,
-            templateId: "default", styleValues: {}, markdownPreprocessing: true, completeHtml: false, customCss: "", ...HeliumWorkspace.parse(files),
-          };
+            templateId: "default", markdownPreprocessing: true, completeHtml: false, customCss: "", ...HeliumWorkspace.parse(files),
+          });
           const nextAssets = next.assets && !assets.length ? next.assets : assets;
           const untouched = !state.githubProject && state.name === "Untitled Document" &&
             state.source === window.HELIUM_EXAMPLE && state.templateId === "default" && !templateIsEdited() &&
-            !Object.keys(state.styleValues).length && !state.assetEntries?.length;
+            !state.customCss.trim() && !state.assetEntries?.length;
           if ((state.assetEntries?.length ?? 0) === workspaceAssets.size &&
               HeliumWorkspace.serialize(next, nextAssets) === HeliumWorkspace.serialize(state, [...workspaceAssets.values()])) return true;
           if (!untouched && !confirm("Open the GitHub project and replace the current editor contents?")) return false;

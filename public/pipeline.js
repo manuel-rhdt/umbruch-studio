@@ -7,7 +7,7 @@
 //   templateHtml  the HTML of the template (template.html): what goes into <body>, see template.js
 //   template      the style sheet of the template (style.css) with its @settings
 //   customCss     the custom CSS, applied after the template
-//   styleValues   the values chosen for those settings
+//   styleValues   values for those settings, from older versions; the custom CSS has them now, as custom properties
 //   files         the workspace files as a Map from path (`assets/refs.bib`) to { contents }, the file
 //                 as base64 (the form the page keeps them in, see workspace-assets.js)
 //
@@ -97,6 +97,7 @@
       const html = fillTemplate(templateHtml == null ? templateHtml : withImages(templateHtml, HTML_SRC, "template.html", context), variables, errors);
       const output = styles.documentParts(html, withImages(template, CSS_URL, "style.css", context), { ...styleValues }, title, lang,
         options.stylesheetHref, `\n${withImages(customCss, CSS_URL, "custom.css", context)}`);
+      errors.push(...output.errors);
       return { ...output, errors, references: dedupe(references) };
     };
     if (!markdownPreprocessing) return finish({ body: `${source}\n` }, name, "en");

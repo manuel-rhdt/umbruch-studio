@@ -297,7 +297,12 @@ svg {
   text-transform: uppercase;
   color: var(--muted);
 }
-.template-controls > .side-heading, .side-heading-row { border-top: 1px solid var(--panel-border); }
+.template-controls > .side-heading, .side-heading-row, #style-controls > .side-heading { border-top: 1px solid var(--panel-border); }
+#style-controls > .side-heading { margin-top: 10px; }
+.side-heading-row { margin-top: 10px; }
+.side-heading-row + .side-note { margin-top: 0; }
+/* an option that the custom CSS sets */
+.control.changed > span:first-child { font-weight: 700; }
 .template-controls > .side-heading + .side-note { margin-top: 0; }
 .side-heading-row { display: flex; align-items: center; justify-content: space-between; }
 .link-btn { margin: 6px 12px 0; padding: 2px 0; border: 0; background: none; color: var(--muted); font-size: 12px; text-decoration: underline; cursor: pointer; }
@@ -305,7 +310,7 @@ svg {
 .link-btn.inline { margin: 0; padding: 0; }
 
 /* the fields of the front matter */
-#front-matter { border-top: 1px solid var(--panel-border); }
+#front-matter, #outline-section { border-top: 1px solid var(--panel-border); }
 #front-matter > .side-note { margin-top: 0; }
 .field-list { margin: 0; padding: 0 0 6px; list-style: none; }
 .field-list button {
@@ -558,6 +563,11 @@ svg {
   font-size: 12px;
   color: var(--muted);
 }
+
+.css-help { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--panel-border); background: var(--panel-bg); font-size: 12px; color: var(--muted); }
+.css-help[hidden] { display: none; }
+.css-help p { flex: 1; margin: 0; line-height: 1.45; }
+.css-help .reset-btn { flex: none; }
 
 .editor-host {
   flex: 1;
