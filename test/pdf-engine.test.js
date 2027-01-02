@@ -63,12 +63,14 @@ const CASES = {
   "a frame": [`<iframe src="${web404}"></iframe>`, [`invalid_resource ${web404}`]],
   "a PDF as an object": [`<object type="application/pdf" data="a.pdf"></object>`, ["invalid_resource a.pdf"], { "a.pdf": "%PDF-1.7" }],
   "@import": [`<style>@import url(${web404}); p { color: red }</style><p>x`, [`not_supported ${web404}`]],
+  "@import of a file": [`<style>@import "a.css"; p { color: red }</style><p>x`, ["not_supported a.css"], { "a.css": "p { color: blue }" }],
+  "@import with a condition": [`<style>@import "a.css" supports(color: red);</style><p>x`, ["not_supported a.css"]],
   "a font that is not there": [`<style>@font-face { font-family: Q; src: url(q.woff2) } p { font-family: Q }</style><p>x`, ["file_missing q.woff2"]],
   "a font that is not there, twice": [`<style>@font-face { font-family: Q; src: url(q.woff2), url(${web404}) }</style><p>x`, ["file_missing q.woff2", `fetch_failed ${web404}`]],
   "a damaged font": [`<style>@font-face { font-family: Q; src: url(q.ttf) } p { font-family: Q }</style><p>x`, ["invalid_resource q.ttf"], { "q.ttf": Buffer.from("\0\x01\0\0broken", "latin1") }],
   "characters without a glyph": [`<p>漢字`, ["missing_character"]],
   "a character without a glyph in an SVG": [svg(`<text y="20">漢</text>`), ["missing_character"]],
-  "a box that is taller than the page": [`<div style="height: 3000px; break-inside: avoid; overflow: hidden"><p>x</div>`, ["content_cut_off"]],
+  "vertical text that is wider than the page": [`<div style="writing-mode: vertical-rl; height: 100px">${"text ".repeat(900)}</div>`, ["content_cut_off"]],
 };
 
 test("pdf api: everything that is missing is an error", { skip }, async (t) => {
@@ -92,6 +94,12 @@ test("pdf api: what is only a warning, and what is fine", { skip }, async () => 
   assert.deepEqual((await check("html", good, { "q.woff2": font, "img/a b.png": png })).problems, []);
   const second = await check("html", good.replace("url(q.woff2)", "url(none.woff2), url(q.woff2)"), { "q.woff2": font, "img/a b.png": png });
   assert.deepEqual([second.errors, second.warnings], [[], ["file_missing"]], "the next source of a font does");
+});
+
+test("pdf api: a box that is taller than the page goes on on the next one, so nothing is lost", { skip }, async () => {
+  const { problems, pages } = await check("html", html(`<div style="height: 3000px; break-inside: avoid; overflow: hidden"><p>x</div>`));
+  assert.deepEqual(problems, []);
+  assert.ok(pages > 1);
 });
 
 test("pdf api: without the network nothing is asked", { skip }, async () => {

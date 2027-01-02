@@ -44,10 +44,10 @@ export function unique(problems) {
 const MISSING = [
   [/no image is shown|` of an <\w+> is not shown|^cannot draw an <svg>|^SVG: cannot load an embedded image|^Failed to load nested SVG|external image files need/, "not_supported"],
   [/foreignObject .*(?:Skipped|could not be laid out)/, "not_supported"],
-  [/`@import` is not supported/, "not_supported"],
+  [/^ignoring the rule `@import/, "not_supported"],
   [/^ignoring the declaration `(?:background|content|list-style|border-image)[\w-]*\s*:.*(?:url|image-set)\(/, "not_supported"],
   [/^A background image is repeated .* not painted|^cannot embed an image|not in the paint order|^cannot shape with/, "not_rendered"],
-  [/below the page is not printed|are cut off/, "content_cut_off"],
+  [/are cut off/, "content_cut_off"],
   [/^No fonts with a /, "missing_character"],
 ];
 
@@ -77,6 +77,11 @@ export function engineProblems(log, { originals = new Map(), failed = new Set() 
       continue;
     }
     if (resource !== undefined && failed.has(resource)) continue;
+    // (a `<link>` is in the document by now, so this is an `@import`, for which umbruch would need the file itself)
+    if (message.startsWith("ignoring the style sheet ") && level === "ERROR") {
+      problems.push(problem("not_supported", `${resource}: an \`@import\` in HTML is not loaded, use <link rel="stylesheet">`, { resource }));
+      continue;
+    }
 
     if (level === undefined) {
       const characters = [...message.matchAll(/(U\+[\dA-F]+ '.*?') \(/g)].map((match) => match[1]);

@@ -182,7 +182,7 @@ export async function embed(html, { files = new Map(), load }) {
         if (inFont) changes.push(fontSource(sources, base));
         [inFont, at] = [false, ""];
       } else if (/^src/i.test(token)) sources = [];
-      if (!/^url\(/i.test(token) || at) continue; // `@import url()`, which umbruch does not have
+      if (!/^url\(/i.test(token) || at) continue; // `@import url()`, which problems.js reports
       const reference = unescapeCss(quoted.find((text) => text !== undefined) ?? "");
       const place = { from: match.index, to: match.index + token.length };
       if (!inFont) changes.push(dataUri(reference, base, "image").then((uri) => uri && { ...place, text: `url(${uri})` }));

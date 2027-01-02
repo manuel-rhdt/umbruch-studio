@@ -373,7 +373,7 @@ tables and images on the page. Its rules use `:where()`, so any rule of yours wi
 
 The name in an `@import` is a path relative to the file, as everywhere in CSS, and so is `url(assets/logo.svg)`. A file of the
 document wins over a style of the Studio with the same name. Conditions such as `@import "x.css" print;` work, and `layer()` and
-`supports()` do not. umbruch does not read `@import` yet, so the Studio puts the files together (`public/css-imports.js`).
+`supports()` do not. No release of umbruch reads `@import` yet, so the Studio puts the files together (`public/css-imports.js`).
 
 For a single block or word, a class is enough. Write its rule in the custom CSS, and use it as `::: {.remark}` or
 `[text]{.remark}`:
