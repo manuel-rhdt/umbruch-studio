@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
+const { library } = require("./library-helpers.js");
 const pkg = path.join(__dirname, "../worker/src/pkg");
 // (the workflow of the Worker sets PDF_ENGINE, so that the tests cannot be left out there)
 const skip = fs.existsSync(path.join(pkg, "umbruch_wasm_bg.wasm")) || process.env.PDF_ENGINE ? false : "worker/src/pkg has no engine (see .github/workflows/worker.yml)";
@@ -27,7 +28,8 @@ async function check(kind, main, files = {}, options = {}) {
   const converted = await convert(kind, new Map(sent.map(([name, value]) => [name, typeof value === "string" ? new TextEncoder().encode(value) : value])), {
     csl,
     load: createFetcher({ fetch: web, limits: { ...LIMITS, pauses: [0, 0] }, network: options.network }),
-    template: options.template,
+    style: options.style,
+    styles: library.files,
   });
   const { log, error, pages } = engine.render(converted.html);
   assert.equal(error, undefined);
@@ -61,12 +63,14 @@ const CASES = {
   "a frame": [`<iframe src="${web404}"></iframe>`, [`invalid_resource ${web404}`]],
   "a PDF as an object": [`<object type="application/pdf" data="a.pdf"></object>`, ["invalid_resource a.pdf"], { "a.pdf": "%PDF-1.7" }],
   "@import": [`<style>@import url(${web404}); p { color: red }</style><p>x`, [`not_supported ${web404}`]],
+  "@import of a file": [`<style>@import "a.css"; p { color: red }</style><p>x`, ["not_supported a.css"], { "a.css": "p { color: blue }" }],
+  "@import with a condition": [`<style>@import "a.css" supports(color: red);</style><p>x`, ["not_supported a.css"]],
   "a font that is not there": [`<style>@font-face { font-family: Q; src: url(q.woff2) } p { font-family: Q }</style><p>x`, ["file_missing q.woff2"]],
   "a font that is not there, twice": [`<style>@font-face { font-family: Q; src: url(q.woff2), url(${web404}) }</style><p>x`, ["file_missing q.woff2", `fetch_failed ${web404}`]],
   "a damaged font": [`<style>@font-face { font-family: Q; src: url(q.ttf) } p { font-family: Q }</style><p>x`, ["invalid_resource q.ttf"], { "q.ttf": Buffer.from("\0\x01\0\0broken", "latin1") }],
   "characters without a glyph": [`<p>漢字`, ["missing_character"]],
   "a character without a glyph in an SVG": [svg(`<text y="20">漢</text>`), ["missing_character"]],
-  "a box that is taller than the page": [`<div style="height: 3000px; break-inside: avoid; overflow: hidden"><p>x</div>`, ["content_cut_off"]],
+  "vertical text that is wider than the page": [`<div style="writing-mode: vertical-rl; height: 100px">${"text ".repeat(900)}</div>`, ["content_cut_off"]],
 };
 
 test("pdf api: everything that is missing is an error", { skip }, async (t) => {
@@ -92,6 +96,12 @@ test("pdf api: what is only a warning, and what is fine", { skip }, async () => 
   assert.deepEqual([second.errors, second.warnings], [[], ["file_missing"]], "the next source of a font does");
 });
 
+test("pdf api: a box that is taller than the page goes on on the next one, so nothing is lost", { skip }, async () => {
+  const { problems, pages } = await check("html", html(`<div style="height: 3000px; break-inside: avoid; overflow: hidden"><p>x</div>`));
+  assert.deepEqual(problems, []);
+  assert.ok(pages > 1);
+});
+
 test("pdf api: without the network nothing is asked", { skip }, async () => {
   const sent = await check("html", html(`<a href="https://a.example.org/">x</a><img alt=a src=a.png>`), { "a.png": png }, { network: false });
   assert.deepEqual(sent.problems, []);
@@ -112,8 +122,8 @@ test("pdf api: Markdown", { skip }, async () => {
   assert.deepEqual((await check("markdown", "---\nbibliography: assets/no.bib\n---\n\nx")).errors, ["file_missing assets/no.bib"]);
   assert.ok((await check("markdown", "---\ntitle: [a\n---\n\nx")).errors.includes("document_error"));
 
-  for (const { id, example, files = {} } of globalThis.HELIUM_TEMPLATES) {
-    const { problems } = await check("markdown", example ?? "# A\n\nText", files, { template: id });
+  for (const [id, { source, customCss, assets }] of Object.entries(library.examples)) {
+    const { problems } = await check("markdown", source, { "custom.css": customCss, ...assets });
     assert.deepEqual(problems, [], `the example of ${id}`);
   }
 });

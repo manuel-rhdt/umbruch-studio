@@ -2,10 +2,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { GROUPS, place } = require("../public/syntax-help.js");
+const { library } = require("./library-helpers.js");
 const pipeline = require("../public/pipeline.js");
 const assets = require("../public/workspace-assets.js");
-const { citationLoaders } = require("../scripts/helium.js");
-require("../public/default-template.js");
+const { citationLoaders } = require("../scripts/umbruch-studio.js");
 
 const entries = GROUPS.flatMap((group) => group.entries);
 const entry = (name) => entries.find((e) => e.name === name).text;
@@ -14,8 +14,7 @@ const build = async (source) => {
     "assets/refs.bib": "@book{key, author = {Example, Ada}, title = {A Book}, year = 2001}",
     "assets/picture.png": "x",
   })).map((file) => [file.path, file]));
-  const { css: template, html: templateHtml } = globalThis.HELIUM_TEMPLATES.find(({ id }) => id === "default");
-  return pipeline.build({ source, name: "t", template, templateHtml, files }, { citationLoaders });
+  return pipeline.build({ source, name: "t", files }, { citationLoaders, styles: library.files });
 };
 
 test("syntax: every entry is understood, and does what it says", async () => {

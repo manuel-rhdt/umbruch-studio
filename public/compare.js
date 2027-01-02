@@ -1,4 +1,4 @@
-// compare.html: renders the template examples through pdf.js and through CpuViewer, which paints the preview.
+// compare.html: renders the examples through pdf.js and through CpuViewer, which paints the preview.
 (() => {
   "use strict";
   const SCALE = 2; // device pixels per CSS pixel
@@ -17,18 +17,18 @@
     if (!mod.CpuViewer) throw new Error("this umbruch build has no CpuViewer (scripts/build-viewer.sh)");
     const viewer = new mod.CpuViewer();
 
-    for (const template of window.HELIUM_TEMPLATES) {
-      $("status").textContent = template.name;
+    const library = await HeliumLibrary.fetched();
+    for (const style of library.styles) {
+      $("status").textContent = style.name;
       const title = document.createElement("h2");
-      title.textContent = template.name;
+      title.textContent = style.name;
       $("results").append(title);
-      const files = new Map((await HeliumAssets.fromTexts(template.files)).map((file) => [file.path, file]));
-      const { html } = await HeliumPipeline.build({ source: template.example ?? window.HELIUM_EXAMPLE, name: template.name,
-        templateHtml: template.html, template: template.css, styleValues: {}, files });
+      const files = new Map((await HeliumAssets.fromTexts(library.examples[style.id].assets)).map((file) => [file.path, file]));
+      const { html } = await HeliumPipeline.build({ ...library.examples[style.id], name: style.name, files }, { styles: library.files });
       const fonts = await HeliumFonts.embed(html);
       const count = viewer.load(fonts.html);
       const pdf = await pdfjsLib.getDocument({ data: viewer.pdf() }).promise;
-      if (pdf.numPages !== count) throw new Error(`${template.name}: ${count} pages in the preview, ${pdf.numPages} in the PDF`);
+      if (pdf.numPages !== count) throw new Error(`${style.name}: ${count} pages in the preview, ${pdf.numPages} in the PDF`);
       let shifted = null;
       for (let i = 0; i < count; i++) {
         const [w, h] = viewer.page_size(i);

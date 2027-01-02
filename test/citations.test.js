@@ -62,7 +62,7 @@ test("citeproc-js formats clusters, locators, and a bibliography from workspace 
   assert.match(html, /Über das Lesen/);
   assert.doesNotMatch(html, /Uncited book|assets\/refs\.json/);
   assert.ok(html.indexOf("Über das Lesen") < html.indexOf("Writing"));
-  const linked = documentParts(html, "", {}, "Test", "en", "doc.css");
+  const linked = documentParts(html, "", "", "Test", "en", "doc.css");
   assert.match(linked.html, /href="doc\.css"/);
   assert.match(linked.css, /csl-hanging-indent/);
 });
@@ -162,7 +162,7 @@ test("a key of the bibliography is a citation even if it looks like a cross-refe
 });
 
 test("with citations the boundary still carries everything: the bibliography is in body_html", async () => {
-  const { renderBody, templateVariables } = require("../public/markdown.js");
+  const { renderBody, pageVariables } = require("../public/markdown.js");
   const source = "---\nbibliography: assets/refs.json\ntitle: T\n---\n\nSee [@doe].\n";
   const frontMatter = splitFrontMatter(source);
   const citations = await prepare(frontMatter.meta, () => JSON.stringify([doe]), {
@@ -174,7 +174,7 @@ test("with citations the boundary still carries everything: the bibliography is 
   assert.match(parts.body_html, /<section class="bibliography" role="doc-bibliography">/);
   assert.equal(parts.model.meta.bibliography, "assets/refs.json");
   const sent = JSON.parse(JSON.stringify({ body_html: parts.body_html, model: parts.model }));
-  assert.deepEqual(templateVariables(sent), templateVariables(parts));
+  assert.deepEqual(pageVariables(sent), pageVariables(parts));
 });
 
 test("a key without brackets is the same citation as with them, in every in-text style", async () => {
@@ -307,11 +307,11 @@ test("citations in the abstract come first in the order and are formatted", asyn
   const files = new Map([["assets/r.json", { contents: Buffer.from(bibJson).toString("base64") }]]);
   const r = await pipeline.build({
     source: "---\ntitle: T\nbibliography: assets/r.json\nabstract: We follow @a and cite [@b].\n---\n\n# H {#sec-h}\n\nBody cites @b.\n",
-    name: "n", templateHtml: "<div>$abstract$</div>\n<main>$body$</main>\n", template: "", styleValues: {}, files,
-  }, { citationLoaders: require("../scripts/helium.js").citationLoaders });
+    name: "n", files,
+  }, { citationLoaders: require("../scripts/umbruch-studio.js").citationLoaders, styles: require("./library-helpers.js").library.files });
   assert.deepEqual(r.errors, []);
   const text = unlinked(r.html);
-  assert.match(text, /<div>We follow <span class="citation">\(Alpha, 2000\)<\/span> and cite <span class="citation">\(Beta, 2001\)<\/span>\.<\/div>/);
+  assert.match(text, /We follow <span class="citation">\(Alpha, 2000\)<\/span> and cite <span class="citation">\(Beta, 2001\)<\/span>\.\n<\/div>/);
   assert.match(text, /Body cites <span class="citation">\(Beta, 2001\)<\/span>\./);
   const bib = r.html.slice(r.html.indexOf('role="doc-bibliography"'));
   assert.ok(bib.indexOf("Alpha") < bib.indexOf("Beta"));

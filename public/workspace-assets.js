@@ -5,21 +5,27 @@
   "use strict";
 
   const imageTypes = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", svg: "image/svg+xml" };
+  const fontTypes = { otf: "font/otf", ttf: "font/ttf", woff: "font/woff", woff2: "font/woff2" };
 
+  // a style sheet of the document's own, next to custom.css, which is the document's text and not a file
+  const isStyleFile = (path) => /^[^/\\\x00-\x1f.][^/\\\x00-\x1f]*\.css$/i.test(path) && !/^custom\.css$/i.test(path);
+
+  // the files that a document can have: those in assets/, and its styles
   function validPath(path) {
-    return typeof path === "string" && path.startsWith("assets/") && path.split("/").every((part) =>
+    return typeof path === "string" && (isStyleFile(path) || path.startsWith("assets/")) && path.split("/").every((part) =>
       part && part !== "." && part !== ".." && part.toLowerCase() !== ".git" && !/[\\\x00-\x1f]/.test(part));
   }
 
-  function imageType(path) {
+  function typeOf(path, types) {
     const extension = path.split(".").pop().toLowerCase();
-    return Object.hasOwn(imageTypes, extension) ? imageTypes[extension] : undefined;
+    return Object.hasOwn(types, extension) ? types[extension] : undefined;
   }
+  const imageType = (path) => typeOf(path, imageTypes);
 
   const href = (path) => path.split("/").map((part) =>
     encodeURIComponent(part).replace(/[()!'*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`)).join("/");
 
-  function imageUrl(src, files) {
+  function dataUrl(src, files, types) {
     let path;
     try {
       if (/[?#]/.test(src)) return;
@@ -28,10 +34,13 @@
       return;
     }
     if (!validPath(path)) return;
-    const mime = imageType(path);
+    const mime = typeOf(path, types);
     const file = files.get(path);
     if (mime && file) return `data:${mime};base64,${file.contents}`;
   }
+  const imageUrl = (src, files) => dataUrl(src, files, imageTypes);
+  // what a style sheet can load
+  const styleUrl = (src, files) => dataUrl(src, files, { ...imageTypes, ...fontTypes });
 
   function decode(contents) {
     return Uint8Array.from(atob(contents), (char) => char.charCodeAt(0));
@@ -182,5 +191,5 @@
     return { put, get };
   }
 
-  return { validPath, imageType, href, imageUrl, decode, asset, fromTexts, create, downloadWebImages };
+  return { validPath, isStyleFile, imageType, href, imageUrl, styleUrl, decode, asset, fromTexts, create, downloadWebImages };
 });

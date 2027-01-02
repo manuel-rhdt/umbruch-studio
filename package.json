@@ -1,12 +1,27 @@
 {
   "name": "umbruch-studio",
+  "version": "0.1.0",
   "private": true,
   "license": "MIT",
-  "description": "Tests for the browser-side Markdown and style code and the WebAssembly renderer; the site itself has no build step.",
+  "description": "Markdown with TeX math, citations and CSS styles to PDF, with the umbruch layout engine: the web editor, and its command line.",
+  "bin": {
+    "umbruch-studio": "scripts/umbruch-studio.js"
+  },
+  "files": [
+    "scripts/umbruch-studio.js",
+    "public/*.js",
+    "public/csl",
+    "public/styles/*.css",
+    "public/examples"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "umbruch": "0.10.2",
   "scripts": {
     "test": "node --test \"test/*.test.js\""
   },
-  "devDependencies": {
+  "dependencies": {
     "@citation-js/core": "0.9.0",
     "@citation-js/plugin-bibtex": "0.9.0",
     "citeproc": "2.5.0",
@@ -17,7 +32,9 @@
     "markdown-it-container": "4.0.0",
     "markdown-it-deflist": "4.0.0",
     "markdown-it-footnote": "4.0.0",
-    "parse5": "8.0.1",
     "temml": "0.14.0"
+  },
+  "devDependencies": {
+    "parse5": "8.0.1"
   }
 }

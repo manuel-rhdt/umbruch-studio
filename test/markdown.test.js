@@ -150,7 +150,7 @@ test("cross-references know the kind of their target, and mark missing ones", ()
 });
 
 test("the abstract can refer to the text", () => {
-  const { abstract } = markdown.templateVariables(markdown.renderBody("---\nabstract: See @tbl-a.\n---\n::: {.table #tbl-a}\nCaption.\n:::\n"));
+  const { abstract } = markdown.pageVariables(markdown.renderBody("---\nabstract: See @tbl-a.\n---\n::: {.table #tbl-a}\nCaption.\n:::\n"));
   assert.match(abstract, /^See <a class="xref xref-tbl" href="#tbl-a">/);
 });
 
@@ -250,7 +250,7 @@ test("a link with text, or to an id without a known kind, stays an ordinary link
 });
 
 test("link-form cross-references work in the title block, in footnotes and in lists", () => {
-  const { abstract, body } = markdown.templateVariables(markdown.renderBody("---\ntitle: T\nabstract: |\n  See [](#sec-a).\n---\n\n# A {#sec-a}\n\n- item [](#sec-a)[^n]\n\n[^n]: note [](#sec-a)\n"));
+  const { abstract, body } = markdown.pageVariables(markdown.renderBody("---\ntitle: T\nabstract: |\n  See [](#sec-a).\n---\n\n# A {#sec-a}\n\n- item [](#sec-a)[^n]\n\n[^n]: note [](#sec-a)\n"));
   const html = abstract + body;
   assert.equal((html.match(/class="xref xref-sec xref-level-2"/g) ?? []).length, 3);
   assert.doesNotMatch(html, /xref-missing/);
@@ -304,7 +304,7 @@ $$ \renewcommand{\RR}{\mathbf{Q}} \RR $$ {#eq-q}
 
 [^n]: Also in a note, $\RR$.
 `);
-  const { title, abstract, body } = markdown.templateVariables(parts);
+  const { title, abstract, body } = markdown.pageVariables(parts);
   const html = title + abstract + body;
   assert.deepEqual(parts.errors, []);
   assert.equal(html.match(/ℝ/g).length, 4);
@@ -356,7 +356,7 @@ test("headings without an id get one from their text, which no other element has
 
 test("the table of contents has the sections in nested lists, without notes and links in links", () => {
   const source = "---\ntitle: T\n---\n\n# A[^n]\n\n### deep\n\n## b $x$\n\n# Proof of @sec-c {.unnumbered}\n\n# C {#sec-c}\n\n[^n]: note\n";
-  const { toc } = markdown.templateVariables(markdown.renderBody(source));
+  const { toc } = markdown.pageVariables(markdown.renderBody(source));
   assert.equal((toc.match(/<ul>/g) ?? []).length, (toc.match(/<\/ul>/g) ?? []).length);
   assert.equal((toc.match(/<li\b/g) ?? []).length, (toc.match(/<\/li>/g) ?? []).length);
   assert.deepEqual([...toc.matchAll(/<li class="([^"]*)"><div class="toc-entry" data-target="([^"]*)">/g)].map((m) => m.slice(1)),
@@ -364,7 +364,7 @@ test("the table of contents has the sections in nested lists, without notes and 
   assert.doesNotMatch(toc, /footnote|note/);
   assert.match(toc, /<a href="#b">b <math/);
   assert.match(toc, /<span>Proof of <a class="xref/);
-  assert.equal(markdown.templateVariables(markdown.renderBody("---\ntoc: true\n---\n\nText\n")).toc, undefined);
+  assert.equal(markdown.pageVariables(markdown.renderBody("---\ntoc: true\n---\n\nText\n")).toc, undefined);
 });
 
 test("an appendix is an element from its heading to the next one of the top level", () => {

@@ -1,88 +1,78 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const styles = require("../public/styles.js");
-require("../public/default-template.js");
-const TEMPLATE = globalThis.HELIUM_DEFAULT_TEMPLATE;
+const { library, styleCss, settingsOf, htmlPage } = require("./library-helpers.js");
 
 const settingsBlock = (yaml) => `/* @settings\n${yaml}\n*/\n`;
+const withoutComments = (css) => css.replace(/\/\*[\s\S]*?\*\//g, "");
 
-test("the default template parses without errors", () => {
-  const { sections, errors } = styles.parseTemplate(TEMPLATE);
-  assert.deepEqual(errors, []);
-  assert.deepEqual(
-    sections.map((s) => s.name),
-    ["Page", "Text", "Headings", "Code"],
-  );
-  const ids = sections.flatMap((s) => s.settings.map((x) => x.id));
-  assert.equal(new Set(ids).size, ids.length);
+test("every style parses, says what it is, and every variable that it uses is set in it", () => {
+  assert.deepEqual(library.styles.map(({ id }) => id), ["default", "letter", "article", "report", "book", "slides", "sheet", "blank"]);
+  for (const { id, name, description, fields } of library.styles) {
+    assert.ok(name && description && fields.includes(id === "letter" ? "subject" : "title"), id);
+    const { errors } = styles.parseSettings(styleCss(id));
+    assert.deepEqual(errors, [], id);
+    const ids = new Set(settingsOf(id).map((setting) => setting.id));
+    const css = withoutComments(styleCss(id));
+    for (const [, used] of css.matchAll(/var\(--([\w-]+)/g)) assert.ok(ids.has(used) || css.includes(`--${used}: `), `${id}: --${used}`);
+  }
 });
 
-test("every variable the default template uses is a setting", () => {
-  const { sections } = styles.parseTemplate(TEMPLATE);
-  const ids = new Set(sections.flatMap((s) => s.settings.map((x) => x.id)));
-  const css = TEMPLATE.replace(/\/\*[\s\S]*?\*\//g, "");
-  for (const [, name] of css.matchAll(/var\(--([\w-]+)/g)) assert.ok(ids.has(name) || css.includes(`--${name}: `), name);
-});
-
-test("setting types and their values", () => {
-  const template = settingsBlock(`name: S
+test("setting types and their values, with the defaults of :root", () => {
+  const style = `${settingsBlock(`name: S
 id: s
 settings:
-  - { id: n, title: N, type: variable-number, default: 5, min: 0, max: 10, format: pt }
-  - { id: sl, title: Sl, type: variable-number-slider, default: 0.5, min: 0, max: 1, step: 0.1 }
-  - { id: sel, title: Sel, type: variable-select, default: b, options: [a, b] }
-  - { id: col, title: Col, type: variable-color, default: "#AABBCC" }
-  - { id: txt, title: Txt, type: variable-text, default: 'say "hi"', quotes: true }
-  - { id: tog, title: Tog, type: class-toggle, default: true }
-  - { id: cls, title: Cls, type: class-select, default: x, allowEmpty: true, options: [{ label: X, value: x }] }
+  - { id: n, title: N, type: variable-number, min: 0, max: 10, format: pt }
+  - { id: sl, title: Sl, type: variable-number-slider, min: 0, max: 1, step: 0.1 }
+  - { id: sel, title: Sel, type: variable-select, options: [a, b] }
+  - { id: col, title: Col, type: variable-color }
+  - { id: txt, title: Txt, type: variable-text, quotes: true }
+  - { id: tog, title: Tog, type: class-toggle }
+  - { id: cls, title: Cls, type: class-select, allowEmpty: true, options: [{ label: X, value: x }] }
+  - { id: opt, title: Opt, type: variable-color, optional: true }
   - { title: Head, type: heading, level: 2 }
-  - { title: Note, description: Some text, type: info-text }`);
-  const { sections, errors } = styles.parseTemplate(template);
+  - { title: Note, description: Some text, type: info-text }`)}
+:root { --n: 5pt; --sl: 0.5; --sel: b; --col: #ABC; --txt: "say \\"hi\\""; --tog: yes; --cls: x; }`;
+  const { sections, errors } = styles.parseSettings(style);
   assert.deepEqual(errors, []);
-  assert.equal(sections[0].settings.length, 9);
-  assert.deepEqual(styles.defaults(sections), { n: 5, sl: 0.5, sel: "b", col: "#aabbcc", txt: 'say "hi"', tog: true, cls: "x" });
-
-  const { css, classes } = styles.build(template, { n: 7, tog: false, cls: "" });
-  assert.match(css, /--n: 7pt;/);
-  assert.match(css, /--sl: 0.5;/);
-  assert.match(css, /--sel: b;/);
-  assert.match(css, /--col: #aabbcc;/);
-  assert.match(css, /--txt: "say \\"hi\\"";/);
-  assert.doesNotMatch(css, /--tog|--cls/);
-  assert.deepEqual(classes, []);
-  assert.deepEqual(styles.build(template, {}).classes, ["tog", "x"]);
+  assert.equal(sections[0].settings.length, 10);
+  assert.deepEqual(Object.fromEntries(sections[0].settings.filter(({ id }) => id).map((s) => [s.id, s.default])),
+    { n: 5, sl: 0.5, sel: "b", col: "#aabbcc", txt: 'say "hi"', tog: true, cls: "x", opt: null });
+  assert.deepEqual(styles.build(style).classes, ["tog", "x"]);
+  assert.deepEqual(styles.build(style, ":root { --tog: no; --cls: none; }").classes, []);
 });
 
-test("saved values are checked against the settings", () => {
-  const { sections } = styles.parseTemplate(TEMPLATE);
-  const values = styles.resolve(sections, {
-    "margin-top": 40,
-    "margin-left": "wide",
-    "size": 999,
-    "text-color": "red",
-    "align": "diagonal",
-    "page-numbers": "page-numbers-right",
-    unknown: 1,
-  });
-  const defaults = styles.defaults(sections);
-  assert.equal(values["margin-top"], 40);
-  assert.equal(values["margin-left"], defaults["margin-left"]);
-  assert.equal(values["size"], 14, "clamped to the maximum");
-  assert.equal(values["text-color"], defaults["text-color"]);
-  assert.equal(values["align"], defaults["align"]);
-  assert.equal(values["page-numbers"], "page-numbers-right");
-  assert.equal(values.unknown, undefined);
-  assert.deepEqual(styles.resolve(sections, null), defaults);
+test("a value is checked against its setting", () => {
+  const byId = Object.fromEntries(settingsOf("default").map((setting) => [setting.id, setting]));
+  for (const [id, value, expected] of [
+    ["margin-top", 40, 40],
+    ["margin-left", "wide", undefined],
+    ["size", 999, 14], // the maximum
+    ["text-color", "red", undefined],
+    ["align", "diagonal", undefined],
+    ["page-numbers", "page-numbers-right", "page-numbers-right"],
+  ]) assert.equal(styles.check(byId[id], value), expected, id);
 });
 
 test("broken settings are reported and the rest is kept", () => {
-  const template =
-    settingsBlock("name: A\nid: a\nsettings:\n  - { id: ok, title: Ok, type: variable-color, default: '#000000' }\n  - { id: bad, type: color-gradient }\n  - { id: ok, title: Twice, type: class-toggle }") +
+  const style =
+    settingsBlock("name: A\nid: a\nsettings:\n  - { id: ok, title: Ok, type: variable-color }\n  - { id: bad, type: color-gradient }\n  - { id: ok, title: Twice, type: variable-color }") +
     settingsBlock("name: [unclosed") +
-    settingsBlock("name: B\nid: b\nsettings:\n  - { id: n, title: N, type: variable-number }");
-  const { sections, errors } = styles.parseTemplate(template);
-  assert.equal(errors.length, 4, errors.join("\n"));
+    settingsBlock("name: B\nid: b\nsettings:\n  - { id: n, title: N, type: variable-number }\n  - { id: m, title: M, type: variable-number, format: pt }") +
+    ":root { --ok: #000000; --m: 1cm; }";
+  const { sections, errors } = styles.parseSettings(style);
+  assert.equal(errors.length, 5, errors.join("\n"));
+  assert.match(errors[3], /"n": the style does not set --n in :root/);
+  assert.match(errors[4], /"m": 1cm is not one of its values/);
   assert.deepEqual(sections.map((s) => s.settings.map((x) => x.id)), [["ok"], []]);
+});
+
+test("what a style says about itself can be missing or broken", () => {
+  assert.deepEqual(styles.describe("/* @style\nname: A\nfields: [title, x]\n*/ p {}"), { name: "A", fields: ["title", "x"] });
+  assert.deepEqual(styles.describe("/* @style\nname: [A\n*/ p {}"), {});
+  assert.deepEqual(styles.describe("p {}"), {});
 });
 
 test("var() is filled in only inside @page rules", () => {
@@ -101,44 +91,36 @@ p { margin: var(--m); }
   assert.equal(styles.fillPageRules(page, { h: "var(--h)" }), "@page { font-family: var(--h); }", "a circle ends");
 });
 
-test("the default template reflects the settings", () => {
-  const { css, classes } = styles.build(TEMPLATE, {
-    "margin-top": 30,
-    "page-numbers": "page-numbers-right",
-    "font": '"TeX Gyre Heros", sans-serif',
-    "link-underline": false,
-  });
+test("the document follows the options", () => {
+  const { css, html } = htmlPage("<p>x</p>\n", "default",
+    { "margin-top": 30, "page-numbers": "page-numbers-right", font: '"TeX Gyre Heros", sans-serif', "link-underline": false }, "A & <B>");
   assert.match(css, /@page \{\n  size: A4;\n  margin: 30mm 25mm 25mm 25mm;/);
   assert.match(css, /--font: "TeX Gyre Heros", sans-serif;/);
   assert.match(css, /--heading-font: var\(--font\);/);
-  assert.deepEqual(classes, ["page-numbers-right"]);
-});
-
-test("document wraps the body, sets the classes and escapes the title", () => {
-  const html = styles.buildDocument("<p>x</p>\n", TEMPLATE, {}, "A & <B>");
+  assert.doesNotMatch(css, /@settings|@style|@import/);
   assert.match(html, /^<!DOCTYPE html>/);
   assert.match(html, /<title>A &amp; &lt;B&gt;<\/title>/);
-  assert.match(html, /<body class="page-numbers-center link-underline">\n<p>x<\/p>\n<\/body>/);
+  assert.match(html, /<body class="page-numbers-right">\n<p>x<\/p>\n<\/body>/);
+  assert.match(htmlPage("", "default").html, /<body class="page-numbers-center link-underline">/);
 });
 
-test("linked HTML uses the same resolved stylesheet and body classes as the PDF input", () => {
+test("linked HTML uses the same style sheet and body classes as the PDF input", () => {
   const body = '<p>Text<span class="footnote">A note</span></p>\n';
   const values = { "page-numbers": "page-numbers-none", "margin-top": 30 };
-  const file = 'Chapter & notes-document.css';
-  const linked = styles.documentParts(body, TEMPLATE, values, "Chapter", "en", file);
-  const inline = styles.buildDocument(body, TEMPLATE, values, "Chapter", "en");
+  const linked = htmlPage(body, "default", values, "Chapter", "en", "Chapter & notes-document.css");
+  const inline = htmlPage(body, "default", values, "Chapter");
   assert.match(linked.html, /<link rel="stylesheet" href="Chapter &amp; notes-document\.css">/);
   assert.doesNotMatch(linked.html, /<style>/);
   assert.match(linked.html, /<body class="page-numbers-none link-underline">/);
   assert.match(linked.css, /float: footnote/);
   assert.match(linked.css, /margin: 30mm 25mm 25mm 25mm/);
-  assert.equal(inline.match(/<style>\n([\s\S]*?)<\/style>/)[1], linked.css);
+  assert.equal(inline.html.match(/<style>\n([\s\S]*?)<\/style>/)[1], linked.css);
 });
 
 test("exported HTML code blocks carry token markup and the linked stylesheet supplies their colors", () => {
   const markdown = require("../public/markdown.js");
   const source = '```js\nconst title = "Example"; // comment\n```';
-  const { html, css } = styles.documentParts(markdown.render(source), TEMPLATE, {}, "Example", "en", "document.css");
+  const { html, css } = htmlPage(markdown.render(source), "default", {}, "Example", "en", "document.css");
   assert.match(html, /<link rel="stylesheet" href="document\.css">/);
   assert.match(html, /<div class="codeblock language-js">/);
   assert.match(html, /<span class="syntax-keyword">const<\/span>/);
@@ -149,92 +131,26 @@ test("exported HTML code blocks carry token markup and the linked stylesheet sup
   assert.match(css, /\.syntax-comment[^\n]*color: #[0-9a-f]{6}/);
 });
 
-test("every font option of the default template ends with a generic family", () => {
-  const { sections } = styles.parseTemplate(TEMPLATE);
-  const fonts = sections.flatMap((s) => s.settings).filter((x) => /font/.test(x.id));
-  for (const setting of fonts) {
+test("every font option of the default style ends with a generic family", () => {
+  for (const setting of settingsOf("default").filter((x) => /font/.test(x.id))) {
     for (const { value } of setting.options) {
       if (value.startsWith("var(") || value === "inherit") continue;
-      assert.match(value, /, (serif|sans-serif|monospace)$/, value);
+      assert.match(value, /, (serif|sans-serif|monospace|math)$/, value);
     }
   }
 });
 
-test("every template parses, and every variable it uses is one of its settings or set in it", () => {
-  for (const file of ["letter", "article", "report", "book", "slides", "sheet", "blank"]) require(`../public/templates/${file}.js`);
-  const templates = globalThis.HELIUM_TEMPLATES;
-  assert.deepEqual(templates.map((t) => t.id), ["default", "letter", "article", "report", "book", "slides", "sheet", "blank"]);
-  for (const template of templates) {
-    const { sections, errors } = styles.parseTemplate(template.css);
-    assert.deepEqual(errors, [], template.id);
-    const ids = new Set(sections.flatMap((s) => s.settings.map((x) => x.id)));
-    const css = template.css.replace(/\/\*[\s\S]*?\*\//g, "");
-    for (const [, name] of css.matchAll(/var\(--([\w-]+)/g)) assert.ok(ids.has(name) || css.includes(`--${name}: `), `${template.id}: --${name}`);
-  }
-});
-
-const group = (extra, settings = "") =>
-  settingsBlock(`name: G\nid: g\nuse: text-style\n${extra}${settings ? `\nsettings:\n${settings}` : ""}`);
-
-test("a style group expands to the settings of its prefix, with the defaults of the block", () => {
-  const { sections, errors } = styles.parseTemplate(group("selector: blockquote\nprefix: q\nonly: [font, size, color]\ndefaults: { size: 12 }"));
-  assert.deepEqual(errors, []);
-  assert.deepEqual(sections[0].settings.map((x) => x.id), ["q-font", "q-size", "q-color"]);
-  const [font, size, color] = sections[0].settings;
-  assert.equal(font.default, "inherit");
-  assert.ok(font.options.some((o) => o.group === "Google Fonts"));
-  assert.equal(size.default, 12);
-  assert.equal(color.default, null);
-  assert.equal(styles.check(color, null), null);
-  assert.equal(styles.check({ ...size, optional: false }, null), undefined);
-});
-
-test("a style group writes a rule with the settings that have a value, and nothing for the rest", () => {
-  const template = group("selector: p.x\ndefaults: { size: 11, weight: bold }", "  - { id: own, title: Own, type: variable-text }");
-  assert.equal(styles.build(template, {}).css.match(/p\.x \{[^}]*\}/)[0], "p.x {\n  font-size: 11pt;\n  font-weight: bold;\n}");
-  const css = styles.build(template, { "g-size": null, "g-weight": "inherit", "g-color": "#ff0000", "g-word-spacing": 0.25, "g-hyphens": "auto" }).css;
-  assert.match(css, /p\.x \{\n  color: #ff0000;\n  word-spacing: 0.25em;\n  hyphens: auto;\n\}/);
-  assert.ok(!/--g-size|--g-weight/.test(css));
-  assert.equal(styles.build(group("selector: p.x"), {}).css.includes("p.x"), false, "no rule without a value");
-});
-
-test("a style group reports what is wrong with it", () => {
-  for (const [extra, message] of [
-    ["", /needs a selector/],
-    ["selector: 'a { color: red'", /not a selector/],
-    ["selector: p\nonly: [fontt]", /no setting "fontt"/],
-  ]) {
-    const { errors } = styles.parseTemplate(group(extra));
-    assert.equal(errors.length, 1, extra);
-    assert.match(errors[0], message);
-  }
-  assert.match(styles.parseTemplate(settingsBlock("name: X\nid: x\nuse: nope\nselector: p")).errors[0], /unknown group "nope"/);
-});
-
-test("a style group can size in em, which follows the size of its parent", () => {
-  const { sections, errors } = styles.parseTemplate(group("selector: .n\nonly: [size, space-before, indent]\nunits: { size: em, space-before: em }\ndefaults: { size: 0.9, space-before: 0.5 }"));
-  assert.deepEqual(errors, []);
-  const [size, before, indent] = sections[0].settings;
-  assert.deepEqual([size.format, size.min, size.max, size.default], ["em", 0.3, 5, 0.9]);
-  assert.equal(before.format, "em");
-  assert.equal(indent.format, "em", "keys without a choice keep their unit");
-  assert.match(styles.build(group("selector: .n\nonly: [size]\nunits: { size: em }\ndefaults: { size: 0.9 }"), {}).css, /\.n \{\n  font-size: 0.9em;\n\}/);
-  assert.equal(styles.parseTemplate(group("selector: .n\nonly: [size]")).sections[0].settings[0].format, "pt");
-  assert.match(styles.parseTemplate(group("selector: .n\nunits: { size: cm }")).errors[0], /pt or em, not cm/);
-  assert.match(styles.parseTemplate(group("selector: .n\nunits: { color: em }")).errors[0], /no choice of unit/);
-});
-
-test("options for the same thing have the same id in every template, so that they stay when it changes", () => {
-  const settings = Object.fromEntries(globalThis.HELIUM_TEMPLATES.map(({ id, css }) =>
-    [id, Object.fromEntries(styles.parseTemplate(css).sections.flatMap((s) => s.settings).map((x) => [x.id, x]))]));
+test("options for the same thing have the same id in every style, so that they stay when it changes", () => {
+  const settings = Object.fromEntries(library.styles.map(({ id }) => [id, Object.fromEntries(settingsOf(id).map((x) => [x.id, x]))]));
   const page = ["page-size", "margin-top", "margin-bottom", "margin-left", "margin-right", "page-numbers", "hyphenate", "indent", "numbered"];
-  const text = ["font", "size", "line-height", "align", "paragraph-spacing", "text-color", "link-color"];
+  const text = ["font", "heading-font", "math-font", "code-font", "code-size", "code-background", "heading-color", "section-size", "subsection-size", "size", "line-height", "align", "paragraph-spacing", "text-color", "link-color"];
   for (const [id, own] of Object.entries(settings)) {
     const without = { letter: page, slides: page.filter((name) => !["page-numbers", "numbered"].includes(name)), sheet: ["indent", "numbered"], book: ["page-numbers"],
       blank: ["page-numbers", "hyphenate", "indent", "numbered", "align", "paragraph-spacing"] }[id] ?? [];
     for (const name of [...page, ...text].filter((option) => !without.includes(option))) assert.ok(own[name], `${id}: ${name}`);
-    assert.ok(Object.keys(own).length <= 25, `${id} has ${Object.keys(own).length} options`);
+    assert.ok(Object.keys(own).length <= 30, `${id} has ${Object.keys(own).length} options`);
   }
+  for (const id of ["default", "article", "report"]) for (const name of ["title-size", "running-header", "contents"]) assert.ok(settings[id][name], `${id}: ${name}`);
   for (const own of Object.values(settings)) {
     for (const [name, setting] of Object.entries(own)) {
       for (const other of Object.values(settings).filter((o) => o[name])) {
@@ -245,14 +161,24 @@ test("options for the same thing have the same id in every template, so that the
   }
 });
 
-test("every template has a description and an up-to-date picture", () => {
-  const { sources, dir } = require("../scripts/template-previews.js");
-  const fs = require("node:fs");
-  const path = require("node:path");
-  for (const { id, description, exampleCss } of globalThis.HELIUM_TEMPLATES) {
-    assert.ok(description, id);
+test("every style has an up-to-date picture, and an example that chooses it", () => {
+  const { sources, dir } = require("../scripts/style-previews.js");
+  for (const { id, file } of library.styles) {
     assert.ok(fs.existsSync(path.join(dir, `${id}.png`)), id);
-    assert.equal(fs.existsSync(path.join(dir, `${id}-example.png`)), Boolean(exampleCss), id);
+    const { customCss } = library.examples[id];
+    assert.ok(customCss.startsWith(`@import "${file}";\n`), id);
+    assert.equal(fs.existsSync(path.join(dir, `${id}-example.png`)), customCss.trim() !== `@import "${file}";`, id);
   }
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, "sources.json"), "utf8")), sources(), "run node scripts/template-previews.js");
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, "sources.json"), "utf8")), sources(), "run node scripts/style-previews.js");
+});
+
+test("the list of the library names every file of the styles and the examples", () => {
+  const { STYLE_FILES } = require("../public/style-library.js");
+  const pub = path.join(__dirname, "../public");
+  assert.deepEqual(fs.readdirSync(path.join(pub, "styles")).filter((name) => name.endsWith(".css")).sort(), STYLE_FILES.toSorted());
+  for (const [id, { assets }] of Object.entries(library.examples)) {
+    const files = fs.readdirSync(path.join(pub, "examples", id), { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile())
+      .map((entry) => path.relative(path.join(pub, "examples", id), path.join(entry.parentPath ?? entry.path, entry.name)));
+    assert.deepEqual(files.sort(), ["custom.css", "main.md", ...Object.keys(assets)].sort(), id);
+  }
 });

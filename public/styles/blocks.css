@@ -1,0 +1,332 @@
+/* What all styles have in common: the fonts, the title block, numbered environments, figures, equations, notes, references,
+   footnotes, and what keeps any content on the page (test/stress.test.js tries it with every style). Every style
+   imports this file. All selectors are in :where(), so they have no specificity: a style, or the custom CSS of a
+   document, changes any of it with an ordinary rule. (Those that start with `html` are for an element in a block, such
+   as the table in `.table`: they come before a rule for all tables, and after one for a class.)
+
+   Numbered environments share one counter, `theorem`, as in many papers; figures, tables, equations and the sections
+   (h2, h3, h4 in <main>) have their own. A cross-reference @kind-name shows the word of its kind and the number of its
+   target, using target-counter(). */
+
+/* @settings
+name: Fonts
+id: fonts
+settings:
+  - id: font
+    title: Text
+    type: variable-select
+    fonts: true
+    options:
+      - { label: TeX Gyre Termes (serif), value: '"TeX Gyre Termes", serif' }
+      - { label: TeX Gyre Heros (sans), value: '"TeX Gyre Heros", sans-serif' }
+      - { label: TeX Gyre Cursor (mono), value: '"TeX Gyre Cursor", monospace' }
+  - id: heading-font
+    title: Headings
+    type: variable-select
+    fonts: true
+    options:
+      - { label: Same as the text, value: var(--font) }
+      - { label: TeX Gyre Termes (serif), value: '"TeX Gyre Termes", serif' }
+      - { label: TeX Gyre Heros (sans), value: '"TeX Gyre Heros", sans-serif' }
+      - { label: TeX Gyre Cursor (mono), value: '"TeX Gyre Cursor", monospace' }
+  - id: math-font
+    title: Math
+    type: variable-select
+    fonts: math
+    options:
+      - { label: STIX Two Math, value: '"STIX Two Math", math' }
+      - { label: Latin Modern Math, value: '"Latin Modern Math", math' }
+  - id: code-font
+    title: Code
+    type: variable-select
+    fonts: monospace
+    options:
+      - { label: TeX Gyre Cursor, value: '"TeX Gyre Cursor", monospace' }
+*/
+
+/* @settings
+name: Headings
+id: headings
+settings:
+  - id: heading-color
+    title: Color
+    type: variable-color
+    optional: true
+  - id: section-size
+    title: Section size
+    description: Relative to the text. In a book these are the chapters, and in a talk the titles of the slides.
+    type: variable-number
+    min: 0.8
+    max: 3
+    step: 0.05
+  - id: subsection-size
+    title: Subsection size
+    description: Relative to the text.
+    type: variable-number
+    min: 0.8
+    max: 3
+    step: 0.05
+*/
+
+/* @settings
+name: Code
+id: code
+settings:
+  - id: code-size
+    title: Size
+    description: Relative to the text around it. Blocks of code are a little smaller than code in a line.
+    type: variable-number
+    min: 0.5
+    max: 1.5
+    step: 0.02
+    format: em
+  - id: code-background
+    title: Block background
+    type: variable-color
+    optional: true
+*/
+
+/* These are options of every style. A style that wants other values to begin with sets them in its own :root. Without a
+   --heading-color the headings have the colour that the style gives them. */
+:root {
+  --font: "TeX Gyre Termes", serif;
+  --heading-font: var(--font);
+  --math-font: "STIX Two Math", math;
+  --code-font: "TeX Gyre Cursor", monospace;
+  --title-size: 2;
+  --section-size: 1.5;
+  --subsection-size: 1.17;
+  --code-size: 0.9em;
+}
+:where(body) { font-family: var(--font); }
+:where(h1, h2, h3, h4, h5, h6) { font-family: var(--heading-font); color: var(--heading-color, inherit); }
+:where(h1) { font-size: calc(1em * var(--title-size)); }
+:where(h2) { font-size: calc(1em * var(--section-size)); }
+:where(h3) { font-size: calc(1em * var(--subsection-size)); }
+:where(math) { font-family: var(--math-font); }
+/* (code says what was typed: no arrow for -> and no ≠ for != in the fonts that have such ligatures) */
+:where(code, pre, kbd, samp, .codeblock) { font-family: var(--code-font); font-variant-ligatures: none; }
+:where(code) { font-size: var(--code-size); }
+:where(.codeblock) { font-size: calc(var(--code-size) * 0.94); background-color: var(--code-background, transparent); }
+
+/* what a running header can show: @page { @top-right { content: string(title); } } */
+:where(header .title) { string-set: title content(text); }
+:where(main h2) { string-set: section content(before) " " content(text); }
+
+/* The fields of the front matter that not every kind of document has, and the table of contents, are on the page only
+   if the style shows them: header .due { display: block; }. A field that the Studio does not know, such as
+   `version: 2`, is there as well, as `.field-version`. */
+:where(.letterhead, .address, .course, .due, .subject, .toc, .field) { display: none; }
+:where(header:not(:has(> :not(.field)))) { display: none; }
+
+/* the words, in the language of the document (`lang`) */
+:where(html) { --word-theorem: "Theorem"; --word-lemma: "Lemma"; --word-corollary: "Corollary"; --word-proposition: "Proposition"; --word-conjecture: "Conjecture"; --word-definition: "Definition"; --word-example: "Example"; --word-exercise: "Exercise"; --word-remark: "Remark"; --word-proof: "Proof"; --word-figure: "Figure"; --word-table: "Table"; --word-section: "Section"; --word-abstract: "Abstract"; --word-summary: "Summary"; --word-note: "Note"; --word-tip: "Tip"; --word-warning: "Warning"; --word-important: "Important"; --word-solution: "Solution"; --word-due: "Due"; --word-points: "points"; --word-point: "point"; --word-chapter: "Chapter"; --word-contents: "Contents"; --word-appendix: "Appendix"; }
+:where(html:lang(de)) { --word-theorem: "Satz"; --word-lemma: "Lemma"; --word-corollary: "Korollar"; --word-proposition: "Proposition"; --word-conjecture: "Vermutung"; --word-definition: "Definition"; --word-example: "Beispiel"; --word-exercise: "Aufgabe"; --word-remark: "Bemerkung"; --word-proof: "Beweis"; --word-figure: "Abbildung"; --word-table: "Tabelle"; --word-section: "Abschnitt"; --word-abstract: "Zusammenfassung"; --word-summary: "Zusammenfassung"; --word-note: "Hinweis"; --word-tip: "Tipp"; --word-warning: "Warnung"; --word-important: "Wichtig"; --word-solution: "Lösung"; --word-due: "Abgabe"; --word-points: "Punkte"; --word-point: "Punkt"; --word-chapter: "Kapitel"; --word-contents: "Inhalt"; --word-appendix: "Anhang"; }
+:where(html:lang(fr)) { --word-theorem: "Théorème"; --word-lemma: "Lemme"; --word-corollary: "Corollaire"; --word-proposition: "Proposition"; --word-conjecture: "Conjecture"; --word-definition: "Définition"; --word-example: "Exemple"; --word-exercise: "Exercice"; --word-remark: "Remarque"; --word-proof: "Démonstration"; --word-figure: "Figure"; --word-table: "Tableau"; --word-section: "Section"; --word-abstract: "Résumé"; --word-summary: "Résumé"; --word-note: "Note"; --word-tip: "Astuce"; --word-warning: "Attention"; --word-important: "Important"; --word-solution: "Solution"; --word-due: "Échéance"; --word-points: "points"; --word-point: "point"; --word-chapter: "Chapitre"; --word-contents: "Sommaire"; --word-appendix: "Annexe"; }
+:where(html:lang(es)) { --word-theorem: "Teorema"; --word-lemma: "Lema"; --word-corollary: "Corolario"; --word-proposition: "Proposición"; --word-conjecture: "Conjetura"; --word-definition: "Definición"; --word-example: "Ejemplo"; --word-exercise: "Ejercicio"; --word-remark: "Observación"; --word-proof: "Demostración"; --word-figure: "Figura"; --word-table: "Tabla"; --word-section: "Sección"; --word-abstract: "Resumen"; --word-summary: "Resumen"; --word-note: "Nota"; --word-tip: "Consejo"; --word-warning: "Advertencia"; --word-important: "Importante"; --word-solution: "Solución"; --word-due: "Entrega"; --word-points: "puntos"; --word-point: "punto"; --word-chapter: "Capítulo"; --word-contents: "Índice"; --word-appendix: "Apéndice"; }
+:where(html:lang(it)) { --word-theorem: "Teorema"; --word-lemma: "Lemma"; --word-corollary: "Corollario"; --word-proposition: "Proposizione"; --word-conjecture: "Congettura"; --word-definition: "Definizione"; --word-example: "Esempio"; --word-exercise: "Esercizio"; --word-remark: "Osservazione"; --word-proof: "Dimostrazione"; --word-figure: "Figura"; --word-table: "Tabella"; --word-section: "Sezione"; --word-abstract: "Sommario"; --word-summary: "Sommario"; --word-note: "Nota"; --word-tip: "Suggerimento"; --word-warning: "Attenzione"; --word-important: "Importante"; --word-solution: "Soluzione"; --word-due: "Consegna"; --word-points: "punti"; --word-point: "punto"; --word-chapter: "Capitolo"; --word-contents: "Indice"; --word-appendix: "Appendice"; }
+:where(html:lang(nl)) { --word-theorem: "Stelling"; --word-lemma: "Lemma"; --word-corollary: "Gevolg"; --word-proposition: "Propositie"; --word-conjecture: "Vermoeden"; --word-definition: "Definitie"; --word-example: "Voorbeeld"; --word-exercise: "Opgave"; --word-remark: "Opmerking"; --word-proof: "Bewijs"; --word-figure: "Figuur"; --word-table: "Tabel"; --word-section: "Paragraaf"; --word-abstract: "Samenvatting"; --word-summary: "Samenvatting"; --word-note: "Noot"; --word-tip: "Tip"; --word-warning: "Waarschuwing"; --word-important: "Belangrijk"; --word-solution: "Oplossing"; --word-due: "Inleveren"; --word-points: "punten"; --word-point: "punt"; --word-chapter: "Hoofdstuk"; --word-contents: "Inhoud"; --word-appendix: "Bijlage"; }
+:where(html:lang(pt)) { --word-theorem: "Teorema"; --word-lemma: "Lema"; --word-corollary: "Corolário"; --word-proposition: "Proposição"; --word-conjecture: "Conjectura"; --word-definition: "Definição"; --word-example: "Exemplo"; --word-exercise: "Exercício"; --word-remark: "Observação"; --word-proof: "Demonstração"; --word-figure: "Figura"; --word-table: "Tabela"; --word-section: "Seção"; --word-abstract: "Resumo"; --word-summary: "Resumo"; --word-note: "Nota"; --word-tip: "Dica"; --word-warning: "Aviso"; --word-important: "Importante"; --word-solution: "Solução"; --word-due: "Entrega"; --word-points: "pontos"; --word-point: "ponto"; --word-chapter: "Capítulo"; --word-contents: "Índice"; --word-appendix: "Apêndice"; }
+
+:where(body) { counter-reset: section subsection subsubsection theorem figure table equation exercise appendix; }
+/* counter-set and not counter-reset, which would make a new counter inside the one of the body: the h3 before
+   the next h2 would go on with that one, and the numbers would be 1.1, 2.2, 3.3 */
+:where(main h2:not(.unnumbered)) { counter-increment: section; counter-set: subsection 0 subsubsection 0; }
+:where(main h2.appendix:not(.unnumbered)) { counter-increment: appendix; }
+:where(main h3:not(.unnumbered)) { counter-increment: subsection; counter-set: subsubsection 0; }
+:where(main h4:not(.unnumbered)) { counter-increment: subsubsection; }
+/* the number of the section that something is in, of the target of a reference, and of an entry of the table of
+   contents: an appendix has a letter */
+:where(body) {
+  --section: counter(section);
+  --target-section: target-counter(attr(href), section);
+  --entry-section: target-counter(attr(data-target), section);
+  --section-word: var(--word-section);
+}
+:where(section.appendix) { --section: counter(appendix, upper-alpha); }
+:where(a.xref-appendix) { --target-section: target-counter(attr(href), appendix, upper-alpha); --section-word: var(--word-appendix); }
+:where(.toc .appendix) { --entry-section: target-counter(attr(data-target), appendix, upper-alpha); }
+/* with the option `chapter-numbers` figures, tables, equations and theorems count within their chapter: Figure 2.1 */
+:where(body) { --chapter: ""; --target-chapter: ""; }
+:where(body.chapter-numbers), :where(body.chapter-numbers section.appendix) { --chapter: var(--section) "."; }
+:where(body.chapter-numbers), :where(body.chapter-numbers a.xref-appendix) { --target-chapter: var(--target-section) "."; }
+:where(body.chapter-numbers main h2:not(.unnumbered)) {
+  counter-set: subsection 0 subsubsection 0 theorem 0 figure 0 table 0 equation 0;
+}
+
+/* Page breaks: a heading stays with its text. A table or a code block of up to seven rows or lines stays whole, and of
+   a longer one at least four are on each page, so that there is never a large gap (`break-inside: avoid` leaves one). */
+:where(h1, h2, h3, h4, h5, h6) { break-after: avoid; }
+:where(tr, .codeblock > div) { break-inside: avoid; }
+:where(thead tr, tr:nth-child(-n+3), .codeblock > div:nth-child(-n+3)) { break-after: avoid; }
+:where(tr:nth-last-child(-n+3), .codeblock > div:nth-last-child(-n+3)) { break-before: avoid; }
+
+/* Widths and heights: an image fits the page with its caption; a word that is longer than the line is broken. In a table
+   only the cells with a very long word break it (see longWords in markdown.js), or the numbers beside it would break too. */
+:where(img, svg) { max-width: 100%; max-height: 80vh; object-fit: contain; }
+:where(body) { overflow-wrap: break-word; }
+:where(.long-word) { overflow-wrap: anywhere; }
+
+/* Fenced divs start with an empty span.head, which carries the run-in label. */
+:where(.head) { font-weight: bold; font-style: normal; }
+:where(.head-only) { margin-bottom: 0.2em; }
+/* a paragraph for nothing but the label, which only these have: a class of one's own starts with its content */
+:where(div:not(.theorem, .lemma, .corollary, .proposition, .conjecture, .definition, .example, .exercise, .remark, .proof, .solution, .table, .note, .tip, .warning, .important)) > .head-only { display: none; }
+:where(.theorem, .lemma, .corollary, .proposition, .conjecture, .definition, .example, .exercise, .remark, .proof, .solution) {
+  margin: 0.8em 0;
+}
+:where(.theorem) { counter-increment: theorem; }
+:where(.theorem) > :first-child > .head::before { content: var(--word-theorem) " " var(--chapter) counter(theorem) ". "; }
+:where(.theorem) > :first-child > .head[title]::before { content: var(--word-theorem) " " var(--chapter) counter(theorem) " (" attr(title) "). "; }
+html :where(.theorem) p, html :where(.theorem) li{ font-style: italic; }
+:where(.lemma) { counter-increment: theorem; }
+:where(.lemma) > :first-child > .head::before { content: var(--word-lemma) " " var(--chapter) counter(theorem) ". "; }
+:where(.lemma) > :first-child > .head[title]::before { content: var(--word-lemma) " " var(--chapter) counter(theorem) " (" attr(title) "). "; }
+html :where(.lemma) p, html :where(.lemma) li{ font-style: italic; }
+:where(.corollary) { counter-increment: theorem; }
+:where(.corollary) > :first-child > .head::before { content: var(--word-corollary) " " var(--chapter) counter(theorem) ". "; }
+:where(.corollary) > :first-child > .head[title]::before { content: var(--word-corollary) " " var(--chapter) counter(theorem) " (" attr(title) "). "; }
+html :where(.corollary) p, html :where(.corollary) li{ font-style: italic; }
+:where(.proposition) { counter-increment: theorem; }
+:where(.proposition) > :first-child > .head::before { content: var(--word-proposition) " " var(--chapter) counter(theorem) ". "; }
+:where(.proposition) > :first-child > .head[title]::before { content: var(--word-proposition) " " var(--chapter) counter(theorem) " (" attr(title) "). "; }
+html :where(.proposition) p, html :where(.proposition) li{ font-style: italic; }
+:where(.conjecture) { counter-increment: theorem; }
+:where(.conjecture) > :first-child > .head::before { content: var(--word-conjecture) " " var(--chapter) counter(theorem) ". "; }
+:where(.conjecture) > :first-child > .head[title]::before { content: var(--word-conjecture) " " var(--chapter) counter(theorem) " (" attr(title) "). "; }
+html :where(.conjecture) p, html :where(.conjecture) li{ font-style: italic; }
+:where(.definition) { counter-increment: theorem; }
+:where(.definition) > :first-child > .head::before { content: var(--word-definition) " " var(--chapter) counter(theorem) ". "; }
+:where(.definition) > :first-child > .head[title]::before { content: var(--word-definition) " " var(--chapter) counter(theorem) " (" attr(title) "). "; }
+:where(.example) { counter-increment: theorem; }
+:where(.example) > :first-child > .head::before { content: var(--word-example) " " var(--chapter) counter(theorem) ". "; }
+:where(.example) > :first-child > .head[title]::before { content: var(--word-example) " " var(--chapter) counter(theorem) " (" attr(title) "). "; }
+:where(.exercise) { counter-increment: theorem; }
+:where(.exercise) > :first-child > .head::before { content: var(--word-exercise) " " var(--chapter) counter(theorem) ". "; }
+:where(.exercise) > :first-child > .head[title]::before { content: var(--word-exercise) " " var(--chapter) counter(theorem) " (" attr(title) "). "; }
+:where(.remark) > :first-child > .head::before { content: var(--word-remark) ". "; }
+:where(.remark) > :first-child > .head[title]::before { content: var(--word-remark) " (" attr(title) "). "; }
+
+:where(.proof) > :first-child > .head::before { content: var(--word-proof) ". "; }
+:where(.proof) > :first-child > .head[title]::before { content: var(--word-proof) " (" attr(title) "). "; }
+:where(.proof) > :first-child > .head { font-weight: normal; font-style: italic; }
+/* ::: solution, after its exercise */
+:where(.solution) > :first-child > .head::before { content: var(--word-solution) ". "; }
+:where(.solution) > :first-child > .head[title]::before { content: var(--word-solution) " (" attr(title) "). "; }
+:where(.proof) > p:last-child::after { content: "\A0\A0\A0\220E"; }
+
+/* ![The caption](image.png){#fig-name} in a paragraph of its own, or ::: {.figure #fig-name}: the content, then the
+   caption as the last paragraph.
+   ::: {.table #tbl-name}: the caption as the first paragraph, then the table. */
+:where(.figure) { counter-increment: figure; margin: 1em 0; text-align: center; break-inside: avoid; }
+html :where(.figure) > p{ text-align: center; }
+html :where(.figure) > figcaption{ font-size: 0.9em; margin-top: 0.4em; }
+:where(.figure) > figcaption::before { content: var(--word-figure) " " var(--chapter) counter(figure) ". "; font-weight: bold; }
+:where(.table) { counter-increment: table; margin: 1em 0; }
+:where(.table) > p:first-child { font-size: 0.9em; text-align: center; margin-bottom: 0.4em; break-after: avoid; }
+:where(.table) > p:first-child::before { content: var(--word-table) " " var(--chapter) counter(table) ". "; font-weight: bold; }
+html :where(.table) table{ margin-left: auto; margin-right: auto; }
+
+/* $$ ... $$ {#eq-name}: the number at the right margin */
+:where(.equation) {
+  counter-increment: equation;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  margin: 0.6em 0;
+}
+:where(.equation)::before { content: ""; }
+:where(.equation)::after { content: "(" var(--chapter) counter(equation) ")"; justify-self: end; }
+
+/* ::: note, ::: tip, ::: warning, ::: important */
+:where(.note, .tip, .warning, .important) {
+  margin: 1em 0;
+  padding: 0.5em 0.8em;
+  border-left: 2.5pt solid #8a96a8;
+  background-color: #f3f5f8;
+  break-inside: avoid;
+}
+:where(.note, .tip, .warning, .important) > :last-child { margin-bottom: 0; }
+:where(.note) > :first-child > .head::before { content: var(--word-note) ". "; }
+:where(.tip) > :first-child > .head::before { content: var(--word-tip) ". "; }
+:where(.warning) > :first-child > .head::before { content: var(--word-warning) ". "; }
+:where(.important) > :first-child > .head::before { content: var(--word-important) ". "; }
+:where(.note, .tip, .warning, .important) > :first-child > .head[title]::before { content: attr(title) ". "; }
+:where(.tip) { border-left-color: #3f8f5a; background-color: #f0f7f2; }
+:where(.warning) { border-left-color: #c47f17; background-color: #fcf5ea; }
+:where(.important) { border-left-color: #b83a33; background-color: #fbeeed; }
+
+/* @kind-name: the word and the number; ?? if there is no such id */
+:where(a.xref) { color: inherit; text-decoration: none; }
+:where(a.xref) .xref-id { display: none; }
+:where(a.xref-thm)::after { content: var(--word-theorem) " " var(--target-chapter) target-counter(attr(href), theorem); }
+:where(a.xref-lem)::after { content: var(--word-lemma) " " var(--target-chapter) target-counter(attr(href), theorem); }
+:where(a.xref-cor)::after { content: var(--word-corollary) " " var(--target-chapter) target-counter(attr(href), theorem); }
+:where(a.xref-prp)::after { content: var(--word-proposition) " " var(--target-chapter) target-counter(attr(href), theorem); }
+:where(a.xref-cnj)::after { content: var(--word-conjecture) " " var(--target-chapter) target-counter(attr(href), theorem); }
+:where(a.xref-def)::after { content: var(--word-definition) " " var(--target-chapter) target-counter(attr(href), theorem); }
+:where(a.xref-exm)::after { content: var(--word-example) " " var(--target-chapter) target-counter(attr(href), theorem); }
+:where(a.xref-exr)::after { content: var(--word-exercise) " " var(--target-chapter) target-counter(attr(href), theorem); }
+:where(a.xref-fig)::after { content: var(--word-figure) " " var(--target-chapter) target-counter(attr(href), figure); }
+:where(a.xref-tbl)::after { content: var(--word-table) " " var(--target-chapter) target-counter(attr(href), table); }
+:where(a.xref-eq)::after { content: "(" var(--target-chapter) target-counter(attr(href), equation) ")"; }
+/* a section is referred to by its number if the page shows one (the option `numbered`; h2 to h4 without
+   the class unnumbered), else by its title */
+:where(a.xref-sec)::after { content: var(--section-word) " " var(--target-section); }
+:where(a.xref-sec[class*="xref-level-"])::after {
+  content: var(--section-word) " " open-quote target-text(attr(href)) close-quote;
+}
+:where(body.numbered a.xref-sec.xref-level-2:not(.xref-unnumbered))::after { content: var(--section-word) " " var(--target-section); }
+:where(body.numbered a.xref-sec.xref-level-3:not(.xref-unnumbered))::after {
+  content: var(--section-word) " " var(--target-section) "." target-counter(attr(href), subsection);
+}
+:where(body.numbered a.xref-sec.xref-level-4:not(.xref-unnumbered))::after {
+  content: var(--section-word) " " var(--target-section) "." target-counter(attr(href), subsection) "."
+    target-counter(attr(href), subsubsection);
+}
+:where(a.xref-missing)::after { content: "??"; font-weight: bold; }
+
+/* :::: columns, with a ::: column for each */
+:where(.columns) { display: flex; gap: 1.5em; }
+:where(.column) { flex: 1; }
+
+/* the table of contents, for a style with the option --contents */
+:where(body.contents .toc) { display: block; }
+:where(.toc-2) > .toc-entry { font-weight: bold; }
+:where(.toc-3) { margin-left: 1.6em; }
+:where(.toc-4) { display: none; }
+html :where(.toc) ul{ margin: 0; padding: 0; list-style: none; }
+:where(.toc-title)::before { content: var(--word-contents); }
+:where(.toc-entry) { text-align: left; }
+html :where(.toc-entry) a{ color: inherit; text-decoration: none; }
+:where(.toc-entry)::before { display: inline-block; }
+:where(.toc-entry)::after { content: leader(". ") " " target-counter(attr(data-target), page); }
+:where(body.numbered .toc-2:not(.unnumbered)) > .toc-entry::before {
+  content: var(--entry-section); min-width: 1.6em;
+}
+:where(body.numbered .toc-3:not(.unnumbered)) > .toc-entry::before {
+  content: var(--entry-section) "." target-counter(attr(data-target), subsection); min-width: 2.4em;
+}
+:where(body.numbered .toc-4:not(.unnumbered)) > .toc-entry::before {
+  content: var(--entry-section) "." target-counter(attr(data-target), subsection) "."
+    target-counter(attr(data-target), subsubsection);
+  min-width: 3.2em;
+}
+
+/* definition lists */
+:where(dt) { font-weight: bold; margin-top: 0.4em; }
+:where(dd) { margin: 0 0 0.4em 1.5em; }
+
+/* the span classes of Pandoc: [text]{.smallcaps}, {.underline}, {.mark} */
+:where(.smallcaps) { font-variant-caps: small-caps; }
+:where(.underline) { text-decoration: underline; }
+:where(.mark) { background-color: #fff1a8; }
+
+/* the title block (<header>) */
+:where(header .authors) { margin: 0.4em 0; }
+:where(header .author) { display: inline-block; margin: 0 0.8em; }
+:where(header .author .affiliation, header .author .email) { display: block; font-size: 0.85em; }
+:where(header .abstract) { margin: 1em 0; }
+/* the label runs into the first line, whether a paragraph follows or bare text */
+:where(header .abstract-title) { float: left; margin-right: 0.3em; font-weight: bold; }
+:where(header .abstract-title)::before { content: var(--word-abstract) "."; }

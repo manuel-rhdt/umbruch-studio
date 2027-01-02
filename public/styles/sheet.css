@@ -1,0 +1,245 @@
+/* @style
+name: Problem sheet
+description: Numbered exercises with points, and solutions that one option shows or hides.
+fields: [course, title, subtitle, author, date, due]
+*/
+@import "blocks.css";
+
+/* @settings
+name: Exercises
+id: exercises
+settings:
+  - id: solutions
+    title: Show the solutions
+    description: A PDF without the solutions does not contain them, but an exported project or HTML file does.
+    type: class-toggle
+  - id: own-pages
+    title: Each exercise on a new page
+    type: class-toggle
+  - id: exercise-spacing
+    title: Space between exercises
+    type: variable-number
+    min: 0
+    max: 150
+    format: mm
+*/
+
+/* @settings
+name: Page
+id: page
+settings:
+  - id: page-size
+    title: Page size
+    type: variable-select
+    options:
+      - { label: A4, value: A4 }
+      - { label: US Letter, value: letter }
+      - { label: A5, value: A5 }
+  - id: margin-top
+    title: Top margin
+    type: variable-number
+    min: 0
+    max: 60
+    format: mm
+  - id: margin-bottom
+    title: Bottom margin
+    type: variable-number
+    min: 0
+    max: 60
+    format: mm
+  - id: margin-left
+    title: Left margin
+    type: variable-number
+    min: 0
+    max: 60
+    format: mm
+  - id: margin-right
+    title: Right margin
+    type: variable-number
+    min: 0
+    max: 60
+    format: mm
+  - id: page-numbers
+    title: Page numbers
+    type: class-select
+    options:
+      - { label: None, value: page-numbers-none }
+      - { label: Bottom left, value: page-numbers-left }
+      - { label: Bottom center, value: page-numbers-center }
+      - { label: Bottom right, value: page-numbers-right }
+  - id: running-header
+    title: Running header
+    type: variable-select
+    options:
+      - { label: None, value: none }
+      - { label: Title, value: string(title) }
+      - { label: Section, value: string(section) }
+*/
+
+/* @settings
+name: Text
+id: text
+settings:
+  - id: size
+    title: Font size
+    type: variable-number
+    min: 8
+    max: 14
+    step: 0.5
+    format: pt
+  - id: line-height
+    title: Line height
+    type: variable-number
+    min: 1
+    max: 2
+    step: 0.05
+  - id: align
+    title: Alignment
+    type: variable-select
+    options:
+      - { label: Left, value: left }
+      - { label: Justified, value: justify }
+  - id: hyphenate
+    title: Hyphenation
+    type: class-toggle
+  - id: text-color
+    title: Text color
+    type: variable-color
+  - id: link-color
+    title: Link color
+    type: variable-color
+    optional: true
+  - id: paragraph-spacing
+    title: Paragraph spacing
+    type: variable-number
+    min: 0
+    max: 2
+    step: 0.05
+    format: em
+  - id: accent
+    title: Accent color
+    type: variable-color
+*/
+
+/* @settings
+name: Headings
+id: headings
+settings:
+  - id: title-size
+    title: Title size
+    description: Relative to the text.
+    type: variable-number
+    min: 1
+    max: 4
+    step: 0.05
+*/
+
+/* The values of the options. A document changes them in its custom.css, after the line that imports this file. */
+:root {
+  --solutions: no;
+  --own-pages: no;
+  --exercise-spacing: 7mm;
+  --page-size: A4;
+  --margin-top: 20mm;
+  --margin-bottom: 20mm;
+  --margin-left: 25mm;
+  --margin-right: 25mm;
+  --page-numbers: center;
+  --running-header: none;
+  --size: 11pt;
+  --line-height: 1.35;
+  --align: justify;
+  --hyphenate: yes;
+  --text-color: #111111;
+  --link-color: #1a4d8f;
+  --paragraph-spacing: 0.6em;
+  --accent: #333333;
+  --title-size: 1.8;
+  --section-size: 1.3;
+  --subsection-size: 1.1;
+  --code-background: #f3f4f6;
+}
+
+@page {
+  size: var(--page-size);
+  margin: var(--margin-top) var(--margin-right) var(--margin-bottom) var(--margin-left);
+  @top-right { content: var(--running-header); font-family: var(--font); font-size: 9pt; vertical-align: bottom; padding-bottom: 4mm; }
+}
+/* (the first page has the title) */
+@page :first { @top-right { content: none; } }
+body.page-numbers-left { page: numbered-left; }
+@page numbered-left { @bottom-left { content: counter(page); font-family: var(--font); font-size: 9pt; } }
+body.page-numbers-center { page: numbered-center; }
+@page numbered-center { @bottom-center { content: counter(page); font-family: var(--font); font-size: 9pt; } }
+body.page-numbers-right { page: numbered-right; }
+@page numbered-right { @bottom-right { content: counter(page); font-family: var(--font); font-size: 9pt; } }
+
+body {
+  margin: 0;
+  font-size: var(--size);
+  line-height: var(--line-height);
+  color: var(--text-color);
+}
+
+/* the head: the course and the authors on one line, the title below, then the dates */
+header { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 8mm; padding-bottom: 3mm; border-bottom: 0.8pt solid var(--accent); }
+header p { text-align: left; }
+header .abstract { display: none; }
+header .course { display: block; grid-area: 1 / 1; margin: 0; font-weight: bold; }
+header .authors { grid-area: 1 / 2; margin: 0; text-align: right; }
+header .author { margin: 0 0 0 6mm; }
+header .affiliation, header .email { color: #555555; }
+header .title { grid-area: 2 / 1 / 3 / 3; margin: 0; padding-top: 6mm; line-height: 1.15; text-align: center; color: var(--heading-color, var(--accent)); }
+header .subtitle { grid-area: 3 / 1 / 4 / 3; margin: 1.5mm 0 0 0; font-size: calc(var(--size) * 1.15); text-align: center; }
+header .date { grid-area: 4 / 1; margin: 5mm 0 0 0; }
+header .due { display: block; grid-area: 4 / 2; margin: 5mm 0 0 0; text-align: right; }
+header .due::before { content: var(--word-due) ": "; font-weight: bold; }
+
+/* the exercises have their own counter, not the one of the theorems, and the label is a line of its own */
+.exercise { counter-increment: exercise; margin: 0 0 var(--exercise-spacing) 0; }
+.exercise > :first-child > .head { display: block; margin-bottom: 0.3em; font-family: var(--heading-font); font-size: calc(var(--size) * 1.1); color: var(--heading-color, var(--accent)); break-after: avoid; }
+.exercise > :first-child > .head::before { content: var(--word-exercise) " " counter(exercise); }
+.exercise > :first-child > .head[title]::before { content: var(--word-exercise) " " counter(exercise) ". " attr(title); }
+a.xref-exr::after { content: var(--word-exercise) " " target-counter(attr(href), exercise); }
+.exercise[points]::before { float: right; content: attr(points) " " var(--word-points); }
+.exercise[points="1"]::before { content: attr(points) " " var(--word-point); }
+body.own-pages .exercise { break-before: page; }
+body.own-pages .exercise:first-child { break-before: auto; }
+
+/* the solution belongs to the exercise before it */
+.solution { margin: 0 0 var(--exercise-spacing) 0; padding: 0 0 0 4mm; border-left: 2pt solid var(--accent); }
+body.solutions .exercise:has(+ .solution) { margin-bottom: 3mm; }
+body:not(.solutions) .solution { display: none; }
+
+/* the parts of an exercise and of its solution: (a), (b), ... and in them (i), (ii), ... */
+@counter-style parts { system: extends lower-alpha; prefix: "("; suffix: ") "; }
+@counter-style subparts { system: extends lower-roman; prefix: "("; suffix: ") "; }
+:is(.exercise, .solution) ol { list-style-type: parts; }
+:is(.exercise, .solution) ol ol { list-style-type: subparts; }
+
+h2, h3, h4 { font-weight: bold; text-align: left; line-height: 1.2; color: var(--heading-color, var(--accent)); }
+h2 { margin: 1em 0 0.5em 0; }
+h3 { margin: 1em 0 0.4em 0; }
+h4 { font-size: var(--size); margin: 0.8em 0 0.3em 0; }
+
+p { margin: 0 0 var(--paragraph-spacing) 0; text-align: var(--align); }
+li { margin-bottom: 0.3em; text-align: var(--align); }
+body.hyphenate main { hyphens: auto; }
+ul, ol { margin: 0 0 var(--paragraph-spacing) 0; padding-left: 2em; }
+strong, b { font-weight: bold; }
+em, i { font-style: italic; }
+a { color: var(--link-color); text-decoration: none; }
+a.xref, sup.footnote-ref a { color: inherit; }
+blockquote { margin: 0 0 var(--paragraph-spacing) 0; padding-left: 4mm; border-left: 1.5pt solid #cccccc; color: #444444; }
+math[display="block"] { margin-top: 0.6em; margin-bottom: 0.6em; }
+
+.codeblock {
+  line-height: 1.3;
+  margin: 0 0 0.8em 0;
+  padding: 2.5mm;
+  text-align: left;
+}
+
+table { border-collapse: collapse; margin: 0.4em 0 0.8em 0; font-size: calc(var(--size) * 0.95); }
+th { text-align: left; border-bottom: 0.8pt solid #333333; padding: 1.5pt 8pt; }
+td { padding: 1.5pt 8pt; border-bottom: 0.4pt solid #cccccc; }

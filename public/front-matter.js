@@ -1,14 +1,12 @@
-// What the front matter of a document has and what its template takes from it, for the Style sidebar and the
+// What the front matter of a document has and what its style shows of it, for the Document panel and the
 // command line; and where a field stands in the text, to go to it or to add one.
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) module.exports = factory(require("./markdown.js"), require("./template.js"));
-  else root.HeliumFrontMatter = factory(root.HeliumMarkdown, root.HeliumTemplate);
-})(typeof self !== "undefined" ? self : this, function (markdown, templates) {
+  if (typeof module === "object" && module.exports) module.exports = factory(require("./markdown.js"), require("./structure.js"));
+  else root.HeliumFrontMatter = factory(root.HeliumMarkdown, root.HeliumStructure);
+})(typeof self !== "undefined" ? self : this, function (markdown, structure) {
   "use strict";
 
-  // the fields that the Studio reads itself, whatever the template
-  const GENERAL = ["lang", "bibliography", "csl", "reference-section-title"];
-
+  const { FIELDS, GENERAL, className } = structure;
   const isMap = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
   const isSet = (value) => value != null && value !== "" && !(Array.isArray(value) && !value.length);
 
@@ -33,21 +31,18 @@
     return best?.other;
   }
 
-  // { fields, general, unused, errors }
-  //   fields    those that the template uses, in its order: [{ name, set, needs }]; `needs` are fields that are
-  //             missing and without which the template does not show this one
-  //   general   those of GENERAL: [{ name, set }]
+  // `style` is that of `shownBy` in pipeline.js: the `fields` that the style shows, and all the CSS, which can show any
+  // other field with a rule for its class. Returns { fields, general, unused, errors }:
+  //   fields    those that the style shows, in their order on the page: [{ name, set }]
+  //   general   those that the Studio reads itself: [{ name, set }]
   //   unused    fields that nothing uses: [{ name, meant }]; `author.orcid` is a part of a field
-  function check(source, templateHtml) {
+  function check(source, { fields: shown = Object.keys(FIELDS), css = "" } = {}) {
     const { meta, errors } = markdown.splitFrontMatter(source);
     const known = errors.length ? new Set(locate(source).map(({ name }) => name)) : null; // not valid YAML: from the text
     const set = (name) => (known ? known.has(name) : Object.hasOwn(meta, name) && isSet(meta[name]));
-    let used = [];
-    try {
-      used = templates.variables(templateHtml).filter(({ name }) => name !== "body" && name !== "toc");
-    } catch {
-      return { fields: [], general: GENERAL.map((name) => ({ name, set: set(name) })), unused: [], errors }; // the log reports the template
-    }
+    const classes = new Set(css.replace(/\/\*[^]*?\*\//g, "").match(/\.field-[\w-]+/g));
+    const hasRule = (name) => classes.has(`.${className(name)}`);
+    const used = shown.map((name) => ({ name, keys: FIELDS[name] ?? [] }));
     const names = [...new Set([...used.map(({ name }) => name), ...GENERAL])];
     const unused = [];
     const report = (name, candidates, prefix = "") => {
@@ -57,16 +52,15 @@
     for (const [name, value] of Object.entries(meta)) {
       const field = used.find((entry) => entry.name === name);
       if (!field) {
-        if (!GENERAL.includes(name)) report(name, names.filter((other) => !set(other)));
+        if (!GENERAL.includes(name) && !hasRule(name)) report(name, names.filter((other) => !set(other)));
         continue;
       }
       if (!field.keys.length) continue;
       const keys = new Set([value].flat().filter(isMap).flatMap((item) => Object.keys(item)));
-      for (const key of keys) if (!field.keys.includes(key)) report(key, field.keys.filter((other) => !keys.has(other)), `${name}.`);
+      for (const key of keys) if (!field.keys.includes(key) && !hasRule(key)) report(key, field.keys.filter((other) => !keys.has(other)), `${name}.`);
     }
     return {
-      fields: used.filter(({ name }) => !GENERAL.includes(name))
-        .map(({ name, needs }) => ({ name, set: set(name), needs: needs.filter((other) => !set(other)) })),
+      fields: used.map(({ name }) => ({ name, set: set(name) })),
       general: GENERAL.map((name) => ({ name, set: set(name) })),
       unused,
       errors,
@@ -103,8 +97,8 @@
   };
 
   // The source with the field `name` added: { source, line, ch }, the place where its value ends in its first line.
-  // The value is `sample`, or that of the example document of the template, or a general one. The field goes after
-  // those that come before it in `order`, the names in the order of the template.
+  // The value is `sample`, or that of the example document of the style, or a general one. The field goes after
+  // those that come before it in `order`, the names in the order of the page.
   function add(source, name, { order = [], example = "", sample } = {}) {
     const text = sample ?? locate(example).find((field) => field.name === name)?.text ?? SAMPLES[name]?.() ?? `${name}: Text`;
     const added = text.split("\n");

@@ -1,6 +1,6 @@
 import { commitFiles, listDirectory, readBlob, readFile, readHead } from "./github.js";
 
-export const projectFiles = ["main.md", "template.html", "style.css", "settings.json"];
+export const projectFiles = ["main.md", "custom.css", "settings.json"];
 
 function projectPath(dir, name) {
   return dir ? `${dir}/${name}` : name;
@@ -48,7 +48,7 @@ async function assetsAt(target, token, head) {
     try {
       entries = await listDirectory({ ...target, token, dir, branch: head });
     } catch (error) {
-      if (error.reason === "notfound" && dir === directories[0]) return [];
+      if (error.reason === "notfound" && dir === directories[0]) break; // no assets/
       throw error;
     }
     for (const { type, path, sha } of entries) {
@@ -56,6 +56,15 @@ async function assetsAt(target, token, head) {
       if (type === "dir") directories.push(path);
       else if (type === "file") files.push({ path: target.dir ? path.slice(target.dir.length + 1) : path, sha });
     }
+  }
+  // the styles of the document's own are next to main.md (an older project has a style.css there that is not one)
+  const top = await listDirectory({ ...target, token, dir: target.dir, branch: head }).catch((error) => {
+    if (error.reason === "notfound") return [];
+    throw error;
+  });
+  for (const { type, path, sha } of top) {
+    const name = target.dir ? path.slice(target.dir.length + 1) : path;
+    if (type === "file" && /^[^./][^/]*\.css$/.test(name) && !["custom.css", "style.css"].includes(name)) files.push({ path: name, sha });
   }
   return files.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 }

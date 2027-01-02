@@ -1,0 +1,269 @@
+/* @style
+name: Book or thesis
+description: Chapters on left and right pages, with a title page, a table of contents and running headers.
+fields: [title, subtitle, author, date, abstract]
+*/
+@import "blocks.css";
+
+/* @settings
+name: Page
+id: page
+settings:
+  - id: page-size
+    title: Page size
+    type: variable-select
+    options:
+      - { label: A4, value: A4 }
+      - { label: US Letter, value: letter }
+      - { label: A5, value: A5 }
+  - id: margin-top
+    title: Top margin
+    type: variable-number
+    min: 0
+    max: 60
+    format: mm
+  - id: margin-bottom
+    title: Bottom margin
+    type: variable-number
+    min: 0
+    max: 60
+    format: mm
+  - id: margin-left
+    title: Inner margin
+    type: variable-number
+    min: 0
+    max: 60
+    format: mm
+  - id: margin-right
+    title: Outer margin
+    type: variable-number
+    min: 0
+    max: 60
+    format: mm
+  - id: two-sided
+    title: Left and right pages
+    description: Mirrors the margins and starts every chapter on a right page, for printing on both sides.
+    type: class-toggle
+  - id: contents
+    title: Table of contents
+    type: class-toggle
+*/
+
+/* @settings
+name: Text
+id: text
+settings:
+  - id: size
+    title: Font size
+    type: variable-number
+    min: 8
+    max: 14
+    step: 0.5
+    format: pt
+  - id: line-height
+    title: Line height
+    type: variable-number
+    min: 1
+    max: 2
+    step: 0.05
+  - id: align
+    title: Alignment
+    type: variable-select
+    options:
+      - { label: Left, value: left }
+      - { label: Justified, value: justify }
+  - id: hyphenate
+    title: Hyphenation
+    type: class-toggle
+  - id: indent
+    title: Indent paragraphs instead of spacing
+    type: class-toggle
+  - id: text-color
+    title: Text color
+    type: variable-color
+  - id: link-color
+    title: Link color
+    type: variable-color
+    optional: true
+  - id: paragraph-spacing
+    title: Paragraph spacing
+    type: variable-number
+    min: 0
+    max: 2
+    step: 0.05
+    format: em
+*/
+
+/* @settings
+name: Headings
+id: headings
+settings:
+  - id: numbered
+    title: Number the chapters and sections
+    type: class-toggle
+  - id: chapter-numbers
+    title: Number figures and equations by chapter
+    type: class-toggle
+  - id: title-size
+    title: Title size
+    type: variable-number
+    min: 1
+    max: 4
+    step: 0.05
+  - id: accent
+    title: Accent color
+    type: variable-color
+*/
+
+/* The values of the options. A document changes them in its custom.css, after the line that imports this file. */
+:root {
+  --page-size: A4;
+  --margin-top: 28mm;
+  --margin-bottom: 28mm;
+  --margin-left: 30mm;
+  --margin-right: 25mm;
+  --two-sided: yes;
+  --contents: yes;
+  --size: 11pt;
+  --line-height: 1.35;
+  --align: justify;
+  --hyphenate: yes;
+  --indent: yes;
+  --text-color: #111111;
+  --link-color: #1a4d8f;
+  --paragraph-spacing: 0.6em;
+  --numbered: yes;
+  --chapter-numbers: yes;
+  --title-size: 2.4;
+  --section-size: 2;
+  --subsection-size: 1.3;
+  --accent: #222222;
+  --code-background: #f3f4f6;
+}
+
+/* The pages: "cover" for the title, "front" for the abstract and the contents (i, ii, ...), and "book" for the text,
+   whose first page is page 1. Those of a document with left and right pages have mirrored margins, the number on the
+   outer side, the chapter in the header of a left page and the section on a right one. No header is on the page that
+   a chapter begins on: \`first-except\` and \`start\` leave it empty there. */
+@page {
+  size: var(--page-size);
+  margin: var(--margin-top) var(--margin-right) var(--margin-bottom) var(--margin-left);
+}
+@page front-left-right:left, book-left-right:left { margin-left: var(--margin-right); margin-right: var(--margin-left); }
+
+@page front { @bottom-center { content: counter(page, lower-roman); font-family: var(--font); font-size: 9pt; } }
+@page front-left-right:left { @bottom-left { content: counter(page, lower-roman); font-family: var(--font); font-size: 9pt; } }
+@page front-left-right:right { @bottom-right { content: counter(page, lower-roman); font-family: var(--font); font-size: 9pt; } }
+
+@page book {
+  @top-left { content: string(chapter, first-except); font-family: var(--font); font-size: 9pt; font-style: italic; color: #444444; vertical-align: bottom; padding-bottom: 5mm; }
+  @bottom-center { content: counter(page); font-family: var(--font); font-size: 9pt; }
+}
+@page book-left-right:left {
+  @top-left { content: string(chapter, first-except); font-family: var(--font); font-size: 9pt; font-style: italic; color: #444444; vertical-align: bottom; padding-bottom: 5mm; }
+  @bottom-left { content: counter(page); font-family: var(--font); font-size: 9pt; }
+}
+@page book-left-right:right {
+  @top-right { content: string(section, start); font-family: var(--font); font-size: 9pt; font-style: italic; color: #444444; vertical-align: bottom; padding-bottom: 5mm; }
+  @bottom-right { content: counter(page); font-family: var(--font); font-size: 9pt; }
+}
+@page :nth(1 of book) { counter-reset: page; }
+@page :nth(1 of book-left-right) { counter-reset: page; }
+@page :blank {
+  @top-left { content: none; }
+  @top-right { content: none; }
+  @bottom-left { content: none; }
+  @bottom-center { content: none; }
+  @bottom-right { content: none; }
+}
+
+header { page: cover; break-after: page; }
+header:not(:has(.title)) { display: none; }
+header .abstract { page: front; break-before: page; }
+.toc { page: front; break-after: page; }
+main { page: book; break-before: page; }
+main h2 { break-before: page; }
+body.two-sided header { break-after: recto; }
+body.two-sided header:has(.abstract) { break-after: page; }
+body.two-sided header .abstract { page: front-left-right; break-before: recto; }
+body.two-sided .toc { page: front-left-right; }
+body.two-sided main { page: book-left-right; break-before: recto; }
+body.two-sided main h2 { break-before: recto; }
+
+main h2 { string-set: chapter content(text), section ""; }
+main h3 { string-set: section content(text); }
+body.numbered main h2:not(.unnumbered) { string-set: chapter var(--section) "  " content(text), section ""; }
+body.numbered main h3:not(.unnumbered) { string-set: section var(--section) "." counter(subsection) "  " content(text); }
+body.numbered main section.bibliography h2 { string-set: chapter content(text), section ""; }
+
+body {
+  margin: 0;
+  font-size: var(--size);
+  line-height: var(--line-height);
+  color: var(--text-color);
+}
+
+header { padding-top: 45mm; text-align: center; }
+header .title, header p { text-align: center; }
+header .title { margin: 0; line-height: 1.15; }
+header .subtitle { margin: 6mm 0 0 0; font-size: calc(var(--size) * 1.4); }
+header .authors { margin: 30mm 0 0 0; font-size: calc(var(--size) * 1.25); }
+header .affiliation, header .email { font-size: var(--size); color: #444444; }
+header .date { margin: 12mm 0 0 0; }
+
+/* the abstract and the contents */
+header .abstract { margin: 0; text-align: left; }
+header .abstract p { text-align: var(--align); }
+header .abstract-title, .toc-title { float: none; margin: 0 0 8mm 0; font-family: var(--heading-font); font-size: calc(var(--size) * 1.7); font-weight: bold; line-height: 1.2; color: var(--heading-color, var(--accent)); text-align: left; }
+header .abstract-title::before { content: var(--word-abstract); }
+.toc-2 { margin-top: 0.9em; }
+
+h1, h2, h3, h4 {
+  font-weight: bold;
+  line-height: 1.2;
+  text-align: left;
+  color: var(--heading-color, var(--accent));
+}
+main h1 { margin: 0 0 1em 0; }
+main h2 { padding-top: 22mm; margin: 0 0 12mm 0; }
+h3 { margin: 1.4em 0 0.6em 0; }
+h4 { font-size: calc(var(--size) * 1.1); margin: 1.2em 0 0.5em 0; }
+body.numbered main h2:not(.unnumbered)::before {
+  display: block;
+  margin-bottom: 4mm;
+  content: var(--chapter-word) " " var(--section);
+  font-size: calc(var(--size) * 1.3);
+  font-weight: normal;
+}
+body.numbered main h3:not(.unnumbered)::before { content: var(--section) "." counter(subsection) "  "; }
+body.numbered main h4:not(.unnumbered)::before { content: var(--section) "." counter(subsection) "." counter(subsubsection) "  "; }
+/* a reference to a chapter */
+body { --chapter-word: var(--word-chapter); }
+section.appendix, a.xref-appendix { --chapter-word: var(--word-appendix); }
+a.xref-sec.xref-level-2::after { content: var(--chapter-word) " " open-quote target-text(attr(href)) close-quote; }
+body.numbered a.xref-sec.xref-level-2:not(.xref-unnumbered)::after { content: var(--chapter-word) " " var(--target-section); }
+
+p { margin: 0 0 var(--paragraph-spacing) 0; text-align: var(--align); }
+li { text-align: var(--align); }
+body.indent main p, body.indent .abstract p { margin-bottom: 0; }
+body.indent main p + p, body.indent .abstract p + p { text-indent: 1.4em; }
+body.hyphenate main, body.hyphenate .abstract { hyphens: auto; }
+ul, ol { margin: 0.6em 0; padding-left: 1.6em; }
+strong, b { font-weight: bold; }
+em, i { font-style: italic; }
+a { color: var(--link-color); text-decoration: none; }
+a.xref, sup.footnote-ref a { color: inherit; }
+blockquote { margin: 0.8em 1.5em; }
+math[display="block"] { margin-top: 0.7em; margin-bottom: 0.7em; }
+
+.codeblock {
+  line-height: 1.3;
+  margin: 0.8em 0;
+  padding: 2.5mm;
+  text-align: left;
+}
+
+table { border-collapse: collapse; margin: 0.8em auto; font-size: calc(var(--size) * 0.95); }
+th { text-align: left; border-top: 0.8pt solid #000000; border-bottom: 0.5pt solid #000000; padding: 1.5pt 8pt; }
+td { padding: 1.5pt 8pt; }
+tr:last-child td { border-bottom: 0.8pt solid #000000; }

@@ -68,4 +68,4 @@ print(integral(20) - sqrt(pi))
 - Blocks with the class *column*, inside of one with the class *columns*, stand side by side.
 - What does not fit goes on to the next page.
 
-Choose another template in the **Style** panel, and the talk becomes a handout.
+Choose another style in the **Style** panel, and the talk becomes a handout.

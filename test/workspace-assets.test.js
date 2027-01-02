@@ -29,7 +29,7 @@ test("Markdown resolves an attached image without changing its alt text or exter
 });
 
 test("workspace backups round-trip attachments, including an explicit empty file list", () => {
-  const doc = { name: "Paper", templateId: "default", styleValues: {}, source: "Text", template: "" };
+  const doc = { name: "Paper", source: "Text", customCss: '@import "book.css";\n' };
   const files = [{ path: "assets/file.bin", contents: "AP8=", id: "local-cache-id" }];
   const parse = (text) => workspace.parse([{ name: "workspace.json", text }]);
   assert.deepEqual(parse(workspace.serialize(doc, files)), { ...doc, assets: [{ path: "assets/file.bin", contents: "AP8=" }] });
@@ -137,4 +137,15 @@ test("blocked downloads and non-image responses leave their Markdown references 
   assert.deepEqual(result.failures.map(({ url }) => url), references.slice(1).map(({ href }) => href));
   assert.equal(markdown.rewriteImages(source, references, result.paths),
     source.replace("https://example.test/ready.svg", "assets/ready.svg"));
+});
+
+test("custom CSS can load a font of assets/, and the text cannot show one as an image", async () => {
+  const { build } = require("./library-helpers.js");
+  const files = new Map([["assets/My Font.otf", { contents: "T1RUTw==" }]]);
+  const css = '@import "article.css";\n@font-face { font-family: "Mine"; src: url("assets/My%20Font.otf") format("opentype"); }\n';
+  const embedded = await build("![a](assets/My%20Font.otf)\n", css, { files });
+  assert.match(embedded.html, /src: url\("data:font\/otf;base64,T1RUTw=="\) format\("opentype"\)/);
+  assert.doesNotMatch(embedded.html, /<img[^>]*data:font/);
+  const linked = await build("Text\n", css, { files }, { linkFiles: true });
+  assert.match(linked.html, /src: url\("assets\/My%20Font\.otf"\)/);
 });

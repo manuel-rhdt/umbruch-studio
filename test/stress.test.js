@@ -1,4 +1,4 @@
-// Difficult documents with every template: nothing runs off the page, no text is lost or printed twice, there are no
+// Difficult documents with every style: nothing runs off the page, no text is lost or printed twice, there are no
 // blank pages, and what belongs together is not torn apart. The content is made up here, so that it can be found again:
 // every word that is looked for is unique, like `q12z`.
 const test = require("node:test");
@@ -7,11 +7,12 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 
+const { library } = require("./library-helpers.js");
 const pkg = path.join(__dirname, "../public/umbruch");
 const js = path.join(pkg, "umbruch_wasm.js");
 const skip = fs.existsSync(js) && /class CpuViewer/.test(fs.readFileSync(js, "utf8")) ? false : "public/umbruch has no CpuViewer (run scripts/build-viewer.sh)";
 
-const TEMPLATES = ["default", "letter", "article", "report", "book", "slides", "sheet", "blank"];
+const STYLES = library.styles.map(({ id }) => id);
 const times = (n, make) => Array.from({ length: n }, (_, i) => make(i));
 const LOREM = "Lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.";
 const svg = (width, height) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="#abc"/></svg>`);
@@ -57,7 +58,7 @@ ${table(2, 3, (_, j) => (j ? `https://example.org/${"segment".repeat(7)}` : mark
 };
 
 let viewer;
-async function layOut(template, source) {
+async function layOut(style, source) {
   const { convert } = await import("../worker/src/convert.js");
   const { engineProblems, unique } = await import("../worker/src/problems.js");
   if (!viewer) {
@@ -66,7 +67,7 @@ async function layOut(template, source) {
     viewer = new module.CpuViewer();
   }
   const files = new Map(Object.entries({ "main.md": Buffer.from(source), ...Object.fromEntries(Object.entries(FILES).filter(([name]) => source.includes(name))) }));
-  const converted = await convert("markdown", files, { template, csl: {}, load: async (url) => assert.fail(`${url} was asked for`) });
+  const converted = await convert("markdown", files, { style, styles: library.files, csl: {}, load: async (url) => assert.fail(`${url} was asked for`) });
   const count = viewer.load(converted.html);
   const problems = unique([...converted.problems, ...engineProblems(viewer.log, converted)]);
   const pages = times(count, (page) => viewer.text(page));
@@ -84,20 +85,20 @@ async function layOut(template, source) {
   return { problems, outside, pages, words, images };
 }
 
-for (const template of TEMPLATES) {
-  test(`stress: ${template}`, { skip }, async (t) => {
+for (const style of STYLES) {
+  test(`stress: ${style}`, { skip }, async (t) => {
     for (const [name, make] of Object.entries(DOCUMENTS)) {
       await t.test(name, async () => {
         const marks = [];
         const source = make(() => marks[marks.push(`q${marks.length}z`) - 1]);
-        const { problems, outside, pages, words, images } = await layOut(template, source);
-        // (not every template has an abstract, and umbruch says how it shapes a long text)
+        const { problems, outside, pages, words, images } = await layOut(style, source);
+        // (not every style shows an abstract, and umbruch says how it shapes a long text)
         assert.deepEqual(problems.filter(({ severity }) => severity === "error").map(({ code, message }) => `${code}: ${message}`), []);
         assert.deepEqual(outside, []);
         assert.deepEqual(marks.filter((mark) => words.get(mark)?.length !== 1).map((mark) => `${mark}: ${words.get(mark)?.length ?? 0} times`), []);
         const blank = pages.flatMap((runs, page) => (runs.length || images.some((image) => image.page === page) ? [] : [page + 1]));
         // (a book begins its parts on right-hand pages)
-        if (template !== "book") assert.deepEqual(blank, []);
+        if (style !== "book") assert.deepEqual(blank, []);
       });
     }
 
@@ -114,7 +115,7 @@ for (const template of TEMPLATES) {
           `::: table\nCaption ${id(30)}\n\n${table(12, 2, (row, column) => (column ? "x" : id(40 + row)))}\n:::`,
         ].map((part) => `${filler}\n\n${part}`).join("\n\n");
       });
-      const { words, images } = await layOut(template, `# Part\n\n${parts.join("\n\n")}`);
+      const { words, images } = await layOut(style, `# Part\n\n${parts.join("\n\n")}`);
       const torn = [];
       for (let i = 0; i < n; i++) {
         // (the last one: a table of contents has the heading too)

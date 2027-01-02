@@ -9,13 +9,12 @@ to a server.
 ## Why
 
 LaTeX and [Typst](https://typst.app) set good pages from languages of their own. Here the document is HTML and its
-design is CSS. What you know from the web carries over, a template is HTML with a style sheet, and the text is Markdown, which
-other tools read too. Browsers can print HTML, but they fill a paragraph line by line by default, and have neither
+design is CSS. What you know from the web carries over, a style is a CSS file, and the text is Markdown, which other tools read too. Browsers can print HTML, but they fill a paragraph line by line by default, and have neither
 footnotes nor floats that go to the top of a page.
 
 [Umbruch](https://github.com/manuel-rhdt/umbruch), the layout engine behind the Studio, adds what is missing. It is
 written in Rust and does its own layout, without a browser engine. The Studio adds what an author needs before the
-layout: math, citations, cross-references, theorems and templates. It is meant for articles, reports, lecture notes
+layout: math, citations, cross-references, theorems and styles. It is meant for articles, reports, lecture notes
 and letters.
 
 ## How it works
@@ -30,8 +29,8 @@ and letters.
    [Vello](https://github.com/linebender/vello) on the CPU. The PDF is written from the same layout and is tagged for
    screen readers.
 
-The command line builds the same project folder with the same code (see [Command line](#command-line)). The design of
-the first step is in [docs/pipeline.md](docs/pipeline.md).
+You can also work with your own editor and without the browser: a [command line](#on-your-computer) builds the same
+project folder with the same code. The design of the first step is in [docs/pipeline.md](docs/pipeline.md).
 
 ## Limits
 
@@ -44,11 +43,11 @@ the first step is in [docs/pipeline.md](docs/pipeline.md).
 
 ## Roadmap
 
-- [ ] Edit the template of a document in the Studio
 - [ ] Open projects from GitHub and commit changes to them. The code is here
   ([GitHub projects](#github-projects)), but the public site has it switched off, since the sign-in needs a server
   route that is not deployed.
-- [x] Templates that bring their own HTML, for example for the title block
+- [x] Styles of one's own: any CSS file
+- [x] The same documents without the browser, with a command line
 - [ ] Fonts for more scripts, loaded when a document needs them
 - [ ] Reference numbers in exported HTML
 
@@ -58,7 +57,7 @@ The smaller steps are in the [to-do list of the pipeline](docs/pipeline.md#order
 
 The text and the files of a document stay in the browser. The page loads fonts and libraries from Google Fonts,
 jsDelivr and cdnjs, and loads more when a document needs them: the citation processor, the language files of a
-citation style, a Google font that you choose. Those requests tell the servers what is loaded, not what you write.
+citation style, a web font that you choose. Those requests tell the servers what is loaded, not what you write.
 Cloudflare hosts the site and counts visits.
 
 ## Using it
@@ -67,9 +66,9 @@ The page turns the Markdown and the style settings into one HTML document and ha
 **Generated HTML** switch above the editor shows that generated document (read-only). Raw HTML inside the
 Markdown passes through.
 
-The sidebar holds only what belongs to the document. **Style** has the template and its options, and changes the custom
+The sidebar holds only what belongs to the document. **Style** has the style and its options, and changes the custom
 CSS. **Document** has what the text says about itself: the fields of the front matter and the outline. **Input** at its
-top says what the source is: Markdown, HTML that is placed in the template, or a complete HTML document that is sent to
+top says what the source is: Markdown, HTML that gets the style, or a complete HTML document that is sent to
 Umbruch as it is, with its own CSS. **Files** has the images and the bibliography. The settings of the editor itself
 (its font) are in the **Aa** menu above the editor and stay in the browser.
 
@@ -87,7 +86,7 @@ runs each of them.
 ### Document structure
 
 A document may begin with fields in YAML between two lines `---`, the front matter. It holds what the document says,
-and the [template](#front-matter-and-templates) decides where and how it is shown:
+and the [style](#text-structure-style) decides where and how it is shown:
 
 ```yaml
 ---
@@ -111,10 +110,11 @@ bibliography: assets/refs.bib
 - `author` is one author or a list, and each is a name or has a `name`, an `affiliation` and an `email`.
 - A value with a colon needs quotes: `title: "Gauss: a note"`.
 - The Studio reads `lang` (for hyphenation and the words that the style sheet writes, such as "Figure"), `bibliography`, `csl` and `reference-section-title` itself, whatever the
-  template.
+  style.
 
-The **Document** sidebar lists the fields that the template knows. Choose one to go to it, or to add it if the document does
-not have it. Fields that nothing uses are listed too, with the name that was probably meant; the page does not show them.
+The **Document** sidebar lists the fields that the style shows. Choose one to go to it, or to add it if the document does
+not have it. Any other field is listed too, with the name that was probably meant. It is in the HTML but hidden, until [a rule
+of yours](#the-html) shows it.
 The command line prints a note for each. Errors in the YAML appear in the log.
 
 ### Markdown extensions
@@ -128,7 +128,7 @@ Besides math, the Markdown follows [Pandoc](https://pandoc.org/MANUAL.html) and
 - attributes: `## Intro {#sec-intro .unnumbered}`, `[link](url){target=_blank}`, and spans `[text]{.smallcaps}`
 - fenced divs: `::: {.theorem #thm-main title="Gauss"}` … `:::` become `<div>` with that id, class and
   attributes; the first paragraph starts with an empty `<span class="head">` (carrying the title) for the
-  template to put the label on
+  style to put the label on
 - labelled equations: `$$ … $$ {#eq-gauss}` becomes `<div class="equation" id="eq-gauss">`
   (or `\label{eq:gauss}` inside the math, as in LaTeX; an explicit `{#…}` wins). The id is kept as written, and
   `@eq:gauss` and `@eq-gauss` both refer to it
@@ -150,7 +150,7 @@ Besides math, the Markdown follows [Pandoc](https://pandoc.org/MANUAL.html) and
   Unlabeled fences and unsupported languages render as plain code.
 - definition lists
 
-The blocks styled by `templates/blocks.js`: `theorem`, `lemma`, `corollary`, `proposition`, `conjecture`,
+The blocks styled by `styles/blocks.css`, which every style imports: `theorem`, `lemma`, `corollary`, `proposition`, `conjecture`,
 `definition`, `example`, `exercise` (numbered with one shared counter), `remark`, `proof` (with ∎), `solution`, `figure`
 (the last paragraph is the caption, or else the text of a single image), `table` (the first paragraph is the caption), `note`, `tip`, `warning`,
 `important`, and the spans `smallcaps`, `underline`, `mark`. `:::: columns` with a `::: column` for each puts text side
@@ -163,14 +163,14 @@ width=60%}`. The caption is also the text alternative, unless there is an `alt="
 an ordinary image, and one with an empty caption is never a figure. `::: figure` is for anything else that needs a
 caption, and for a figure that floats.
 
-`templates/blocks.js` also has what keeps any content on the page, for all templates: headings stay with their text,
+`styles/blocks.css` also has what keeps any content on the page, for all styles: headings stay with their text,
 tables and code of up to seven rows stay whole and longer ones are split with at least four on each page, images fit the
 page, and words that are longer than a line are broken. `test/stress.test.js` lays out difficult documents with every
-template.
+style.
 
 Sections are written with `#` or with `##`. If the title is in the front matter, or if there are several `#`, then `#`
 is a section; a single `#` without a title in the front matter is the title of the document, and its sections are `##`.
-In the HTML a section is always an `<h2>`. The option **Number the sections** of a template shows the numbers, for three
+In the HTML a section is always an `<h2>`. The option **Number the sections** of a style shows the numbers, for three
 levels, except for a section with the class `unnumbered`.
 
 ## Saving, export and import
@@ -178,18 +178,20 @@ levels, except for a section with the class `unnumbered`.
 The document is saved in the browser's `localStorage`. A tab does not overwrite a newer version that another
 tab saved: it says so and offers to download its copy, reload or overwrite. Below the sidebar, **Export** offers:
 
-- **Project (.zip)**: everything, as the folder that the command line reads: `main.md`, `template.html` and
-  `style.css` (the template), `custom.css` (the options that were changed, and your rules), `settings.json` and `assets/`. **Import** opens it again and replaces the document.
+- **Project (.zip)**: everything, as a folder that the [command line](#on-your-computer) builds to the same PDF: `main.md`,
+  `custom.css` (the style, the options that were changed, and your rules), the style sheets that it imports, `settings.json`,
+  `assets/` and a short `README.md`. **Import** opens it again and replaces the document.
 - **HTML and CSS (.zip)**: the document as umbruch gets it: `index.html`, `style.css` (with the values of the options
-  and embedded Google Fonts) and the images it uses. Browsers do not show the numbers of cross-references (see above).
+  and embedded web fonts) and the images it uses. Browsers do not show the numbers of cross-references (see above).
 - **Markdown (.md)**: the source alone.
 
-**Import** also reads a single `.md` or `.css` file (into the custom CSS), a `template.html` and the `.json` files of older versions.
+**Import** also reads a single `.md` file, `custom.css`, any other `.css` file as [a style](#a-style-of-your-own), and the `.json`
+files of older versions. A document of an older version, which had a template, gets the style of the same name.
 The **Generated HTML** switch shows the `index.html` of the export.
 
 ### Workspace files
 
-Open the **Files** sidebar tab and choose **Add files…**. Files live under `assets/`. Use **Insert** next
+Open the **Files** sidebar tab and choose **Add files…**. Files live under `assets/`, and style sheets next to `main.md`. Use **Insert** next
 to a file to add its relative path in the editor. For a PNG, JPEG, or SVG, this inserts a Markdown image
 such as `![Diagram](assets/diagram.png)`, which appears in the preview and PDF. Other files are inserted
 as links and can be downloaded from the Files tab.
@@ -275,8 +277,8 @@ to start a project in an unused location. The project lives in the repository ro
 The branch needs an initial commit, such as a README added when creating the repository.
 
 Click **Save** or press **Ctrl/⌘ + S** to commit changed project files together. The status shows a link to
-the commit. Umbruch Studio uses `main.md` for the Markdown, `template.html` and `style.css` for the
-template, and `settings.json` for the name and the custom CSS, which has the options. These are ordinary files you can edit outside Studio.
+the commit. Umbruch Studio uses `main.md` for the Markdown, `custom.css` for the style with its options and your
+rules, other `.css` files for styles of your own, and `settings.json` for the name. These are ordinary files you can edit outside Studio.
 Typing saves a browser draft. If the project files changed on GitHub, compare the two versions before
 opening the GitHub copy or saving the local draft over the version you reviewed.
 
@@ -287,80 +289,104 @@ GitHub project storage is currently disabled in the public deployment. The Cloud
 does not include an active OAuth exchange endpoint. Re-enabling it requires a separate Worker route and GitHub
 App configuration; it is not part of this hosting migration.
 
-## Front matter and templates
+## Text, structure, style
 
-A template sets the look of the whole document, as a LaTeX document class does. It is two files: `template.html` says
-where the text and the fields of the front matter go, and `style.css` sets the look and declares the options. A document
-has a copy of both, so it does not change when a built-in template does. The Studio does not edit them yet. To change
-them, edit the files of an exported project and import it again; your own rules go into the **Custom CSS** instead, which
-is applied after the template and stays when you change it.
+A document has three parts, and each has one place:
 
-### template.html
+- **The text** is `main.md`: what the document says, with the front matter.
+- **The structure** is HTML that the Studio makes from it. It is the same for every document and every style.
+- **The style** is CSS, and nothing else. It decides which fields are on the page, where, and how all of it looks, as a LaTeX
+  document class does.
 
-It is the content of `<body>`:
-
-```html
-$if(title)$
-<header>
-<h1 class="title">$title$</h1>
-$if(author)$
-<p>$for(author)$$author.name$$sep$, $endfor$</p>
-$endif$
-</header>
-$endif$
-<main>
-$body$
-</main>
-```
-
-- `$title$` is a field of the front matter as HTML, and `$author.name$` a part of it. `$body$` is the text.
-- `$if(x)$ … $elseif(y)$ … $else$ … $endif$` asks whether the document has a field.
-- `$toc$` is the table of contents: nested lists of the sections, for which the style sheet writes the numbers and pages.
-- `$for(x)$ … $sep$ … $endfor$` goes through a list. Inside, `$x$` is the item, and `$sep$` starts what goes between
-  two items. A single value counts as a list of one.
-- `$-- text` is a comment, and `$$` a dollar sign. A line that has only `$if…$`, `$for…$` or an end leaves no empty line.
-
-This is a subset of [Pandoc's template language](https://pandoc.org/MANUAL.html#templates) (`public/template.js`). It
-cannot run code. Pipes (`$x/uppercase$`) and partials (`$name()$`) are not implemented. A template with an error is
-reported in the log, and the page then shows the text alone.
-
-To show a field of your own, name it: with `$if(version)$<p class="version">Version $version$</p>$endif$` in the HTML,
-`version: 3` in the front matter appears on the page, and the sidebar lists it.
-
-Both files, and the custom CSS, can use an image of the workspace by its path: `<img src="assets/logo.svg">`,
-`url(assets/logo.svg)`.
-
-### Options and custom CSS
-
-Every option of a template is a CSS variable. The **Style** sidebar writes the ones that you change into the custom CSS,
-and shows what is there, so it does not matter where you change them:
+The custom CSS, `custom.css`, holds all that you decide about the look. Its first line chooses a style, the options are
+variables below it, and your own rules follow:
 
 ```css
+@import "book.css";
+
 :root {
   --size: 12pt;
-  --columns: 1;
   --numbered: no;
 }
 
-/* your own rules */
 main h2 { color: #8b1e3f; }
 ```
 
-Only the last value in a `:root` rule at the top level counts for the sidebar. A value that an option does not offer, such
-as `--size: 0.4cm`, works as well, and the sidebar shows it as it is. The lines stay when you choose another template,
-and count there if it has the same option. The command line and the PDF API read them from `custom.css`.
+**Change…** in the **Style** sidebar changes the `@import`, and the options there change the variables, so it does not
+matter where you do it. Both keep your rules. Without an `@import` the style is `default.css`.
 
-A choice of a value, such as a size, a font or a number of columns, needs nothing but `var()`. An option such as
-`--numbered: no` decides which rules apply. CSS has style queries for that, `@container style(--numbered: yes)`, which
-umbruch does not support yet: the Studio reads these values and puts a class on `<body>` instead. So they can only be set
-in `:root`, not for a part of the document, and only as `yes` and `no` (`--page-numbers`: `none`, `left`, `center`,
-`right`); anything else is an error in the log.
+### The HTML
 
-### style.css
+**Generated HTML** above the editor shows it. Only what the document has is there, in this order:
 
-The `/* @settings ... */` comments declare the options that the **Style** sidebar shows, in the format of Obsidian's
-[Style Settings](https://github.com/mgmeyers/obsidian-style-settings) plugin: each comment is a YAML document with a
-`name`, an `id`, optionally `collapsed: true`, and a list of `settings`.
+```html
+<header>
+  <div class="letterhead"> ... </div>       from: .name and .contact
+  <div class="address"> ... </div>          to, with the sender again in .return and the lines in .to
+  <p class="course"> ... </p>
+  <h1 class="title"> ... </h1>
+  <p class="subtitle"> ... </p>
+  <div class="authors">                     a .author for each, with .name, .affiliation and .email
+  <p class="date"> ... </p>                 then .due and .subject
+  <div class="abstract">                    an empty .abstract-title, for the style to put a word on, and the text
+  <div class="field field-version">         any other field of the front matter, here `version`
+</header>
+<nav class="toc"> ... </nav>                the headings as nested lists, after an empty .toc-title
+<main> ... </main>                          the text
+```
+
+The sections of the text are `h2`, the levels below `h3` and `h4`, and the blocks have the classes of
+[the Markdown extensions](#markdown-extensions). A list in an unknown field becomes a `.field-item` for each item, and a map a
+`.field-<key>` for each key.
+
+A style shows the fields that it is made for, and the others are hidden. To show one, give it a rule. With `version: 3` in the
+front matter, this puts it at the end of the title block:
+
+```css
+.field-version { display: block; text-align: center; }
+.field-version::before { content: "Version "; }
+```
+
+Elements can change places with `display: flex` and `order` on `header`. `public/structure.js` makes the HTML.
+
+### A style of your own
+
+It is a CSS file next to `main.md`, which the custom CSS imports like any other: `@import "thesis.css";`. **Change… → Add a
+style…** adds a file and chooses it, and **Download this style** gives you one to start from. A style can import another
+and change only what is different, which is usually the shortest way:
+
+```css
+/* @style
+name: Thesis
+description: The book with the title page of our faculty.
+fields: [title, author, date, supervisor]
+*/
+@import "book.css";
+
+:root { --size: 12pt; }
+.field-supervisor { display: block; text-align: center; margin-top: 2cm; }
+```
+
+The `@style` comment is for the chooser and the **Document** sidebar, and can be left out. One that starts from nothing should
+import `blocks.css`, which has the labels of theorems and figures, the numbers of equations, footnotes, and the rules that keep
+tables and images on the page. Its rules use `:where()`, so any rule of yours wins.
+
+The name in an `@import` is a path relative to the file, as everywhere in CSS, and so is `url(assets/logo.svg)`. A file of the
+document wins over a style of the Studio with the same name. Conditions such as `@import "x.css" print;` work, and `layer()` and
+`supports()` do not. No release of umbruch reads `@import` yet, so the Studio puts the files together (`public/css-imports.js`).
+
+For a single block or word, a class is enough. Write its rule in the custom CSS, and use it as `::: {.remark}` or
+`[text]{.remark}`:
+
+```css
+.remark { font-size: 0.9em; color: #336699; }
+```
+
+### Options
+
+Every option is a CSS variable that the style sets in `:root`. The sidebar shows those that the style describes in `@settings`
+comments, in the format of Obsidian's [Style Settings](https://github.com/mgmeyers/obsidian-style-settings) plugin: a YAML
+document with a `name`, an `id`, optionally `collapsed: true`, and a list of `settings`. The default is the value in `:root`:
 
 ```css
 /* @settings
@@ -370,7 +396,6 @@ settings:
   - id: size
     title: Font size
     type: variable-number
-    default: 11
     min: 6
     max: 30
     step: 0.5
@@ -378,154 +403,136 @@ settings:
   - id: link-underline
     title: Underline links
     type: class-toggle
-    default: true
 */
+:root { --size: 11pt; --link-underline: yes; }
 body { font-size: var(--size); }
 body.link-underline a { text-decoration: underline; }
 ```
 
-The setting types are `variable-number`, `variable-number-slider`, `variable-select`, `variable-color` and
-`variable-text`, which become the custom property `--<id>` (with `format` as the unit), `class-toggle` and
-`class-select`, which put a class on `<body>`, and `heading` and `info-text`, which only add text to the sidebar.
-In the custom CSS their values are `yes` and `no`, or the class without `<id>-` in front.
-The sidebar shows the options that many templates have under **Text and page**, in the same order for each, and the rest
-as the options of the template, under the `name` of their comment (`arrange` in `styles.js`).
-Compared with Style Settings, numbers may have `min`, `max` and `step`, colours are `#rrggbb` only, and the
-other types (`color-gradient`, colour formats, `variable-themed-color`) are not supported. A block or setting
-that cannot be read is listed in the sidebar and left out.
+- `variable-number`, `variable-number-slider`, `variable-select`, `variable-color` and `variable-text` are used with `var()`.
+- `class-toggle` and `class-select` decide which rules apply: they put a class on `<body>`. In the CSS their values are `yes` and
+  `no`, or the class without `<id>-` in front (`--page-numbers`: `none`, `left`, `center`, `right`); anything else is an
+  error in the log. They can only be set in `:root`, not for a part of the document.
+- `heading` and `info-text` only add text to the sidebar.
 
-The defaults are added after the style sheet as one `:root` block, and the custom CSS follows. In `@page` rules the
-studio fills in the values itself, those of the options and of any other variable in a `:root` rule of the custom CSS. To change the pages with a class, use named pages, as the default style sheet does for
-the page numbers: `body.page-numbers-right { page: numbered-right; }` with `@page numbered-right { ... }`.
+Only the last value in a `:root` rule at the top level counts for the sidebar. A value that an option does not offer, such as
+`--size: 0.4cm`, works as well, and the sidebar shows it as it is. In `@page` rules the Studio fills in the values itself.
+Compared with Style Settings, numbers may have `min`, `max` and `step`, colours are `#rrggbb` only, and the other types
+are not supported. A block or setting that cannot be read is listed in the sidebar and left out.
 
-### The templates
+The sidebar shows the options that many styles have under **Text and page**, in the same order for each. They have the same `id`
+in every style, so the values that you changed stay when you choose another one:
 
-**Change…** in the **Style** sidebar shows the templates with the first page of their examples. Choosing one replaces the
-HTML and the style sheet and leaves the text and the custom CSS as they are.
+- in `blocks.css`, and so in every style: `font`, `heading-font`, `math-font`, `code-font`, `heading-color`, `section-size`,
+  `subsection-size`, `code-size` and `code-background`. The sizes of headings and code are relative to the text.
+- in the styles that have a use for them: `page-size`, `margin-top` (`-bottom`, `-left`, `-right`), `page-numbers`,
+  `running-header`, `contents` (the table of contents), `size`, `line-height`, `align`, `hyphenate`, `indent`,
+  `paragraph-spacing`, `text-color`, `link-color`, `title-size`, `numbered` and `accent`.
 
-**Examples** in the toolbar (on a phone, at the top of the sidebar) opens a finished document for each template, with its template,
-CSS and files. It replaces the current document, and asks before it does if that is not an example without changes.
+The running header can be any `content` of CSS, also a text: `--running-header: "Draft of May";`.
 
-- **Default**: the plain style the studio started with.
-- **Letter (DIN 5008)**: the front matter holds the sender (`from`, with `name`, `address`, `phone` and `email`), the
+### The styles of the Studio
+
+**Examples** in the toolbar (on a phone, at the top of the sidebar) opens a finished document for each, with its CSS and files. It
+replaces the current document, and asks before it does if that is not an example without changes.
+
+- **Default** (`default.css`): plain, for any short text.
+- **Letter (DIN 5008)** (`letter.css`): the front matter holds the sender (`from`, with `name`, `address`, `phone` and `email`), the
   recipient (`to`, a list of lines, placed in the window of a DL envelope), the place and date (`date`) and the
-  `subject`. Fold and punch marks, a return address line.
-- **Article (two columns)**: the title block spans the page, the text is set in one to three columns.
-- **Report**: a title page (with the abstract as the summary), the sections are numbered
+  `subject`. Fold and punch marks, a return address line. The measures of the page follow the standard and are no options.
+- **Article (two columns)** (`article.css`): the title block spans the page, the text is set in one to three columns.
+- **Report** (`report.css`): a title page (with the abstract as the summary), the sections are numbered
   (optionally each on a new page), and the running header shows the current section or the title.
-  A table of contents is an option.
-
-- **Book or thesis**: a title page, the abstract, the table of contents and chapters (the sections of the top level), with
+  A table of contents is an option, as in Default and Article.
+- **Book or thesis** (`book.css`): a title page, the abstract, the table of contents and chapters (the sections of the top level), with
   running headers, page numbers that begin with the text, and figures, equations and theorems numbered by chapter. With
   **Left and right pages** the margins are mirrored and every chapter starts on a right page. There are no parts
   or lists of figures.
-- **Slides**: a title slide, then a slide for every section, in 16:9 or 4:3. `---` starts a slide without a title,
+- **Slides** (`slides.css`): a title slide, then a slide for every section, in 16:9 or 4:3. `---` starts a slide without a title,
   `## Part two {.section}` makes one with nothing but the heading, and what does not fit goes on to the next page. The
   pages are as small as those of LaTeX's beamer, so the font sizes are those of a text. There are no steps within a
   slide.
-
-- **Problem sheet**: numbered exercises, `::: {.exercise title="Pendulum" points=4}`, each with a `::: solution` that one
+- **Problem sheet** (`sheet.css`): numbered exercises, `::: {.exercise title="Pendulum" points=4}`, each with a `::: solution` that one
   option shows or hides, so the sheet and its solutions are one document. The items of a list in an exercise are (a),
   (b), ... The front matter holds the `title`, the `course`, the `author`, the `date` and the day it is `due`. The PDF
   of a sheet without the solutions does not contain them, but **Project** and **HTML** in **Export** do.
+- **Blank** (`blank.css`): hardly a design, only the page, the font and `blocks.css`: for a document that gets its look from the
+  custom CSS. Its example, a recipe card, is one that none of the other styles could be.
 
-- **Blank**: hardly a design, only the page, the font and what all templates share: for a document that gets its look from
-  the custom CSS. Its example, a recipe card, is one that none of the other templates could be.
-
-An option for the same thing has the same `id` in every template: `page-size`, `margin-top` (`-bottom`, `-left`,
-`-right`), `page-numbers`, `font`, `size`, `line-height`, `align`, `hyphenate`, `indent`, `paragraph-spacing`, `text-color`, `link-color`,
-`heading-font`, `title-size`, `numbered` and `accent`. The custom CSS keeps the values that were changed, so they
-stay when another template is chosen. The letter has no options for the page, whose measures follow DIN 5008, and
-the slides have their own formats. The
-templates offer what most documents need, and the **Custom CSS** can change everything else.
-
-To write one, add a file to `public/templates/` that pushes `{ id, name, description, html, css, example }`
-(and `exampleCss`, the custom CSS of the example, if it has any) onto `HELIUM_TEMPLATES`, and a `<script>` for it to `index.html`; then run `node scripts/template-previews.js`, which
+To add one to the Studio, put it into `public/styles/` with an example in `public/examples/<id>/`, which is a project folder,
+add its `id` to `public/style-library.js` (and to the `import`s of `worker/src/worker.js`), and run `node scripts/style-previews.js`, which
 paints the pictures of the chooser (a test fails when they are out of date). The sidebar adds a missing field with its
-value from `example`. Append `root.HELIUM_BLOCKS_CSS` to the CSS to get
-the shared blocks; its rules use `:where()`, so any rule of the template overrides them.
+value from the example.
 
-### Style groups
+## On your computer
 
-A `@settings` block with `use: text-style` stands for a whole range of settings and the CSS rule that applies
-them (`public/style-groups.js`), so a template declares the controls of an element once:
+An exported project builds to the same PDF without the browser, so you can write in your own editor and keep the project in
+git. Install the command line, which needs [Node.js](https://nodejs.org) 20 or newer:
 
-```css
-/* @settings
-name: Block quotes
-id: quote
-use: text-style
-selector: blockquote
-except: [indent]
-defaults:
-  color: '#555555'
-settings:          # settings of its own may follow
-  - id: quote-bar
-    ...
-*/
+```bash
+npm install -g github:manuel-rhdt/umbruch-studio
 ```
 
-The group adds `<prefix>-font`, `-size`, `-weight`, `-style`, `-caps`, `-color`, `-line-height`, `-word-spacing`,
-`-letter-spacing`, `-align`, `-hyphens`, `-indent`, `-space-before`, `-space-after`, `-widows` and `-orphans`
-(`prefix:` defaults to the block's `id`; `only:` and `except:` choose the keys, `defaults:` the starting values, and
-`units:` the unit of `size`, `space-before` and `space-after`, `pt` by default or `em`). Note that umbruch
-resolves `em` against the size an element has from its built-in style sheet (h1–h6, `small`) instead of the
-parent's, so for headings use `calc(var(--size) * factor)` and not `em` until that is fixed.
-After the template's style sheet the page appends `selector { ... }` with the declarations of the settings that
-have a value. A font of "Default" and a number or colour that is unset (empty field, or the × next to a colour;
-`optional: true` makes any number or colour setting so) write nothing, so the template's own rule for that
-property stays in force. The built-in templates do not use it, to keep their options few; `use` is an extension of
-the Style Settings format.
+Then unzip a project (**Export → Project**), or make a folder with a `main.md`, and:
 
-### Your own styles
-
-A style of your own is a CSS class. Write its rule by hand in **Custom CSS**, above the editor, and use it in the text
-as `::: {.remark}` (a block) or `[text]{.remark}` (a span):
-
-```css
-.remark { font-size: 0.9em; color: #336699; }
+```bash
+umbruch-studio my-project              # writes my-project.pdf
+umbruch-studio my-project --watch      # and again after every change
+umbruch-studio my-project -o my-project.html
 ```
+
+With `--watch` and a PDF viewer that reloads the file (Skim, Okular, SumatraPDF, Zathura or the one of VS Code), this is the
+preview of the Studio next to your own editor. `npx github:manuel-rhdt/umbruch-studio my-project` runs it once without installing.
+
+`main.md` is the only file that the folder needs. `custom.css` chooses the style; the styles of the Studio are part of the
+command, and one in the folder with the same name is used instead. The command runs the same code as the page
+(`public/pipeline.js`), so the HTML is the same. Problems of the document and the warnings of umbruch go to standard error.
+
+The first run downloads umbruch as WebAssembly, in the version that `package.json` names, and checks it. This and the web fonts and
+languages for citations that a document asks for are kept in `~/.cache/umbruch-studio` (`UMBRUCH_STUDIO_CACHE` changes the
+place), so the network is not needed after that. The site runs a newer umbruch, built from its main branch, so small differences
+in the layout are possible until the next release. A build in `public/umbruch` is used instead if there is one.
+
+**Other ways.** [umbruch](https://github.com/manuel-rhdt/umbruch) itself is a command line that turns HTML and CSS into a PDF, and a Python
+package. It does not read Markdown. Use it for HTML that you make with something else, or on the `.html` from above; it
+also finds the fonts of your computer, and with `--no-system-fonts` it uses only its own, as the Studio does. Pandoc with umbruch works too, and
+reads much of the same Markdown, but its HTML is different, so the styles here do not fit it as they are. For a server or a script without
+Node.js there is the [PDF API](#pdf-api).
 
 ## Fonts
 
-The style sidebar offers the fonts built into umbruch: TeX Gyre Termes (Times-like serif), TeX Gyre Heros
-(Helvetica-like sans) and TeX Gyre Cursor (Courier-like mono). Math uses STIX Two Math. The WebAssembly build cannot
-read the fonts installed on the computer.
+Every style has four font options, for the text, the headings, the math and the code. They are `--font`, `--heading-font`,
+`--math-font` and `--code-font` in `blocks.css`, which also uses them, so a style of your own that imports it has them too.
 
-### Google Fonts
+Built into umbruch are TeX Gyre Termes (Times-like serif), TeX Gyre Heros (Helvetica-like sans), TeX Gyre Cursor
+(Courier-like mono), STIX Two Math and Latin Modern Math. The WebAssembly build cannot read the fonts installed on the
+computer.
 
-The font selects of the templates (`fonts: true` on a `variable-select`) also list the families of
-`public/google-fonts.js`: a curated list of text families that have static `.ttf` files in
-[google/fonts](https://github.com/google/fonts) (SIL Open Font License). When a compile finds one of them in the
-style sheet, the page fetches its regular, bold, italic and bold italic file from jsDelivr
-(`cdn.jsdelivr.net/gh/google/fonts`), keeps them in the browser's Cache API and adds them to the document as
-`@font-face` rules with `data:` URIs. Only the font file requests leave the machine, but they tell jsDelivr which
-families are used. If a file cannot be loaded (offline), the log says so and the generic family at the end of the
-font stack is used. The WOFF/WOFF2 files of the Google Fonts CSS API and variable fonts are not usable, because umbruch reads
-neither WOFF nor variation axes (it renders a variable font at its default instance), which is why the list is
-curated. To add a family, check which `<Prefix>-Regular|Bold|Italic|BoldItalic.ttf` files exist under
-`ofl/<family>/` and add a row. `REF` in the file is the commit of google/fonts.
+### Fonts from the web
+
+The font options also list the families of `public/web-fonts.js`: Computer Modern, the fonts of LaTeX, from the npm package
+`computer-modern`, and a selection of [Google Fonts](https://github.com/google/fonts), among them Noto Sans Math for formulas.
+All have the SIL Open Font License. When a compile finds one of them in the style sheet, the page fetches its files from
+jsDelivr, keeps them in the browser's Cache API and adds them to the document as `@font-face` rules with `data:` URIs. Only
+the font file requests leave the machine, but they tell jsDelivr which families are used. If a file cannot be loaded
+(offline), the log says so and the generic family at the end of the font stack is used. The comment at the top of the file
+says how to add a family.
+
+### A font of your own
+
+Put the file (OTF, TTF, WOFF or WOFF2) into `assets/` and name it in the custom CSS. A font for math needs the OpenType table `MATH`, or umbruch uses
+another one:
+
+```css
+@font-face { font-family: "Pagella Math"; src: url("assets/texgyrepagella-math.otf"); }
+:root { --math-font: "Pagella Math", math; }
+```
 
 ## Scripts without a built-in font
 
 The module does not contain the large Noto fallback fonts, so CJK, emoji and the less common scripts (Arabic,
 Indic, ...) are not drawn: the log lists the characters that had no font. Latin, Greek, Cyrillic and math are
 covered. A build with those fonts is 32 MB (`scripts/build-viewer.sh /path/to/umbruch --features embedded-fonts`). Loading them on demand is not implemented yet.
-
-## Command line
-
-```bash
-npm ci && scripts/fetch-umbruch.sh   # once
-node scripts/helium.js my-paper -o my-paper.pdf
-node scripts/helium.js my-paper -o my-paper.html
-```
-
-The folder is what **Export → Project (.zip)** unpacks to, or any folder laid out the same way: `main.md`
-(required), `template.html`, `style.css`, `custom.css` and `settings.json` (without them the template that
-`settings.json` names, or the default one), and the files under `assets/` (images, the bibliography, a `.csl` style). It runs the same
-`build` as the page (`public/pipeline.js`), so the HTML is the same; the PDF is made from it by the umbruch
-package in `public/umbruch`. Problems of the document and the umbruch log go to standard error. citeproc-js and
-citation-js come from `node_modules`; the CSL locales of a language other than English are fetched from jsDelivr.
 
 ## Inside: how umbruch runs
 
@@ -605,7 +612,7 @@ selection and rendering do not work with the touch handles, "Select all" and the
 copy of the text under it, which wraps the same way; if a browser wraps the two differently, the text has no colours.
 The page itself is never pinch-zoomed. `?latency` shows the 95th percentile of the time from input to
 screen, apart for keystrokes during a layout and the others. `compare.html` compares the
-preview with the PDF on the template examples.
+preview with the PDF on the examples.
 
 ## Development
 
@@ -613,15 +620,16 @@ preview with the PDF on the template examples.
   - `markdown.js` – Markdown ([markdown-it](https://github.com/markdown-it/markdown-it)) with `$…$` and
     `$$…$$` math converted to MathML by [Temml](https://temml.org), YAML front matter and the Pandoc
     extensions listed below
-  - `templates/blocks.js` – the CSS shared by all templates for those extensions (theorems, figures, numbered
+  - `structure.js` – the HTML around the text, from the front matter
+  - `styles/*.css` – the styles, and `blocks.css` with what they share (theorems, figures, numbered
     equations, cross-references, footnotes)
-  - `template.js` – the language of `template.html`
-  - `front-matter.js` – which fields the document has and the template uses, for the sidebar
-  - `styles.js` – reads the `@settings` of a style sheet and builds the document's CSS
+  - `examples/*/` – an example project for each style
+  - `style-library.js` – loads both, in the page and in Node
+  - `css-imports.js` – the `@import` in the custom CSS, and the files it names
+  - `styles.js` – reads the `@settings` of a style and builds the document's CSS
+  - `front-matter.js` – which fields the document has and the style shows, for the sidebar
   - `syntax-help.js` – the reference of the syntax, and where an entry is inserted
   - `css-variables.js` – finds and changes the options in the text of the custom CSS
-  - `default-template.js`, `templates/*.js` – the templates (default, letter, two-column article,
-    report), each with an example document
   - `app.js`, `index.html`, `style.css` – CodeMirror editor, sidebar, the preview
   - `viewer.js`, `viewer-worker.js` – the worker that lays the document out and paints its pages
   - `tiles.js` – which part of a page is painted, around what is in view
@@ -634,8 +642,8 @@ preview with the PDF on the template examples.
   - `umbruch/` – the WebAssembly package (`umbruch_wasm.js`, `umbruch_wasm_bg.wasm`); not in git,
     `scripts/build-viewer.sh` puts it there
 - `viewer/` – the Rust crate of that package: umbruch's own browser module plus `CpuViewer`, which paints the preview
-- `scripts/helium.js` – the command line, see below
-- `scripts/template-previews.js` – paints the pictures of the template chooser
+- `scripts/umbruch-studio.js` – the [command line](#on-your-computer)
+- `scripts/style-previews.js` – paints the pictures of the style chooser
 - `umbruch.ref` – the branch, tag or commit of umbruch that the deployed site is built from
 - `scripts/build-viewer.sh` – builds `viewer/` against a checkout of umbruch, as the deploy workflow does
 - `scripts/fetch-umbruch.sh` – the newest umbruch release instead: enough for the tests and the command line, but
@@ -661,7 +669,7 @@ node scripts/update-golden.js      # after a change that is meant to alter the g
 `test/cli.test.js` builds folders with the command line and compares the HTML with the pipeline's. `test/citations.test.js` covers the citations with `citeproc` from `node_modules` and the locale files of
 `test/fixtures/csl/` (the real ones, at the pinned commit), so it needs no network.
 
-`test/golden/*.md` are the corpus: the four template examples and `regression.md`, which has a labelled
+`test/golden/*.md` are the corpus: documents of each kind and `regression.md`, which has a labelled
 equation, cross-references (one to a missing target), a theorem, a figure and a table with captions, a code
 fence, a definition list, a footnote and raw HTML. `test/golden.test.js` renders each and compares the HTML and
 the model with the committed `.html` and `.model.json`.
@@ -694,13 +702,13 @@ There are no accounts and no guarantees. (The Studio does not use it: it renders
 
 ```sh
 curl https://pdf.umbruch.dev/ --data-binary @page.html -o page.pdf
-curl "https://pdf.umbruch.dev/markdown?template=article" --data-binary @paper.md -o paper.pdf
+curl "https://pdf.umbruch.dev/markdown?style=article" --data-binary @paper.md -o paper.pdf
 # with other files, each under the path that the document names it by
 curl https://pdf.umbruch.dev/markdown -F main.md=@paper.md -F assets/refs.bib=@refs.bib -o paper.pdf
 ```
 
-`/markdown` runs the pipeline of the Studio and takes the files of an exported project: `main.md`, `template.html`,
-`style.css`, `custom.css`, `settings.json` and `assets/`. The header `x-umbruch-pages` has the number of pages and
+`/markdown` runs the pipeline of the Studio and takes the files of an exported project: `main.md`, `custom.css`
+and the style sheets that it imports, `settings.json` and `assets/`. `?style=` is the `@import` of a style without a `custom.css`. The header `x-umbruch-pages` has the number of pages and
 `x-umbruch-log` the warnings.
 
 - **A PDF means that nothing known is missing.** If an image, font, style sheet or bibliography could not be loaded, a
@@ -712,7 +720,8 @@ curl https://pdf.umbruch.dev/markdown -F main.md=@paper.md -F assets/refs.bib=@r
 - **`?network=off`** loads nothing from the web, so the result depends only on what was sent.
 
 - **Images, fonts and style sheets** with an `https:` address are downloaded and put into the document, because umbruch
-  itself loads nothing from the web. `@import` and JavaScript are not supported.
+  itself loads nothing from the web. JavaScript is not supported, nor
+  `@import` in HTML that you send.
 - **Limits**: 10 MB for a document with its files; 30 downloads of 5 MB each, 15 MB together and 8 s for each, tried 3 times; 20
   requests a minute for each address.
 - **Storage**: documents are not stored. Files are asked for each time; only the fonts and locales that the pipeline

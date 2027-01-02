@@ -55,18 +55,17 @@
         <button data-side-tab="files" role="tab">Files</button>
       </div>
       <div class="side-body" id="style-panel">
-        <p class="side-note" id="input-description" hidden>Complete HTML goes to Umbruch as it is, with its own CSS. It has no template, options or custom CSS.</p>
-        <fieldset id="template-controls" class="template-controls">
-          <h2 class="side-heading">Template</h2>
-          <button class="template-card current" id="template-button" type="button" aria-haspopup="dialog">
-            <img id="template-image" alt="" width="60" height="85">
-            <span><strong id="template-name"></strong><small id="template-description"></small><span class="template-change">Change…</span></span>
+        <p class="side-note" id="input-description" hidden>Complete HTML goes to Umbruch as it is, with its own CSS. It has no style, options or custom CSS.</p>
+        <fieldset id="style-choice" class="style-choice">
+          <button class="style-card current" id="style-button" type="button" aria-haspopup="dialog">
+            <img id="style-image" alt="" width="60" height="85">
+            <span><strong id="style-name"></strong><small id="style-description"></small><span class="style-change">Change…</span></span>
           </button>
           <div class="side-heading-row">
             <h2 class="side-heading">Options</h2>
-            <button class="link-btn" id="reset-style" type="button" title="Take all options out of the custom CSS, so that the template's own values count">Reset</button>
+            <button class="link-btn" id="reset-style" type="button" title="Take all options out of the custom CSS, so that the values of the style count">Reset</button>
           </div>
-          <p class="side-note">Those you change (in bold) are CSS variables in your custom CSS, where you can add rules of your own. <button class="link-btn inline" id="open-custom-css" type="button">Open it</button></p>
+          <p class="side-note">The style is the first line of your custom CSS, and the options that you change (in bold) are CSS variables below it. Add rules of your own there. <button class="link-btn inline" id="open-custom-css" type="button">Open it</button></p>
           <div id="style-controls"></div>
         </fieldset>
       </div>
@@ -75,7 +74,7 @@
           <span>Input</span>
           <span class="field"><select id="input-format">
             <option value="markdown">Markdown</option>
-            <option value="fragment">HTML in a template</option>
+            <option value="fragment">HTML with the style</option>
             <option value="complete">Complete HTML</option>
           </select></span>
         </label>
@@ -119,7 +118,7 @@
         <span class="tab active" id="source-tab">main.md</span>
         <div class="source-switch" role="group" aria-label="Source view">
           <button data-source="markdown" class="active" title="Edit document content">Content</button>
-          <button data-source="custom-css" title="Your own rules and styles, applied after the template and kept when you change it">Custom CSS</button>
+          <button data-source="custom-css" title="The style sheet of the document: the style it imports and your own rules">Custom CSS</button>
           <button data-source="html" title="View the generated HTML (read-only)">Generated HTML</button>
         </div>
         <span class="pane-hint" id="source-hint"></span>
@@ -144,7 +143,7 @@
         </details>
       </div>
       <div class="css-help" id="css-help" hidden>
-        <p>These rules come after those of the template and stay when you choose another one. The options of the <b>Style</b> panel are the variables in <code>:root</code>; change them here or there. <b>Generated HTML</b> shows the elements that a rule can select.</p>
+        <p>The <code>@import</code> in the first line is the style. Your rules below it count more, and stay when you choose another style. The options of the <b>Style</b> panel are the variables in <code>:root</code>; change them here or there. <b>Generated HTML</b> shows the elements that a rule can select.</p>
         <button class="reset-btn" id="css-example" type="button">Insert an example rule</button>
       </div>
       <div class="editor-host" id="editor-host"></div>
@@ -221,19 +220,24 @@
     </section>
   </main>
 
-  <dialog class="template-dialog" id="template-dialog" aria-labelledby="template-dialog-title">
-    <h2 id="template-dialog-title">Choose a template</h2>
-    <p>A template sets the look of the whole document, like a LaTeX document class, and brings its own options and front matter fields. Your text and your custom CSS stay.</p>
-    <div class="template-grid" id="template-grid"></div>
+  <dialog class="style-dialog" id="style-dialog" aria-labelledby="style-dialog-title">
+    <h2 id="style-dialog-title">Choose a style</h2>
+    <p>A style is a CSS file that sets the look of the whole document, like a LaTeX document class. Choosing one changes the <code>@import</code> line of your custom CSS. Your text and your own rules stay.</p>
+    <div class="style-grid" id="style-grid"></div>
     <h3>None of these?</h3>
-    <p>A template is not a limit. <b>Custom CSS</b> can change everything that you see, and <b>Blank</b> leaves all of it to you; its example shows how far a little CSS goes. To change the HTML as well, export the project, edit its <code>template.html</code> and <code>style.css</code>, and import the two files again.</p>
-    <form method="dialog"><button class="reset-btn" id="template-import" value="import">Import template files…</button><button class="reset-btn">Cancel</button></form>
+    <p>A style is not a limit. Your custom CSS can change everything that you see, and <b>Blank</b> leaves all of it to you; its example shows how far a little CSS goes. For a style to use again in other documents, add a CSS file of your own. It can begin with <code>@import "article.css";</code> and change that, or start from a copy of the current style.</p>
+    <form method="dialog">
+      <button class="reset-btn" id="style-download" type="button">Download the current style</button>
+      <button class="reset-btn" id="style-add" value="add">Add a CSS file…</button>
+      <button class="reset-btn">Cancel</button>
+    </form>
+    <input type="file" id="style-input" accept=".css" hidden>
   </dialog>
 
-  <dialog class="template-dialog" id="examples-dialog" aria-labelledby="examples-dialog-title">
+  <dialog class="style-dialog" id="examples-dialog" aria-labelledby="examples-dialog-title">
     <h2 id="examples-dialog-title">Open an example</h2>
-    <p>A finished document for each template. It opens in place of the current document, with its own template, CSS and files. To look something up while you write, use <b>Syntax</b> above the editor.</p>
-    <div class="template-grid" id="examples-grid"></div>
+    <p>A finished document for each style. It opens in place of the current document, with its own CSS and files. To look something up while you write, use <b>Syntax</b> above the editor.</p>
+    <div class="style-grid" id="examples-grid"></div>
     <form method="dialog"><button class="reset-btn">Cancel</button></form>
   </dialog>
 
@@ -245,7 +249,7 @@
     <p>Write Markdown with TeX math, citations and cross-references, and get a typeset PDF. Everything is laid out in your browser. There is no account and nothing to install.</p>
 
     <h3>Why</h3>
-    <p>LaTeX and Typst set good pages from languages of their own. Here the document is HTML and its design is CSS, so what you know from the web carries over, and a template is a style sheet. Browsers print HTML, but without footnotes, page floats or a bibliography. <a href="https://github.com/manuel-rhdt/umbruch" target="_blank" rel="noopener">Umbruch</a>, the layout engine behind this page, has the first two, and the Studio adds the third.</p>
+    <p>LaTeX and Typst set good pages from languages of their own. Here the document is HTML and its design is CSS, so what you know from the web carries over, and what LaTeX calls a document class is a style sheet. Browsers print HTML, but without footnotes, page floats or a bibliography. <a href="https://github.com/manuel-rhdt/umbruch" target="_blank" rel="noopener">Umbruch</a>, the layout engine behind this page, has the first two, and the Studio adds the third.</p>
 
     <h3>How it works</h3>
     <ol>
@@ -253,20 +257,28 @@
       <li><b>HTML to pages.</b> Umbruch is written in Rust and runs here as WebAssembly. It chooses the line breaks of a whole paragraph together, as TeX does (Knuth and Plass), and the page breaks of the whole document together. It also sets the math, footnotes, columns and floats.</li>
       <li><b>Pages to preview and PDF.</b> Both come from the same layout. The PDF has real text, links and tags for screen readers.</li>
     </ol>
-    <p>The same engine is a <a href="https://github.com/manuel-rhdt/umbruch#install" target="_blank" rel="noopener">command-line program and a Python package</a>, and an exported project can be built outside the browser.</p>
+    <p>The same engine is a <a href="https://github.com/manuel-rhdt/umbruch#install" target="_blank" rel="noopener">command-line program and a Python package</a>.</p>
 
-    <h3 id="about-front-matter">Front matter and templates</h3>
-    <p>A document can start with fields in YAML. They hold what the document says, and the template decides where and how it is shown:</p>
+    <h3 id="about-front-matter">Text, structure, style</h3>
+    <p>A document can start with fields in YAML. They say what the document contains, and nothing about its look:</p>
     <pre>---
 title: On *Gaussian* integrals
 date: 1 May 2027
 ---</pre>
-    <p>A template is HTML and CSS. Its HTML names the fields, and <code>$body$</code> is your text:</p>
-    <pre>$if(title)$
-&lt;h1 class="title"&gt;$title$&lt;/h1&gt;
-$endif$
-&lt;main&gt;$body$&lt;/main&gt;</pre>
-    <p>Its CSS sets the look, here with a rule for <code>.title</code>. Only fields that the template names appear on the page. The <b>Style</b> panel lists them. Your own rules go into <b>Custom CSS</b>. The template itself cannot be edited here yet, only in an exported project. The <a href="https://github.com/manuel-rhdt/umbruch-studio#front-matter-and-templates" target="_blank" rel="noopener">README</a> has the rest: lists, authors and loops.</p>
+    <p>The Studio makes the same HTML from this for every document: a <code>&lt;header&gt;</code> with the fields, such as <code>&lt;h1 class="title"&gt;</code> and <code>&lt;p class="date"&gt;</code>, and a <code>&lt;main&gt;</code> with the text. <b>Generated HTML</b> shows it.</p>
+    <p>The look is the style, which is CSS and nothing else. Your <b>Custom CSS</b> imports it in the first line and can go on from there:</p>
+    <pre>@import "book.css";
+
+:root { --size: 12pt; }
+.title { color: #8b1e3f; }
+.field-version { display: block; }</pre>
+    <p>The <b>Document</b> panel lists the fields that the style shows. Any other field, here <code>version</code>, is hidden until a rule like the last one shows it. The <a href="https://github.com/manuel-rhdt/umbruch-studio#text-structure-style" target="_blank" rel="noopener">README</a> has all the elements.</p>
+
+    <h3>On your computer</h3>
+    <p>An exported project is a folder of plain files that builds to the same PDF without the browser, with <a href="https://nodejs.org" target="_blank" rel="noopener">Node.js</a>:</p>
+    <pre>npm install -g github:manuel-rhdt/umbruch-studio
+umbruch-studio my-project --watch</pre>
+    <p>It builds again after every change, so that you can write in your own editor. <a href="https://github.com/manuel-rhdt/umbruch-studio#on-your-computer" target="_blank" rel="noopener">More about it</a>.</p>
 
     <h3>Limits</h3>
     <ul>
@@ -322,29 +334,20 @@ $endif$
 
   <script src="markdown.js"></script>
   <script src="citations.js"></script>
-  <script src="template.js"></script>
+  <script src="structure.js"></script>
   <script src="front-matter.js"></script>
-  <script src="google-fonts.js"></script>
-  <script src="style-groups.js"></script>
+  <script src="web-fonts.js"></script>
   <script src="css-variables.js"></script>
+  <script src="css-imports.js"></script>
   <script src="styles.js"></script>
-  <script src="templates/blocks.js"></script>
-  <script src="default-template.js"></script>
-  <script src="templates/letter.js"></script>
-  <script src="templates/article.js"></script>
-  <script src="templates/report.js"></script>
-  <script src="templates/book.js"></script>
-  <script src="templates/slides.js"></script>
-  <script src="templates/sheet.js"></script>
-  <script src="templates/blank.js"></script>
+  <script src="style-library.js"></script>
   <script src="syntax-help.js"></script>
-  <script src="example.js"></script>
   <script src="editor-markdown.js"></script>
   <script src="plain-editor.js"></script>
   <script src="storage.js"></script>
   <script src="zip.js"></script>
-  <script src="workspace.js"></script>
   <script src="workspace-assets.js"></script>
+  <script src="workspace.js"></script>
   <script src="pipeline.js"></script>
   <script src="scroll-map.js"></script>
   <script src="tiles.js"></script>

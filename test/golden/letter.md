@@ -15,7 +15,7 @@ subject: Your enquiry of 14 November 2026
 
 Dear Ms Mustermann,
 
-thank you for your letter. This template follows DIN 5008. The sender, the recipient, the date and
+thank you for your letter. This style follows DIN 5008. The sender, the recipient, the date and
 the subject are the *front matter*, the lines between the dashes at the top of the text.
 
 The address sits where the window of a DL envelope is, and the marks on the left edge show where

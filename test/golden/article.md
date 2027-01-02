@@ -12,7 +12,7 @@ bibliography: assets/example.bib
 
 LaTeX sets beautiful pages, but it is hard to turn its source into a good web page. HTML works everywhere, but browsers were not made for print: they normally fill a paragraph line by line, and have neither footnotes nor figures that float to the top of a page.
 
-Umbruch takes HTML and CSS as the format of the document and sets it with the methods of TeX. A document class is then a style sheet: pick the Report template in the **Style** panel, and this article becomes a report without a change to its text.
+Umbruch takes HTML and CSS as the format of the document and sets it with the methods of TeX. A document class is then a style sheet: pick the Report style in the **Style** panel, and this article becomes a report without a change to its text.
 
 ## From text to page {#sec-pipeline}
 

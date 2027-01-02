@@ -1,0 +1,30 @@
+@import "blank.css";
+
+:root {
+  --page-size: A5;
+  --margin-top: 14mm;
+  --margin-bottom: 14mm;
+  --margin-left: 14mm;
+  --margin-right: 14mm;
+  --font: "TeX Gyre Heros", sans-serif;
+  --size: 9.5pt;
+}
+
+/* the title on a band of colour that goes to the edges of the page */
+header { margin: -14mm -14mm 9mm; padding: 16mm 14mm 9mm; background-color: #f4c152; }
+header .title { margin: 0; font-size: 38pt; line-height: 1; }
+header .subtitle { margin: 3mm 0 0; font-size: 11pt; }
+h2 { margin: 0 0 3mm; font-size: 12pt; color: #a3401f; }
+
+/* ::: ingredients */
+.ingredients { float: left; width: 38mm; margin: 0 8mm 6mm 0; padding: 4mm; background-color: #fdf3dc; }
+.ingredients ul { margin: 0; padding: 0; list-style: none; }
+.ingredients li { padding: 1.2mm 0; border-top: 0.4pt solid #e2c98c; }
+
+/* the steps, with large numbers */
+main > ol { margin: 0; padding: 0; list-style: none; counter-reset: step; }
+main > ol > li { position: relative; margin: 0 0 4mm 54mm; padding-left: 8mm; counter-increment: step; }
+main > ol > li::before { content: counter(step); position: absolute; left: 0; top: -1mm; font-size: 18pt; font-weight: bold; color: #f4c152; }
+
+/* ::: hint */
+.hint { clear: both; margin-top: 8mm; padding-top: 3mm; border-top: 0.4pt solid #e2c98c; font-size: 8.5pt; color: #6b5a3a; }

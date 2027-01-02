@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 70" width="320" height="70" font-family="TeX Gyre Heros, Helvetica, Arial, sans-serif" text-anchor="middle">
+  <rect x="1" y="8" width="66" height="34" rx="3" fill="#f7eef1" stroke="#a3123f"/>
+  <text x="34" y="29" font-size="9.5" font-weight="bold" fill="#3a202e">Markdown</text>
+  <text x="34" y="55" font-size="7.5" fill="#444444">TeX math</text>
+  <text x="34" y="65" font-size="7.5" fill="#444444">BibTeX</text>
+  <path d="M69 25h12m-4 -3.5l4 3.5l-4 3.5" fill="none" stroke="#3a202e"/>
+  <rect x="85" y="8" width="66" height="34" rx="3" fill="#f7eef1" stroke="#a3123f"/>
+  <text x="118" y="29" font-size="9.5" font-weight="bold" fill="#3a202e">HTML</text>
+  <text x="118" y="55" font-size="7.5" fill="#444444">MathML</text>
+  <text x="118" y="65" font-size="7.5" fill="#444444">CSS</text>
+  <path d="M153 25h12m-4 -3.5l4 3.5l-4 3.5" fill="none" stroke="#3a202e"/>
+  <rect x="169" y="8" width="66" height="34" rx="3" fill="#f7eef1" stroke="#a3123f"/>
+  <text x="202" y="29" font-size="9.5" font-weight="bold" fill="#3a202e">Layout</text>
+  <text x="202" y="55" font-size="7.5" fill="#444444">lines, columns</text>
+  <text x="202" y="65" font-size="7.5" fill="#444444">pages</text>
+  <path d="M237 25h12m-4 -3.5l4 3.5l-4 3.5" fill="none" stroke="#3a202e"/>
+  <rect x="253" y="8" width="66" height="34" rx="3" fill="#f7eef1" stroke="#a3123f"/>
+  <text x="286" y="29" font-size="9.5" font-weight="bold" fill="#3a202e">PDF</text>
+  <text x="286" y="55" font-size="7.5" fill="#444444">and preview</text>
+</svg>

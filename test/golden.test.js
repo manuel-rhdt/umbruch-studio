@@ -17,14 +17,14 @@ for (const name of goldenNames()) {
   });
 }
 
-// the boundary: body_html and model are all that the template needs, and they survive
+// the boundary: body_html and model are all that the page needs, and they survive
 // being sent through JSON (as they will between a worker and the page)
-test("boundary: the template variables are the same after JSON, for the whole corpus", () => {
+test("boundary: what the page needs is the same after JSON, for the whole corpus", () => {
   const markdown = require("../public/markdown.js");
   for (const name of goldenNames()) {
     const { body_html, model } = markdown.renderBody(fs.readFileSync(path.join(goldenDir, `${name}.md`), "utf8"), {});
     const sent = JSON.parse(JSON.stringify({ body_html, model }));
-    assert.deepEqual(markdown.templateVariables(sent), markdown.templateVariables({ body_html, model }), name);
+    assert.deepEqual(markdown.pageVariables(sent), markdown.pageVariables({ body_html, model }), name);
   }
 });
 
@@ -39,6 +39,6 @@ test("boundary: body_html has no title block, and the model has the target index
   assert.equal(model.ids["eq-system"], "div");
 });
 
-test("golden: the corpus covers the seven templates, the regression document and citations", () => {
+test("golden: the corpus covers the kinds of documents, the regression document and citations", () => {
   assert.deepEqual(goldenNames(), ["article", "book", "citations", "default", "letter", "regression", "report", "sheet", "slides"]);
 });

@@ -10,10 +10,19 @@
 <div class="abstract-title"></div>
 <p>This document is written in Markdown with TeX math and typeset by <em>Umbruch</em>, an HTML and CSS
 layout engine written in Rust. Edit the text on the left, change the look in the <strong>Style</strong>
-panel, or pick another template there.</p>
+panel, or pick another style there.</p>
 
 </div>
 </header>
+<nav class="toc" role="doc-toc">
+<p class="toc-title"></p>
+<ul>
+<li class="toc-2"><div class="toc-entry" data-target="#introduction"><a href="#introduction">Introduction</a></div></li>
+<li class="toc-2"><div class="toc-entry" data-target="#main-result"><a href="#main-result">Main result</a></div></li>
+<li class="toc-2"><div class="toc-entry" data-target="#html-and-print-css"><a href="#html-and-print-css">HTML and print CSS</a></div></li>
+<li class="toc-2"><div class="toc-entry" data-target="#things-to-try"><a href="#things-to-try">Things to try</a></div></li>
+</ul>
+</nav>
 <main>
 <h2 id="introduction">Introduction</h2>
 <p>The integral of <math display="inline"><mrow><mi>f</mi><mrow><mo fence="true" form="prefix" stretchy="false">(</mo><mi>x</mi><mo fence="true" form="postfix" stretchy="false">)</mo></mrow><mo>=</mo><msup><mi>e</mi><mrow class="tml-sml-pad"><mo form="prefix" stretchy="false" lspace="0em" rspace="0em">−</mo><msup><mi>x</mi><mn class="tml-sml-pad">2</mn></msup></mrow></msup></mrow></math> over the real line is one of the most frequently encountered
@@ -44,5 +53,4 @@ integrals in analysis, probability and mathematical physics.<span class="footnot
 </ul>
 <div class="codeblock language-python"><div><span class="syntax-keyword">def</span> <span class="syntax-def">gaussian</span>(<span class="syntax-variable">x</span>):</div><div>&#160;&#160;&#160;&#160;<span class="syntax-keyword">return</span> <span class="syntax-variable">math</span>.<span class="syntax-property">exp</span>(<span class="syntax-operator">-</span><span class="syntax-variable">x</span> <span class="syntax-operator">*</span><span class="syntax-operator">*</span> <span class="syntax-number">2</span>)</div></div>
 <p>Visit <a href="https://github.com/manuel-rhdt/umbruch">the Umbruch repository</a> for more.</p>
-
 </main>

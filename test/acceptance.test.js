@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { run } = require("../scripts/helium.js");
+const { run } = require("../scripts/umbruch-studio.js");
 
 const hasUmbruch = fs.existsSync(path.join(__dirname, "../public/umbruch/umbruch_wasm_bg.wasm"));
 const skip = hasUmbruch ? false : "public/umbruch is missing (run scripts/fetch-umbruch.sh)";
@@ -36,22 +36,21 @@ author: [Ada Example, {name: Bo Example, affiliation: Institute of Boxes}]
 
 ![A box that is gone](assets/img/gone.png)
 `,
-  "template.html": "<article class=\"report\">\n<h1 class=\"title\">$title$</h1>\n<p>$for(author)$$author.name$$sep$, $endfor$</p>\n<main>\n$body$</main>\n<footer>$title$ ($lang$)</footer>\n</article>\n",
-  "style.css": "@page { size: A5; }\narticle.report { background: url(assets/img/box.svg); }\n",
+  "custom.css": "@import \"boxes.css\";\n\n.title { color: #aa0000; }\n",
+  "boxes.css": "@import \"report.css\";\n@page { size: A5; }\nmain { background: url(assets/img/box.svg); }\n",
   "assets/img/box.svg": svg,
 };
 
-test("acceptance, files: a template of its own and a subfolder image, in HTML and PDF; a missing file is flagged", async () => {
+test("acceptance, files: a style of its own and a subfolder image, in HTML and PDF; a missing file is flagged", async () => {
   const dir = workspace(article);
   const { messages, io } = collect();
   const html = path.join(dir, "out.html");
   const result = await run([dir, "-o", html], io);
   const text = fs.readFileSync(html, "utf8");
   assert.match(text, /<html lang="de">/);
-  assert.match(text, /<article class="report">\n<h1 class="title">A report on boxes<\/h1>\n<p>Ada Example, Bo Example<\/p>\n<main>/);
-  assert.match(text, /<footer>A report on boxes \(de\)<\/footer>/);
+  assert.match(text, /<h1 class="title">A report on boxes<\/h1>\n<div class="authors">[^]*Ada Example[^]*Bo Example[^]*<main>/);
   assert.match(text, /<img src="data:image\/svg\+xml;base64,/);
-  assert.match(text, /@page \{ size: A5; \}\narticle\.report \{ background: url\(data:image\/svg\+xml;base64,/);
+  assert.match(text, /@page \{ size: A5; \}\nmain \{ background: url\(data:image\/svg\+xml;base64,[^]*\.title \{ color: #aa0000; \}/);
   assert.ok(text.indexOf("size: A5") > text.indexOf("<style>"), "the print sheet is in the document");
   assert.deepEqual(result.errors.length, 1, result.errors.join("\n"));
   assert.match(messages.join("\n"), /\[WARN markdown\] .*assets\/img\/gone\.png|image/i);
