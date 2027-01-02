@@ -11,9 +11,9 @@ routes = [
   { pattern = "pdf.umbruch.dev", custom_domain = true }
 ]
 
-# the files of public/csl
+# the files of public/csl and public/styles
 rules = [
-  { type = "Text", globs = ["**/*.csl", "**/*.xml"], fallthrough = true }
+  { type = "Text", globs = ["**/*.csl", "**/*.xml", "**/*.css"], fallthrough = true }
 ]
 
 # For each address and each location of Cloudflare

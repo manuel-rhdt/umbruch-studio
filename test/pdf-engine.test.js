@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
+const { library } = require("./library-helpers.js");
 const pkg = path.join(__dirname, "../worker/src/pkg");
 // (the workflow of the Worker sets PDF_ENGINE, so that the tests cannot be left out there)
 const skip = fs.existsSync(path.join(pkg, "umbruch_wasm_bg.wasm")) || process.env.PDF_ENGINE ? false : "worker/src/pkg has no engine (see .github/workflows/worker.yml)";
@@ -27,7 +28,8 @@ async function check(kind, main, files = {}, options = {}) {
   const converted = await convert(kind, new Map(sent.map(([name, value]) => [name, typeof value === "string" ? new TextEncoder().encode(value) : value])), {
     csl,
     load: createFetcher({ fetch: web, limits: { ...LIMITS, pauses: [0, 0] }, network: options.network }),
-    template: options.template,
+    style: options.style,
+    styles: library.files,
   });
   const { log, error, pages } = engine.render(converted.html);
   assert.equal(error, undefined);
@@ -112,8 +114,8 @@ test("pdf api: Markdown", { skip }, async () => {
   assert.deepEqual((await check("markdown", "---\nbibliography: assets/no.bib\n---\n\nx")).errors, ["file_missing assets/no.bib"]);
   assert.ok((await check("markdown", "---\ntitle: [a\n---\n\nx")).errors.includes("document_error"));
 
-  for (const { id, example, files = {} } of globalThis.HELIUM_TEMPLATES) {
-    const { problems } = await check("markdown", example ?? "# A\n\nText", files, { template: id });
+  for (const [id, { source, customCss, assets }] of Object.entries(library.examples)) {
+    const { problems } = await check("markdown", source, { "custom.css": customCss, ...assets });
     assert.deepEqual(problems, [], `the example of ${id}`);
   }
 });

@@ -5,7 +5,7 @@ date: 28 November 2026
 abstract: |
   This document is written in Markdown with TeX math and typeset by *Umbruch*, an HTML and CSS
   layout engine written in Rust. Edit the text on the left, change the look in the **Style**
-  panel, or pick another template there.
+  panel, or pick another style there.
 ---
 
 ## Introduction

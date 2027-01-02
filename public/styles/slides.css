@@ -1,0 +1,215 @@
+/* @style
+name: Slides
+description: A talk with a title slide and a slide for every section, in 16:9 or 4:3.
+fields: [title, subtitle, author, date]
+*/
+@import "blocks.css";
+
+/* @settings
+name: Slides
+id: slides
+settings:
+  - id: slide-format
+    title: Format
+    type: variable-select
+    options:
+      - { label: Wide (16:9), value: 160mm 90mm }
+      - { label: Standard (4:3), value: 128mm 96mm }
+  - id: page-numbers
+    title: Page numbers
+    type: class-select
+    options:
+      - { label: None, value: page-numbers-none }
+      - { label: Bottom left, value: page-numbers-left }
+      - { label: Bottom center, value: page-numbers-center }
+      - { label: Bottom right, value: page-numbers-right }
+  - id: accent
+    title: Accent color
+    type: variable-color
+*/
+
+/* @settings
+name: Text
+id: text
+settings:
+  - id: font
+    title: Font
+    type: variable-select
+    fonts: true
+    options:
+      - { label: TeX Gyre Heros (sans), value: '"TeX Gyre Heros", sans-serif' }
+      - { label: TeX Gyre Termes (serif), value: '"TeX Gyre Termes", serif' }
+      - { label: TeX Gyre Cursor (mono), value: '"TeX Gyre Cursor", monospace' }
+  - id: size
+    title: Font size
+    type: variable-number
+    min: 8
+    max: 14
+    step: 0.5
+    format: pt
+  - id: line-height
+    title: Line height
+    type: variable-number
+    min: 1
+    max: 2
+    step: 0.05
+  - id: align
+    title: Alignment
+    type: variable-select
+    options:
+      - { label: Left, value: left }
+      - { label: Justified, value: justify }
+  - id: text-color
+    title: Text color
+    type: variable-color
+  - id: link-color
+    title: Link color
+    type: variable-color
+    optional: true
+  - id: paragraph-spacing
+    title: Paragraph spacing
+    type: variable-number
+    min: 0
+    max: 2
+    step: 0.05
+    format: em
+*/
+
+/* @settings
+name: Headings
+id: headings
+settings:
+  - id: numbered
+    title: Number the slides' titles
+    type: class-toggle
+  - id: heading-font
+    title: Font
+    type: variable-select
+    fonts: true
+    options:
+      - { label: Same as the text, value: var(--font) }
+      - { label: TeX Gyre Termes (serif), value: '"TeX Gyre Termes", serif' }
+      - { label: TeX Gyre Heros (sans), value: '"TeX Gyre Heros", sans-serif' }
+  - id: title-size
+    title: Title size
+    type: variable-number
+    min: 1
+    max: 4
+    step: 0.05
+  - id: section-size
+    title: Size of the slides' titles
+    type: variable-number
+    min: 0.8
+    max: 3
+    step: 0.05
+*/
+
+/* The values of the options. A document changes them in its custom.css, after the line that imports this file. */
+:root {
+  --slide-format: 160mm 90mm;
+  --page-numbers: right;
+  --accent: #1f4e79;
+  --font: "TeX Gyre Heros", sans-serif;
+  --size: 11pt;
+  --line-height: 1.3;
+  --align: left;
+  --text-color: #1a1a1a;
+  --paragraph-spacing: 0.6em;
+  --numbered: no;
+  --heading-font: var(--font);
+  --title-size: 2;
+  --section-size: 1.4;
+}
+
+@page { size: var(--slide-format); margin: 8mm 10mm 9mm 10mm; }
+body.page-numbers-left { page: numbered-left; }
+@page numbered-left { @bottom-left { content: counter(page); font-family: var(--font); font-size: 7pt; color: #777777; } }
+body.page-numbers-center { page: numbered-center; }
+@page numbered-center { @bottom-center { content: counter(page); font-family: var(--font); font-size: 7pt; color: #777777; } }
+body.page-numbers-right { page: numbered-right; }
+@page numbered-right { @bottom-right { content: counter(page); font-family: var(--font); font-size: 7pt; color: #777777; } }
+@page cover { margin: 8mm 14mm; }
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  font-size: var(--size);
+  line-height: var(--line-height);
+  text-align: var(--align);
+  color: var(--text-color);
+}
+
+/* the title slide */
+header {
+  page: cover;
+  break-after: page;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 72mm;
+  text-align: left;
+}
+header .title {
+  margin: 0;
+  padding-bottom: 3mm;
+  border-bottom: 1.5pt solid var(--accent);
+  font-size: calc(var(--size) * var(--title-size));
+}
+header .subtitle { margin: 3mm 0 0 0; font-size: calc(var(--size) * 1.2); color: #444444; }
+header .authors { margin: 7mm 0 0 0; }
+header .author { margin: 0 8mm 0 0; }
+header .affiliation, header .email { font-size: calc(var(--size) * 0.8); color: #666666; }
+header .date { margin: 3mm 0 0 0; font-size: calc(var(--size) * 0.8); color: #666666; }
+
+header:not(:has(.title)), .abstract { display: none; }
+
+/* a slide begins with every section, and at a line --- for one without a title */
+main h2 { break-before: page; }
+main hr { break-before: page; margin: 0; border: none; height: 0; }
+/* ## Part two {.section}: a slide with nothing but this title */
+main h2.section { page: cover; break-after: page; padding-top: 27mm; font-size: calc(var(--size) * var(--title-size)); }
+
+h1, h2, h3, h4 {
+  font-family: var(--heading-font);
+  font-weight: bold;
+  line-height: 1.15;
+  text-align: left;
+  color: var(--accent);
+}
+main h1 { margin: 0 0 4mm 0; font-size: calc(var(--size) * var(--title-size)); }
+h2 { margin: 0 0 4mm 0; font-size: calc(var(--size) * var(--section-size)); }
+h3 { margin: 0.8em 0 0.3em 0; font-size: calc(var(--size) * 1.05); }
+h4 { margin: 0.6em 0 0.2em 0; font-size: var(--size); }
+body.numbered main h2:not(.unnumbered)::before { content: var(--section) "  "; }
+body.numbered main h3:not(.unnumbered)::before { content: var(--section) "." counter(subsection) "  "; }
+body.numbered main h4:not(.unnumbered)::before { content: var(--section) "." counter(subsection) "." counter(subsubsection) "  "; }
+
+p { margin: 0 0 var(--paragraph-spacing) 0; }
+ul, ol { margin: 0 0 var(--paragraph-spacing) 0; padding-left: 1.3em; }
+li { margin-bottom: 0.3em; }
+li > ul, li > ol { margin: 0.3em 0 0 0; }
+strong, b { font-weight: bold; }
+em, i { font-style: italic; }
+a { color: var(--link-color, var(--accent)); text-decoration: none; }
+a.xref, sup.footnote-ref a { color: inherit; }
+blockquote { margin: 0 0 var(--paragraph-spacing) 0; padding-left: 4mm; border-left: 1.5pt solid #cccccc; color: #444444; }
+math[display="block"] { margin-top: 0.6em; margin-bottom: 0.6em; }
+
+code { font-family: "TeX Gyre Cursor", monospace; font-size: 0.9em; }
+.codeblock {
+  font-family: "TeX Gyre Cursor", monospace;
+  font-size: calc(var(--size) * 0.75);
+  line-height: 1.3;
+  margin: 0 0 0.8em 0;
+  padding: 2mm;
+  background-color: #f3f4f6;
+  text-align: left;
+}
+
+table { border-collapse: collapse; margin: 0 0 0.8em 0; font-size: calc(var(--size) * 0.9); }
+th { text-align: left; border-bottom: 0.8pt solid var(--accent); padding: 1.5pt 8pt; }
+td { padding: 1.5pt 8pt; border-bottom: 0.4pt solid #cccccc; }
+/* a picture leaves room for the title and the caption */
+img { max-height: 52mm; }
+.footnote { font-size: calc(var(--size) * 0.7); }
+.bibliography { font-size: calc(var(--size) * 0.8); }

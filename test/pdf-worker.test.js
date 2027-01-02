@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
+const { library } = require("./library-helpers.js");
 const file = (name) => fs.readFileSync(path.join(__dirname, "../public", name), "utf8");
 const csl = Object.fromEntries(["csl/author-date.csl", "csl/locales-en-US.xml", "csl/locales.json"].map((name) => [name, file(name)]));
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
@@ -99,7 +100,7 @@ test("pdf api: what is not fetched", async () => {
 test("pdf api: Markdown with the files of a project", async () => {
   const { BadRequest, convert, createFetcher } = await modules();
   const { asked, fetch } = web({});
-  const run = (files, options) => convert("markdown", new Map(Object.entries(files).map(([name, text]) => [name, typeof text === "string" ? bytes(text) : text])), { load: createFetcher({ fetch }), csl, ...options });
+  const run = (files, options) => convert("markdown", new Map(Object.entries(files).map(([name, text]) => [name, typeof text === "string" ? bytes(text) : text])), { load: createFetcher({ fetch }), csl, styles: library.files, ...options });
   const { html, problems } = await run({
     "main.md": "---\ntitle: Waves\nbibliography: assets/a.bib\n---\n\n![A dot](assets/i.png)\n\nAs in [@ada].\n\n```python\nreturn 1\n```\n",
     "assets/a.bib": "@article{ada, title={On X}, author={Ada B}, year=2001, journal={J}}",
@@ -115,8 +116,14 @@ test("pdf api: Markdown with the files of a project", async () => {
   assert.ok(asked.length && asked.every((url) => url.startsWith("https://cdn.jsdelivr.net/gh/google/fonts@")));
   assert.match(lato.problems[0].message, /Lato-Regular\.ttf: the server answered 404/);
 
-  assert.match((await run({ "main.md": "# x" }, { template: "slides" })).html, /16in|slide/i);
-  await assert.rejects(run({ "main.md": "x" }, { template: "nope" }), BadRequest);
+  assert.match((await run({ "main.md": "# x" }, { style: "slides" })).html, /--slide-format/);
+  const own = { "main.md": "x", "custom.css": '@import "thesis.css";\np { color: green }', "thesis.css": '@import "article.css";\np { color: blue }' };
+  const thesis = await run(own);
+  assert.deepEqual(thesis.problems, []);
+  assert.match(thesis.html, /--columns[^]*p \{ color: blue \}[^]*p \{ color: green \}/);
+  const other = await run(own, { style: "slides" });
+  assert.match(other.html, /--slide-format[^]*p \{ color: green \}/, "the option changes only the @import");
+  assert.match((await run({ "main.md": "x", "custom.css": '@import "no.css";' })).problems[0].message, /no\.css.*there is no such file/);
   await assert.rejects(run({ "main.md": "x", "settings.json": "{" }), /settings\.json is not valid JSON/);
   await assert.rejects(run({ "custom.css": "x" }), /there is no main\.md/);
   await assert.rejects(run({ "main.md": Buffer.from([255, 254]) }), /not UTF-8/);

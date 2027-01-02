@@ -11,7 +11,8 @@
   const PREFS_KEY = "helium-studio:prefs";
   const LEGACY_KEY = "helium-studio:markdown"; // document and preferences together; only read
 
-  const DOC_FIELDS = ["name", "source", "templateHtml", "template", "templateId", "styleValues", "markdownPreprocessing", "completeHtml", "customCss", "githubProject", "assetEntries"];
+  const DOC_FIELDS = ["name", "source", "markdownPreprocessing", "completeHtml", "customCss", "githubProject", "assetEntries"];
+  const OLD_FIELDS = ["templateHtml", "template", "templateId", "styleValues"]; // only read, see `adopt` in workspace.js
   const pick = (object, keys) => Object.fromEntries(keys.filter((k) => k in object).map((k) => [k, object[k]]));
 
   // `getStorage` may throw (storage disabled), as may every access
@@ -32,8 +33,8 @@
       const stored = read(DOC_KEY);
       const legacy = read(LEGACY_KEY) || {};
       revision = stored?.rev ?? 0;
-      const doc = stored?.doc ?? pick(legacy, DOC_FIELDS);
-      const prefs = read(PREFS_KEY) ?? Object.fromEntries(Object.entries(legacy).filter(([k]) => !DOC_FIELDS.includes(k)));
+      const doc = stored?.doc ?? pick(legacy, [...DOC_FIELDS, ...OLD_FIELDS]);
+      const prefs = read(PREFS_KEY) ?? Object.fromEntries(Object.entries(legacy).filter(([k]) => ![...DOC_FIELDS, ...OLD_FIELDS].includes(k)));
       return { doc, prefs };
     }
 

@@ -1,0 +1,104 @@
+/* @style
+name: Blank
+description: Hardly a design, for a document that gets its look from your own CSS.
+fields: [title, subtitle, author, date, abstract]
+*/
+@import "blocks.css";
+
+/* @settings
+name: Page
+id: page
+settings:
+  - id: page-size
+    title: Page size
+    type: variable-select
+    options:
+      - { label: A4, value: A4 }
+      - { label: US Letter, value: letter }
+      - { label: A5, value: A5 }
+  - id: margin-top
+    title: Top margin
+    type: variable-number
+    min: 0
+    max: 60
+    format: mm
+  - id: margin-bottom
+    title: Bottom margin
+    type: variable-number
+    min: 0
+    max: 60
+    format: mm
+  - id: margin-left
+    title: Left margin
+    type: variable-number
+    min: 0
+    max: 60
+    format: mm
+  - id: margin-right
+    title: Right margin
+    type: variable-number
+    min: 0
+    max: 60
+    format: mm
+*/
+
+/* @settings
+name: Text
+id: text
+settings:
+  - id: font
+    title: Font
+    type: variable-select
+    fonts: true
+    options:
+      - { label: TeX Gyre Termes (serif), value: '"TeX Gyre Termes", serif' }
+      - { label: TeX Gyre Heros (sans), value: '"TeX Gyre Heros", sans-serif' }
+      - { label: TeX Gyre Cursor (mono), value: '"TeX Gyre Cursor", monospace' }
+  - id: size
+    title: Font size
+    type: variable-number
+    min: 8
+    max: 14
+    step: 0.5
+    format: pt
+  - id: line-height
+    title: Line height
+    type: variable-number
+    min: 1
+    max: 2
+    step: 0.05
+  - id: text-color
+    title: Text color
+    type: variable-color
+  - id: link-color
+    title: Link color
+    type: variable-color
+    optional: true
+*/
+
+/* The values of the options. A document changes them in its custom.css, after the line that imports this file. */
+:root {
+  --page-size: A4;
+  --margin-top: 20mm;
+  --margin-bottom: 20mm;
+  --margin-left: 20mm;
+  --margin-right: 20mm;
+  --font: "TeX Gyre Termes", serif;
+  --size: 11pt;
+  --line-height: 1.35;
+  --text-color: #000000;
+}
+
+@page {
+  size: var(--page-size);
+  margin: var(--margin-top) var(--margin-right) var(--margin-bottom) var(--margin-left);
+}
+body {
+  margin: 0;
+  font-family: var(--font);
+  font-size: var(--size);
+  line-height: var(--line-height);
+  color: var(--text-color);
+}
+a { color: var(--link-color, inherit); }
+a.xref, sup.footnote-ref a { color: inherit; }

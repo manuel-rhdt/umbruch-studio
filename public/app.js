@@ -1,5 +1,7 @@
-(() => {
+(async () => {
   "use strict";
+
+  const loadingLibrary = HeliumLibrary.fetched();
 
   // Auto-compile starts this long after the last keystroke. It can be short because compiles never pile
   // up: one requested while another is running waits for it, and further requests merge into that one
@@ -21,28 +23,22 @@
   const tabId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
   const store = HeliumStorage.create(() => localStorage, tabId);
   const stored = store.load();
-  const saved = { ...stored.prefs, ...stored.doc };
-  // a first visit opens the example of the article template, with its files
-  const firstVisit = typeof saved.source !== "string" && typeof saved.template !== "string" && !saved.assetEntries?.length;
-  const welcome = window.HELIUM_TEMPLATES.find((t) => t.id === "article");
-  if (firstVisit) Object.assign(saved, { source: welcome.example, templateId: welcome.id });
-  // a document without the HTML of its template (a new one, or one of an older version) gets the built-in template
-  if (typeof saved.templateHtml !== "string" || typeof saved.template !== "string") {
-    const builtIn = window.HELIUM_TEMPLATES.find((t) => t.id === saved.templateId) ?? window.HELIUM_TEMPLATES[0];
-    Object.assign(saved, { templateId: builtIn.id, templateHtml: builtIn.html, template: builtIn.css });
-  }
-  Object.assign(saved, HeliumStyles.adoptValues(saved)); // (older versions kept the options in `styleValues`)
+  // the styles of the Studio and the example documents (styles/*.css, examples/)
+  const library = await loadingLibrary.catch((error) => {
+    $("status").textContent = `The Studio could not start. ${error.message}`;
+    throw error;
+  });
+  const saved = { ...stored.prefs, ...HeliumWorkspace.adopt(stored.doc, library.files) };
+  // a first visit opens the example of the article, with its files
+  const firstVisit = typeof saved.source !== "string" && !saved.assetEntries?.length;
+  if (firstVisit) Object.assign(saved, { source: library.examples.article.source, customCss: library.examples.article.customCss });
   const state = {
     name: saved.name || "Untitled Document",
-    source: typeof saved.source === "string" ? saved.source : window.HELIUM_EXAMPLE,
-    // the document's copy of its template: the HTML (see template.js) and the style sheet with its @settings (see
-    // styles.js). The values chosen for those settings are in the custom CSS.
-    templateHtml: saved.templateHtml,
-    template: saved.template,
-    templateId: window.HELIUM_TEMPLATES.some((t) => t.id === saved.templateId) ? saved.templateId : "default",
+    source: typeof saved.source === "string" ? saved.source : library.examples.default.source,
+    // the style sheet of the document: its first line imports the style, the options are custom properties in it
+    customCss: HeliumImports.complete(saved.customCss ?? ""),
     markdownPreprocessing: saved.markdownPreprocessing ?? true,
     completeHtml: saved.completeHtml ?? (saved.markdownPreprocessing === false),
-    customCss: typeof saved.customCss === "string" ? saved.customCss : "",
     layout: saved.layout || "split",
     editorFont: Object.hasOwn(EDITOR_FONTS, stored.prefs.editorFont) ? stored.prefs.editorFont : "geist",
     editorWidth: saved.editorWidth || null,
@@ -110,7 +106,7 @@
       if (kind === "project") {
         const files = await assetStorage.get(state.assetEntries ?? []);
         const assets = files.map(({ path, contents }) => ({ path, data: HeliumAssets.decode(contents) }));
-        return download(`${fileStem()}.zip`, HeliumZip.create(HeliumWorkspace.projectFiles(state, assets)), "application/zip");
+        return download(`${fileStem()}.zip`, HeliumZip.create(HeliumWorkspace.projectFiles(state, assets, styleSheets().files)), "application/zip");
       }
       const { html, css } = await buildOutput({ stylesheetHref: "style.css", linkFiles: true });
       const files = [{ name: "index.html", data: html }];
@@ -212,8 +208,8 @@
   // command line uses too). It takes a snapshot, so that an edit during the await cannot change it.
   function buildOutput(options = { sourceLines: true }) {
     return HeliumPipeline.build(
-      { source: markdownDoc.getValue(), name: state.name, templateHtml: state.templateHtml, template: state.template, markdownPreprocessing: state.markdownPreprocessing, completeHtml: state.completeHtml, customCss: state.customCss, files: new Map(workspaceAssets) },
-      options,
+      { source: markdownDoc.getValue(), name: state.name, markdownPreprocessing: state.markdownPreprocessing, completeHtml: state.completeHtml, customCss: state.customCss, files: new Map(workspaceAssets) },
+      { ...options, styles: library.files },
     );
   }
 
@@ -257,20 +253,26 @@
     contentChanged();
   });
 
-  // The template is not edited here: it is chosen, or comes with a project.
-  function setTemplate(html, css) {
-    state.templateHtml = html;
-    state.template = css;
-    buildStylePanel();
-    showFrontMatter();
-    contentChanged();
+  // The custom CSS with the files that it imports (see `resolve` in css-imports.js)
+  let sheets = {};
+  function styleSheets() {
+    if (sheets.customCss !== state.customCss || sheets.assets !== workspaceAssets) {
+      sheets = { customCss: state.customCss, assets: workspaceAssets, ...HeliumPipeline.sheets(state.customCss, workspaceAssets, library.files) };
+    }
+    return sheets;
   }
 
   customCssDoc.on("change", () => {
     state.customCss = customCssDoc.getValue();
-    showStyleValues();
+    showStyle();
     contentChanged();
   });
+  // what depends on the style sheets: after a change to the custom CSS or to the files
+  function showStyle() {
+    buildStylePanel();
+    showStyleValues();
+    showFrontMatter();
+  }
 
   // the syntax is that of the Markdown
   function updateSyntaxButton() {
@@ -279,13 +281,13 @@
     if (!possible) showSyntax(false);
   }
 
-  // Markdown, or HTML that is placed in the template or sent as it is
+  // Markdown, or HTML that gets the style or is sent as it is
   const inputFormat = $("input-format");
   function updateInputControls() {
     const direct = !state.markdownPreprocessing && state.completeHtml;
     inputFormat.value = state.markdownPreprocessing ? "markdown" : direct ? "complete" : "fragment";
     if (sourceView === "markdown") editor.setOption("mode", state.markdownPreprocessing ? "helium-markdown" : "htmlmixed");
-    $("template-controls").hidden = direct;
+    $("style-choice").hidden = direct;
     updateSyntaxButton();
     $("outline-section").hidden = !state.markdownPreprocessing;
     document.querySelector('[data-source="custom-css"]').disabled = direct;
@@ -325,7 +327,7 @@
     $("source-hint").textContent = isHtml
       ? "Read-only"
       : view === "custom-css"
-          ? "Applied after the template"
+          ? "The style and your own rules"
         : GITHUB_CLIENT_ID && state.githubProject ? "Ctrl/⌘ + S to save" : "";
     editor.setOption("readOnly", isHtml);
     editor.swapDoc({ markdown: markdownDoc, "custom-css": customCssDoc, html: htmlDoc }[view]);
@@ -371,14 +373,14 @@
     if (!list.children.length) list.innerHTML = '<li class="empty">No headings</li>';
   }
 
-  // The fields of the front matter that the template and the Studio know, whether the document has them, and those it
+  // The fields of the front matter that the style shows and the Studio knows, whether the document has them, and those it
   // has that nothing uses (see front-matter.js). The text stays the only place where they are edited.
   let frontMatterKey = null;
   function showFrontMatter() {
     if (!state.markdownPreprocessing) return;
     const source = markdownDoc.getValue();
-    const { fields, general, unused, errors } = HeliumFrontMatter.check(source, state.templateHtml);
-    const key = JSON.stringify([fields, general, unused, errors, state.templateId]);
+    const { fields, general, unused, errors } = HeliumFrontMatter.check(source, shownFields());
+    const key = JSON.stringify([fields, general, unused, errors]);
     if (key === frontMatterKey) return;
     frontMatterKey = key;
 
@@ -390,12 +392,11 @@
       ul.append(...rows);
       return [ul];
     };
-    const row = ({ name, set, needs = [] }) => {
+    const row = ({ name, set }) => {
       const li = document.createElement("li");
       const button = Object.assign(element("button", set ? "is-set" : ""), { type: "button" });
       button.title = set ? `Go to ${name}` : `Add ${name} to the text`;
-      const note = set ? (needs.length ? `not shown without ${needs.join(", ")}` : "") : "Add";
-      button.append(element("code", "", name), element("small", "", note));
+      button.append(element("code", "", name), element("small", "", set ? "" : "Add"));
       button.onclick = () => openField(name);
       li.append(button);
       return li;
@@ -403,7 +404,7 @@
     const strange = ({ name, meant }) => {
       const li = document.createElement("li");
       const button = Object.assign(element("button", "is-unused"), { type: "button", title: `Go to ${name}` });
-      button.append(element("code", "", name), element("small", "", `not used by this template${meant ? `: ${meant}?` : ""}`));
+      button.append(element("code", "", name), element("small", "", `not shown by this style${meant ? `: ${meant}?` : ""}`));
       button.onclick = () => openField(name.split(".")[0]);
       li.append(button);
       return li;
@@ -412,9 +413,9 @@
     more.open = general.some(({ set }) => set) || Boolean($("front-matter-fields").querySelector(".field-more")?.open);
     more.append(element("summary", "", "Language and references"), ...list("Language and references", general.map(row)));
     $("front-matter-fields").replaceChildren(
-      ...errors.map((message) => element("p", "template-error", message)),
+      ...errors.map((message) => element("p", "style-error", message)),
       ...list("Fields that nothing uses", unused.map(strange)),
-      ...list("Fields of the template", fields.map(row)),
+      ...list("Fields that the style shows", fields.map(row)),
       more,
     );
   }
@@ -423,13 +424,13 @@
     const source = markdownDoc.getValue();
     const place = HeliumFrontMatter.locate(source).find((field) => field.name === name);
     if (place) return goTo(place.line);
-    const { fields, general } = HeliumFrontMatter.check(source, state.templateHtml);
+    const { fields, general } = HeliumFrontMatter.check(source, shownFields());
     const bib = [...workspaceAssets.keys()].find((path) => /\.(bib|json)$/i.test(path));
     const csl = [...workspaceAssets.keys()].find((path) => /\.csl$/i.test(path));
     const file = { bibliography: bib, csl }[name];
     const added = HeliumFrontMatter.add(source, name, {
       order: [...fields, ...general].map((field) => field.name),
-      example: HeliumFrontMatter.GENERAL.includes(name) ? "" : exampleOf(state.templateId),
+      example: HeliumFrontMatter.GENERAL.includes(name) ? "" : library.examples[currentStyle().id]?.source,
       ...(file && { sample: `${name}: ${file}` }),
     });
     markdownDoc.setValue(added.source);
@@ -446,15 +447,16 @@
   }
   for (const b of document.querySelectorAll("[data-side-tab]")) b.onclick = () => setSideTab(b.dataset.sideTab);
 
-  // The options are generated from the @settings comments of the template (see styles.js). They are rebuilt only
+  // The options are generated from the @settings comments of the style (see styles.js). They are rebuilt only
   // when those change.
   let panelKey = null;
   let styleRows = []; // the controls: { setting, input, show(value, text) }, `text` being CSS that is not a value of the setting
   const openSections = new Map(); // section id -> open, as the user left it
   function buildStylePanel() {
-    showTemplate();
-    const { sections, errors } = HeliumStyles.parseTemplate(state.template);
-    const key = JSON.stringify([sections, errors]);
+    const current = currentStyle();
+    showCurrentStyle(current);
+    const { sections, errors } = HeliumStyles.parseSettings(styleSheets().style);
+    const key = JSON.stringify([current.name, sections, errors]);
     if (key === panelKey) return;
     panelKey = key;
 
@@ -464,7 +466,7 @@
 
     for (const message of errors) {
       const p = document.createElement("p");
-      p.className = "template-error";
+      p.className = "style-error";
       p.textContent = message;
       panel.appendChild(p);
     }
@@ -472,15 +474,14 @@
     if (!sections.length) {
       const p = document.createElement("p");
       p.className = "side-note";
-      p.textContent = "This template has no options.";
+      p.textContent = "This style has no options.";
       panel.appendChild(p);
     }
 
     const { own, common } = HeliumStyles.arrange(sections);
     const heading = (text) => panel.append(Object.assign(document.createElement("h2"), { className: "side-heading", textContent: text }));
     if (own.length) {
-      const { name } = templates.find((t) => t.id === state.templateId);
-      heading(`${name.replace(/ \(.*\)$/, "")} options`);
+      heading(`${current.name.replace(/ \(.*\)$/, "")} options`);
       for (const section of own) {
         if (own.length > 1 && section.settings.length > 1) panel.append(note("control-heading", section.name));
         panel.append(...section.settings.map(settingRow));
@@ -573,7 +574,7 @@
         input.type = "color";
         input.oninput = () => apply(input.value);
         const clear = Object.assign(document.createElement("button"), {
-          type: "button", className: "unset-button", textContent: "×", title: "Use the template's own color",
+          type: "button", className: "unset-button", textContent: "×", title: "Use the color of the style",
         });
         clear.onclick = (event) => {
           event.preventDefault();
@@ -647,7 +648,7 @@
   }
 
   $("reset-style").onclick = () => {
-    changeCustomCss(HeliumStyles.resetCss(HeliumStyles.parseTemplate(state.template).sections, state.customCss));
+    changeCustomCss(HeliumStyles.resetCss(HeliumStyles.parseSettings(styleSheets().style).sections, state.customCss));
   };
   $("open-custom-css").onclick = () => {
     setSourceView("custom-css");
@@ -663,48 +664,58 @@ main h2 { color: #8b1e3f; }
 `);
   };
 
-  // ---------- templates (public/default-template.js and public/templates/*.js) ----------
+  // ---------- styles (styles/*.css, and the document's own) ----------
 
-  // Choosing one replaces the HTML and the style sheet; the text and the custom CSS stay.
-  const templates = window.HELIUM_TEMPLATES;
-  const exampleOf = (id) => templates.find((t) => t.id === id)?.example ?? window.HELIUM_EXAMPLE;
-  const previewOf = (id, kind = "template") => // the first page of its example, see scripts/template-previews.js
-    `templates/previews/${id}${kind === "examples" && templates.find((t) => t.id === id)?.exampleCss ? "-example" : ""}.png`;
-  // a project from outside can have a template that was changed by hand
-  // the files that the example of a template names (its figure, its bibliography), as workspace files
-  const exampleFiles = (id) => HeliumAssets.fromTexts(templates.find((t) => t.id === id)?.files);
-  const templateIsEdited = () => !templates.some((t) => t.css === state.template && t.html === state.templateHtml);
+  // The choice is the @import in the custom CSS, and nothing else. What the chooser shows: [{ path, id, name,
+  // description, own }]; a file of the document comes before the style of the Studio with its name.
+  function styleChoices() {
+    const own = [...workspaceAssets].filter(([path]) => HeliumAssets.isStyleFile(path) && path !== "blocks.css")
+      .map(([path, { contents }]) => {
+        const about = HeliumStyles.describe(new TextDecoder().decode(HeliumAssets.decode(contents)));
+        return { path, name: path, ...about, own: true };
+      });
+    return [...own, ...library.styles.filter(({ file }) => !own.some(({ path }) => path === file)).map((style) => ({ ...style, path: style.file }))];
+  }
+  function currentStyle() {
+    const path = HeliumImports.chosen(state.customCss);
+    return styleChoices().find((choice) => choice.path === path) ?? { path, name: path, description: styleSheets().errors[0] ?? "", own: true };
+  }
+  const shownFields = () => HeliumPipeline.shownBy(styleSheets());
 
-  function showTemplate() {
-    const { id, name, description } = templates.find((t) => t.id === state.templateId);
-    $("template-name").textContent = templateIsEdited() ? `${name}, modified` : name;
-    $("template-description").textContent = description;
-    if ($("template-image").getAttribute("src") !== previewOf(id)) $("template-image").src = previewOf(id);
+  // the first page of the example, see scripts/style-previews.js; for the examples one with its own CSS
+  const hasOwnCss = (id) => library.examples[id].customCss.trim() !== `@import "${id}.css";`;
+  const previewOf = ({ id, own }, kind = "style") =>
+    (own ? "" : `styles/previews/${id}${kind === "examples" && hasOwnCss(id) ? "-example" : ""}.png`);
+
+  function showCurrentStyle(style) {
+    $("style-name").textContent = style.name;
+    $("style-description").textContent = style.description ?? "";
+    const image = $("style-image");
+    image.hidden = !previewOf(style);
+    if (previewOf(style) && image.getAttribute("src") !== previewOf(style)) image.src = previewOf(style);
   }
 
-  function chooseTemplate(next) {
-    $("template-dialog").close();
-    if (next.css === state.template && next.html === state.templateHtml) return;
-    if (templateIsEdited() && !confirm(`Switch to “${next.name}”? The template of this document was modified, and the modified version is replaced.`)) return;
-    state.templateId = next.id;
-    setTemplate(next.html, next.css);
-    persist();
+  function chooseStyle({ path }) {
+    $("style-dialog").close();
+    changeCustomCss(HeliumImports.choose(customCssDoc.getValue(), path));
   }
 
-  // A dialog with a card for every template: the first page of its example, a name and a line of text
-  function chooseCard(kind, current, texts, choose) {
+  // A dialog with a card for each choice: a picture, a name and a line of text
+  function chooseCard(kind, choices, isCurrent, texts, choose) {
     const dialog = $(`${kind}-dialog`);
     const grid = $(`${kind}-grid`);
-    grid.replaceChildren(...templates.map((t) => {
-      const card = Object.assign(document.createElement("button"), { type: "button", className: "template-card" });
-      if (t.id === current) card.setAttribute("aria-current", "true");
-      const [name, text] = texts(t);
+    grid.replaceChildren(...choices.map((choice) => {
+      const card = Object.assign(document.createElement("button"), { type: "button", className: "style-card" });
+      if (isCurrent(choice)) card.setAttribute("aria-current", "true");
+      const [name, text] = texts(choice);
+      const src = previewOf(choice, kind);
       card.append(
-        Object.assign(document.createElement("img"), { src: previewOf(t.id, kind), alt: "", width: 150, height: 212 }),
+        src ? Object.assign(document.createElement("img"), { src, alt: "", width: 150, height: 212 })
+          : Object.assign(document.createElement("code"), { className: "style-file", textContent: choice.path }),
         Object.assign(document.createElement("strong"), { textContent: name }),
-        Object.assign(document.createElement("small"), { textContent: text }),
+        Object.assign(document.createElement("small"), { textContent: text ?? "" }),
       );
-      card.onclick = () => choose(t);
+      card.onclick = () => choose(choice);
       return card;
     }));
     dialog.onclick = (event) => {
@@ -714,47 +725,77 @@ main h2 { color: #8b1e3f; }
     grid.querySelector("[aria-current]")?.focus();
   }
 
-  $("template-button").onclick = () => chooseCard("template", state.templateId, (t) => [t.name, t.description], chooseTemplate);
+  $("style-button").onclick = () => {
+    const { path } = currentStyle();
+    chooseCard("style", styleChoices(), (choice) => choice.path === path, ({ name, description }) => [name, description], chooseStyle);
+  };
+  $("style-add").onclick = () => $("style-input").click();
+  $("style-input").onchange = async (event) => {
+    const [file] = event.target.files;
+    event.target.value = "";
+    if (!file) return;
+    try {
+      await addStyles([{ path: file.name, text: await file.text() }]);
+    } catch (error) {
+      alert(`The style could not be added. ${error.message}`);
+    }
+  };
+  $("style-download").onclick = () => {
+    const { path } = currentStyle();
+    const file = styleSheets().files.find((entry) => entry.path === path);
+    if (file) download(path.split("/").pop(), file.css, "text/css");
+  };
+  // Puts style sheets into the files of the document and chooses the first
+  async function addStyles(files) {
+    await assetReady;
+    const wrong = files.find(({ path }) => !HeliumAssets.isStyleFile(path));
+    if (wrong) throw new Error(`${wrong.path} cannot be the name of a style`);
+    const replaced = files.filter(({ path }) => workspaceAssets.has(path)).map(({ path }) => path);
+    if (replaced.length && !confirm(`Replace ${replaced.join(", ")} in the files of this document?`)) return;
+    await setWorkspaceFiles(await Promise.all(files.map(({ path, text }) => HeliumAssets.asset(path, new TextEncoder().encode(text)))), false);
+    chooseStyle(files[0]);
+  }
 
   // ---------- examples ----------
 
-  // The template whose example the text of the document is, not edited
-  const openExample = () => templates.find((t) => exampleOf(t.id) === markdownDoc.getValue());
+  const exampleFiles = (id) => HeliumAssets.fromTexts(library.examples[id].assets);
+  // The style whose example the text of the document is, not edited
+  const openExample = () => library.styles.find(({ id }) => library.examples[id].source === markdownDoc.getValue());
 
-  // Is there something that opening another document would lose? The options of an example do not count.
+  // Is there something that opening another document would lose? The choice of a style and its options do not count.
   async function isOwnDocument() {
     const example = openExample();
-    const { sections } = HeliumStyles.parseTemplate(state.template);
-    const rulesOf = (css) => HeliumStyles.resetCss(sections, css ?? "").trim();
-    if (!example || rulesOf(state.customCss) !== rulesOf(example.exampleCss) || templateIsEdited()) return true;
+    const { sections } = HeliumStyles.parseSettings(styleSheets().style);
+    const rulesOf = (css) => HeliumStyles.resetCss(sections, HeliumImports.choose(css, HeliumImports.DEFAULT)).trim();
+    if (!example || rulesOf(state.customCss) !== rulesOf(library.examples[example.id].customCss)) return true;
     const known = new Set((await exampleFiles(example.id)).map(({ path, id }) => `${path} ${id}`));
     return [...workspaceAssets.values()].some(({ path, id }) => !known.has(`${path} ${id}`));
   }
 
-  async function loadExample(t) {
+  async function loadExample({ id }) {
     $("examples-dialog").close();
     $("workspace").classList.remove("drawer-open");
     try {
       await assetReady;
       if (await isOwnDocument() && !confirm("Replace the current document, its custom CSS and its files with the example?")) return;
-      await setWorkspaceFiles(await exampleFiles(t.id), true);
+      await setWorkspaceFiles(await exampleFiles(id), true);
     } catch (error) {
       alert(`The example could not be opened: ${error.message}`);
       return;
     }
-    applyWorkspace({ source: exampleOf(t.id), templateId: t.id, templateHtml: t.html, template: t.css, customCss: t.exampleCss ?? "" });
+    applyWorkspace({ source: library.examples[id].source, customCss: library.examples[id].customCss });
     setSourceView("markdown");
     compile();
   }
 
-  const exampleTitle = (t) => {
-    const { title, subject } = HeliumMarkdown.splitFrontMatter(exampleOf(t.id)).meta;
-    return title ?? subject ?? t.name;
+  const exampleTitle = ({ id, name }) => {
+    const { title, subject } = HeliumMarkdown.splitFrontMatter(library.examples[id].source).meta;
+    return title ?? subject ?? name;
   };
-  $("examples-btn").onclick = $("examples-link").onclick = () =>
-    chooseCard("examples", openExample()?.id, (t) => [exampleTitle(t), t.name], loadExample);
-
-  $("template-import").onclick = () => $("import-input").click();
+  $("examples-btn").onclick = $("examples-link").onclick = () => {
+    const open = openExample();
+    chooseCard("examples", library.styles, (choice) => choice === open, (choice) => [exampleTitle(choice), choice.name], loadExample);
+  };
 
   // ---------- the syntax ----------
 
@@ -1475,17 +1516,12 @@ main h2 { color: #8b1e3f; }
       $("project-name").value = state.name = changes.name;
       document.title = `${state.name} - Umbruch Studio`;
     }
-    if (templates.some((t) => t.id === changes.templateId)) state.templateId = changes.templateId;
-    if (changes.styleValues) {
-      changes = HeliumStyles.adoptValues({ ...changes, template: changes.template ?? state.template, customCss: changes.customCss ?? state.customCss });
-    }
     if (typeof changes.markdownPreprocessing === "boolean" || changes.source !== undefined) {
       state.markdownPreprocessing = changes.markdownPreprocessing ?? true;
       state.completeHtml = changes.completeHtml ?? (changes.markdownPreprocessing === false);
       updateInputControls();
     }
-    setTemplate(changes.templateHtml ?? state.templateHtml, changes.template ?? state.template);
-    if (changes.customCss !== undefined) customCssDoc.setValue(changes.customCss);
+    if (changes.customCss !== undefined) customCssDoc.setValue(HeliumImports.complete(changes.customCss));
     if (changes.source !== undefined) markdownDoc.setValue(changes.source);
     rebuildStylePanel();
     contentChanged();
@@ -1510,7 +1546,8 @@ main h2 { color: #8b1e3f; }
         button.onclick = handler;
         actions.append(button);
       };
-      action("Insert", () => {
+      if (HeliumAssets.isStyleFile(path)) action("Use", () => chooseStyle({ path }));
+      else action("Insert", () => {
         const label = path.split("/").pop().replace(/[\\\[\]]/g, "\\$&");
         setSourceView("markdown");
         editor.replaceSelection(`${HeliumAssets.imageType(path) ? "!" : ""}[${label}](${HeliumAssets.href(path)})`);
@@ -1519,9 +1556,10 @@ main h2 { color: #8b1e3f; }
       action("Download", () => download(path.split("/").pop(), HeliumAssets.decode(file.contents), "application/octet-stream"));
       action("Remove", () => {
         if (!confirm(`Remove ${path} from the workspace?`)) return;
-        workspaceAssets.delete(path);
+        workspaceAssets = new Map([...workspaceAssets].filter(([other]) => other !== path));
         state.assetEntries = state.assetEntries.filter((entry) => entry.path !== path);
         showWorkspaceFiles();
+        showStyle();
         contentChanged();
       });
       item.append(name, actions);
@@ -1539,6 +1577,7 @@ main h2 { color: #8b1e3f; }
     workspaceAssets = next;
     state.assetEntries = [...next.values()].map(({ path, id }) => ({ path, id }));
     showWorkspaceFiles();
+    showStyle();
     contentChanged();
   }
 
@@ -1546,7 +1585,7 @@ main h2 { color: #8b1e3f; }
     HeliumAssets.asset(path, HeliumAssets.decode(contents))));
 
   async function firstFiles() {
-    const files = await exampleFiles(state.templateId);
+    const files = await exampleFiles("article");
     // kept for the next visit; without that storage (some private windows) the example still shows
     await assetStorage.put(files).catch(() => {});
     const untouched = !store.isDirty(state);
@@ -1560,6 +1599,7 @@ main h2 { color: #8b1e3f; }
   assetReady = (firstVisit ? firstFiles() : assetStorage.get(state.assetEntries ?? [])).then((files) => {
     workspaceAssets = new Map(files.map((file) => [file.path, file]));
     showWorkspaceFiles();
+    showStyle();
     refreshHtmlView();
   }).catch((error) => { $("workspace-file-status").textContent = `Workspace files could not be loaded. ${error.message}`; });
 
@@ -1578,7 +1618,7 @@ main h2 { color: #8b1e3f; }
       await assetReady;
       const previous = state.assetEntries;
       const incoming = await Promise.all(files.map(async (file) =>
-        HeliumAssets.asset(`assets/${file.name}`, new Uint8Array(await file.arrayBuffer()))));
+        HeliumAssets.asset(HeliumAssets.isStyleFile(file.name) ? file.name : `assets/${file.name}`, new Uint8Array(await file.arrayBuffer()))));
       if (state.assetEntries !== previous) throw new Error("The workspace changed. Try adding the files again.");
       const existing = new Set((previous ?? []).map(({ path }) => path));
       const replaced = incoming.filter(({ path }) => existing.has(path)).map(({ path }) => path);
@@ -1642,22 +1682,23 @@ main h2 { color: #8b1e3f; }
     try {
       if (list.some((file) => /\.zip$/i.test(file.name))) {
         if (list.length > 1) throw new Error("choose a .zip file on its own");
-        const { changes, assets } = HeliumWorkspace.openProject(await HeliumZip.read(new Uint8Array(await list[0].arrayBuffer())));
+        const { changes, assets } = HeliumWorkspace.openProject(await HeliumZip.read(new Uint8Array(await list[0].arrayBuffer())), library.files);
         const files = await Promise.all(assets.map(({ path, data }) => HeliumAssets.asset(path, data)));
         if (!confirm(`Replace the current document and its files with the project in ${list[0].name}?`)) return;
         await assetReady;
         await setWorkspaceFiles(files, true);
-        const builtIn = templates.find((t) => t.id === changes.templateId) ?? templates[0];
-        applyWorkspace({ customCss: "", templateHtml: builtIn.html, template: builtIn.css, ...changes, templateId: builtIn.id });
+        applyWorkspace({ customCss: "", ...HeliumWorkspace.adopt(changes, library.files) });
         return;
       }
-      const changes = HeliumWorkspace.parse(await Promise.all(list.map(async (f) => ({ name: f.name, text: await f.text() }))), { cssAsCustom: true });
+      const changes = HeliumWorkspace.parse(await Promise.all(list.map(async (f) => ({ name: f.name, text: await f.text() }))));
       if (!confirm(`Replace parts of the current document with ${list.map((f) => f.name).join(", ")}?`)) return;
       if (changes.assets) {
         await assetReady;
         await setWorkspaceFiles(await prepareFiles(changes.assets), true);
       }
-      applyWorkspace(changes);
+      const { sheets, ...document } = HeliumWorkspace.adopt(changes, library.files);
+      applyWorkspace(document);
+      if (sheets) await addStyles(sheets);
     } catch (err) {
       alert(`Import failed: ${err.message}`);
     }
@@ -2010,14 +2051,10 @@ main h2 { color: #8b1e3f; }
         },
         async replaceDocument(files, name, assets) {
           await assetReady;
-          const next = HeliumStyles.adoptValues({
-            name, source: "", templateHtml: templates[0].html, template: templates[0].css,
-            templateId: "default", markdownPreprocessing: true, completeHtml: false, customCss: "", ...HeliumWorkspace.parse(files),
-          });
+          const next = HeliumWorkspace.adopt({ name, source: "", markdownPreprocessing: true, completeHtml: false, customCss: "", ...HeliumWorkspace.parse(files) }, library.files);
           const nextAssets = next.assets && !assets.length ? next.assets : assets;
           const untouched = !state.githubProject && state.name === "Untitled Document" &&
-            state.source === window.HELIUM_EXAMPLE && state.templateId === "default" && !templateIsEdited() &&
-            !state.customCss.trim() && !state.assetEntries?.length;
+            state.source === library.examples.default.source && state.customCss.trim() === library.examples.default.customCss.trim() && !state.assetEntries?.length;
           if ((state.assetEntries?.length ?? 0) === workspaceAssets.size &&
               HeliumWorkspace.serialize(next, nextAssets) === HeliumWorkspace.serialize(state, [...workspaceAssets.values()])) return true;
           if (!untouched && !confirm("Open the GitHub project and replace the current editor contents?")) return false;

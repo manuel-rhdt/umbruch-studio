@@ -11,23 +11,20 @@ const diff = require("../public/pixel-diff.js");
 const { version } = require("../scripts/version-umbruch.js");
 
 test("an exported workspace is imported again", () => {
-  const doc = { name: "n", source: "# a", templateHtml: "$body$", template: "p {}", templateId: "default", styleValues: { x: 1 } };
+  const doc = { name: "n", source: "# a", customCss: '@import "book.css";\n\np {}\n' };
   const files = workspace.files(doc);
-  assert.deepEqual(workspace.parse([{ name: "n-workspace.json", text: files["workspace.json"] }]), doc);
-  const separate = ["main.md", "template.html", "style.css", "settings.json"].map((name) => ({ name, text: files[name] }));
+  assert.deepEqual(workspace.parse([{ name: "n-workspace.json", text: workspace.serialize(doc) }]), doc);
+  const separate = ["main.md", "custom.css", "settings.json"].map((name) => ({ name, text: files[name] }));
   assert.deepEqual(workspace.parse(separate), doc);
+  assert.equal(workspace.files({ ...doc, customCss: "p {}" })["custom.css"], '@import "default.css";\n\np {}', "the style is always named");
   assert.throws(() => workspace.parse([{ name: "x.json", text: "{}" }]));
 });
 
-test("the editor imports CSS as custom rules while retaining older workspace imports", () => {
-  const css = { name: "style.css", text: "p { color: red }" };
-  assert.deepEqual(workspace.parse([css], { cssAsCustom: true }), { customCss: css.text });
-  assert.deepEqual(workspace.parse([css, { name: "template.html", text: "$body$" }], { cssAsCustom: true }), { template: css.text, templateHtml: "$body$" });
-  const doc = { name: "n", source: "# a", templateHtml: "$body$", template: css.text, templateId: "default", styleValues: {}, customCss: "h1 { color: blue }" };
-  const files = workspace.files(doc);
-  const oldExport = ["main.md", "template.html", "style.css", "settings.json"].map((name) => ({ name, text: files[name] }));
-  assert.deepEqual(workspace.parse(oldExport, { cssAsCustom: true }), doc);
-  assert.deepEqual(workspace.parse([{ name: "workspace.json", text: files["workspace.json"] }], { cssAsCustom: true }), doc);
+test("custom.css is the document's, and any other style sheet is a style", () => {
+  const sheet = { name: "thesis.css", text: "p { color: red }" };
+  assert.deepEqual(workspace.parse([sheet]), { sheets: [{ path: "thesis.css", text: sheet.text }] });
+  assert.deepEqual(workspace.parse([{ name: "custom.css", text: "h1 {}" }]), { customCss: "h1 {}" });
+  assert.throws(() => workspace.parse([{ name: "template.html", text: "" }]), /only \.zip, \.md, \.css and \.json/);
 });
 
 test("lines and places in the preview, from given heights", () => {

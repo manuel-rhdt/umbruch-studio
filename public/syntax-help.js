@@ -64,7 +64,7 @@ $$`, note: "For all formulas after it. Prints nothing." },
       { name: "Words with a class", text: "[some words]{.mine}" },
       { name: "HTML", block: true, text: '<p style="text-align: center">Some text</p>' },
     ] },
-    { name: "Front matter", note: "Between two lines --- at the top. The Document panel has all fields of the template.", entries: [
+    { name: "Front matter", note: "Between two lines --- at the top. The Document panel has all fields that the style shows.", entries: [
       { name: "Title", field: "title", text: "title: A title with $x^2$" },
       { name: "Author", field: "author", text: "author:\n  - name: Ada Example\n    affiliation: University" },
       { name: "Date", field: "date", text: "date: 1 May 2027" },

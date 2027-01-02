@@ -4,10 +4,19 @@
 // src/pkg/ is filled by the deploy workflow (.github/workflows/worker.yml), which builds umbruch_wasm from umbruch.ref.
 import init, { __wbg_reset_state, render } from "./pkg/umbruch_wasm.js";
 import wasmModule from "./pkg/umbruch_wasm_bg.wasm";
-import style from "../../public/csl/author-date.csl";
+import cslStyle from "../../public/csl/author-date.csl";
 import locale from "../../public/csl/locales-en-US.xml";
 import locales from "../../public/csl/locales.json";
-import { BadRequest, convert, templateIds } from "./convert.js";
+import blocksCss from "../../public/styles/blocks.css";
+import defaultCss from "../../public/styles/default.css";
+import letterCss from "../../public/styles/letter.css";
+import articleCss from "../../public/styles/article.css";
+import reportCss from "../../public/styles/report.css";
+import bookCss from "../../public/styles/book.css";
+import slidesCss from "../../public/styles/slides.css";
+import sheetCss from "../../public/styles/sheet.css";
+import blankCss from "../../public/styles/blank.css";
+import { BadRequest, convert, styleIds } from "./convert.js";
 import { createFetcher, LIMITS, readAll } from "./fetcher.js";
 import { engineProblems, unique } from "./problems.js";
 
@@ -20,7 +29,11 @@ const MAX_PROBLEMS = 200; // in an answer
 const PINNED = /^https:\/\/cdn\.jsdelivr\.net\/gh\/[^/]+\/[^/@]+@[\da-f]{40}\//;
 const cacheOf = (url) => (PINNED.test(url.href) ? { cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": 30 * 86400, "300-599": -1 } } } : { cache: "no-store" });
 
-const csl = { "csl/author-date.csl": style, "csl/locales-en-US.xml": locale, "csl/locales.json": JSON.stringify(locales) };
+const styles = new Map(Object.entries({
+  "blocks.css": blocksCss, "default.css": defaultCss, "letter.css": letterCss, "article.css": articleCss, "report.css": reportCss,
+  "book.css": bookCss, "slides.css": slidesCss, "sheet.css": sheetCss, "blank.css": blankCss,
+}));
+const csl = { "csl/author-date.csl": cslStyle, "csl/locales-en-US.xml": locale, "csl/locales.json": JSON.stringify(locales) };
 
 const help = (origin) => `umbruch: HTML or Markdown to PDF
 
@@ -28,10 +41,10 @@ POST UTF-8 HTML to / or UTF-8 Markdown to /markdown. No API key is needed.
 
   curl --fail-with-body ${origin}/ --data-binary @page.html -o page.pdf
   curl --fail-with-body ${origin}/markdown --data-binary @paper.md -o paper.pdf
-  curl --fail-with-body "${origin}/markdown?template=article" --data-binary @paper.md -o paper.pdf
+  curl --fail-with-body "${origin}/markdown?style=article" --data-binary @paper.md -o paper.pdf
 
-Markdown templates: ${templateIds().join(", ")}. If neither the query nor the project selects
-one, the default template is used. On /markdown, ?template= overrides the project's template.
+Styles for Markdown: ${styleIds.join(", ")}. A style is a CSS file: ?style=article does the same as
+@import "article.css"; in the first line of custom.css (see below), and replaces that line if both are there.
 
 Sending files with a document
 
@@ -42,11 +55,12 @@ For each attachment, use its path in the document as the field name. Put Markdow
   curl --fail-with-body ${origin}/markdown -F main.md=@paper.md -F assets/refs.bib=@refs.bib -o paper.pdf
 
 For a project exported from https://app.umbruch.dev, unzip it and send the files to /markdown as separate fields:
-main.md, template.html (layout), style.css (template styles), custom.css (extra styles, if present),
-settings.json (Studio settings) and any assets/ files. Keep the exported settings.json as-is.
+main.md, custom.css, settings.json and any assets/ files. The other style sheets are needed only if you changed them.
 
-The options of a template are CSS variables, which custom.css can set along with any other rules:
+custom.css is the style sheet of the document. It imports a style, one of the above or a CSS file that you send along,
+sets its options, which are CSS variables, and can have any other rules:
 
+  @import "article.css";
   :root { --size: 12pt; --font: "Lato", sans-serif; --margin-left: 30mm; --numbered: no; }
 
   curl --fail-with-body ${origin}/markdown -F main.md=@paper.md -F custom.css=@custom.css -o paper.pdf
@@ -74,7 +88,7 @@ Options, in the query
                  and x-umbruch-log lists them first.
   network=off    Load nothing from the web: a web address of an image, font or style sheet is an error. For generated
                  documents, so that the result does not depend on other servers. Send the files along instead.
-  template=...   See above.
+  style=...      See above.
 
 An unknown option is an error.
 
@@ -150,7 +164,7 @@ async function requestFiles(request, main) {
 
 // The options in the query. A mistake in one must not go unnoticed: `netwrok=off` would load things from the web.
 function requestOptions(params, kind) {
-  const allowed = { strict: ["true", "false"], network: ["on", "off"], ...(kind === "markdown" && { template: templateIds() }) };
+  const allowed = { strict: ["true", "false"], network: ["on", "off"], ...(kind === "markdown" && { style: styleIds }) };
   const options = {};
   for (const [name, value] of params) {
     if (!Object.hasOwn(allowed, name)) throw new BadRequest(`there is no option ${name} here; there are ${Object.keys(allowed).join(", ")}`);
@@ -158,7 +172,7 @@ function requestOptions(params, kind) {
     if (!allowed[name].includes(value)) throw new BadRequest(`${name}=${value} is not possible; it can be ${allowed[name].join(", ")}`);
     options[name] = value;
   }
-  return { strict: options.strict !== "false", network: options.network !== "off", template: options.template };
+  return { strict: options.strict !== "false", network: options.network !== "off", style: options.style };
 }
 
 // Someone with IPv6 has a whole /64
@@ -178,7 +192,7 @@ export default {
     if (!(await env.RATE_LIMIT.limit({ key: clientOf(request) })).success) return failure("rate_limited", "too many requests, try again in a minute", 429, { headers: { "retry-after": "60" } });
 
     try {
-      const { strict, network, template } = requestOptions(searchParams, kind);
+      const { strict, network, style } = requestOptions(searchParams, kind);
       const files = await requestFiles(request, kind === "html" ? "index.html" : "main.md");
       const load = createFetcher({
         fetch: (url, options) => fetch(url, options),
@@ -186,7 +200,7 @@ export default {
         network,
         init: (url) => ({ headers: { "user-agent": `umbruch-pdf (+${origin})` }, ...cacheOf(url) }),
       });
-      const converted = await convert(kind, files, { template, load, csl });
+      const converted = await convert(kind, files, { style, styles, load, csl });
       const { pdf, pages, log, error } = await renderPdf(converted.html);
       const found = unique([...converted.problems, ...engineProblems(log, converted)]);
       const errors = found.filter(({ severity }) => severity === "error");

@@ -6,9 +6,9 @@ const adapter = import("../public/github.js");
 const projects = import("../public/github-project.js");
 const token = "TOKEN_PLACEHOLDER";
 const target = { owner: "owner", repo: "book", branch: "writing/draft", dir: "paper", legacyPath: "paper/workspace.json" };
-const doc = { name: "Paper", templateId: "default", styleValues: { size: 12 }, source: "# Grüße\n10 € and $x^2$", templateHtml: "<main>$body$</main>", template: "p { color: red }" };
+const doc = { name: "Paper", source: "# Grüße\n10 € and $x^2$", customCss: '@import "book.css";\n\np { color: red }' };
 const files = workspace.files(doc);
-const paths = ["main.md", "template.html", "style.css", "settings.json"];
+const paths = ["main.md", "custom.css", "settings.json"];
 const head = "current-head";
 
 function remoteFiles(values = files) {
@@ -65,7 +65,7 @@ test("opening the same GitHub project restores Markdown, CSS, and settings from 
   const opened = await openProject(target, token);
   assert.equal(opened.head, head);
   assert.deepEqual(workspace.parse(opened.files), doc);
-  assert.equal(remote.loads().length, 5);
+  assert.equal(remote.loads().length, 5, "three files and two folders");
   assert.ok(remote.loads().every(({ arguments: [url] }) => url.searchParams.get("ref") === head));
   assert.equal(remote.writes().length, 0);
 });
@@ -95,7 +95,7 @@ test("a save with no changes sends no mutation", async (t) => {
 
 test("external project edits cause a conflict without overwriting any files", async (t) => {
   const { saveProject } = await projects;
-  const changed = { ...files, "style.css": "p { color: blue }" };
+  const changed = { ...files, "custom.css": "p { color: blue }" };
   const remote = mockGitHub(t, {
     tip: "newer-head",
     versions: { [head]: remoteFiles(), "newer-head": remoteFiles(changed) },
@@ -117,7 +117,7 @@ test("unrelated changes can be saved on top of and a race still causes a conflic
 test("opening an older backup at a custom path preserves its contents and the first save splits it", async (t) => {
   const { projectTarget, openProject, saveProject } = await projects;
   const selected = projectTarget({ ...target, legacyPath: "paper/previous.json" });
-  const remote = mockGitHub(t, { versions: { [head]: { "paper/previous.json": files["workspace.json"] } } });
+  const remote = mockGitHub(t, { versions: { [head]: { "paper/previous.json": workspace.serialize(doc) } } });
   assert.deepEqual(workspace.parse((await openProject(selected, token)).files), doc);
   await saveProject({ target: selected, head }, token, files);
   const { input } = JSON.parse(remote.writes()[0].arguments[1].body).variables;
@@ -131,14 +131,15 @@ test("opening a project discovers nested assets and downloads their binary blobs
   mockGitHub(t, {
     versions: { [head]: {
       ...remoteFiles(),
+      "paper": [...paths, "thesis.css", "style.css", "notes.txt"].map((name) => ({ type: "file", path: `paper/${name}`, sha: `${name}-sha` })),
       "paper/assets": [{ type: "dir", path: "paper/assets/photos" }],
       "paper/assets/photos": [{ type: "file", path: "paper/assets/photos/figure.png", sha: "image-sha" }],
     } },
     blobs: { "image-sha": contents },
   });
   const project = await openProject(target, token);
-  assert.deepEqual(project.assets, [{ path: "assets/photos/figure.png", sha: "image-sha" }]);
-  assert.deepEqual(await downloadAssets(target, token, project.assets), [
+  assert.deepEqual(project.assets, [{ path: "assets/photos/figure.png", sha: "image-sha" }, { path: "thesis.css", sha: "thesis.css-sha" }], "the styles too");
+  assert.deepEqual(await downloadAssets(target, token, project.assets.slice(0, 1)), [
     { path: "assets/photos/figure.png", sha: "image-sha", contents },
   ]);
 });

@@ -29,7 +29,7 @@ test("Markdown resolves an attached image without changing its alt text or exter
 });
 
 test("workspace backups round-trip attachments, including an explicit empty file list", () => {
-  const doc = { name: "Paper", templateId: "default", styleValues: {}, source: "Text", template: "" };
+  const doc = { name: "Paper", source: "Text", customCss: '@import "book.css";\n' };
   const files = [{ path: "assets/file.bin", contents: "AP8=", id: "local-cache-id" }];
   const parse = (text) => workspace.parse([{ name: "workspace.json", text }]);
   assert.deepEqual(parse(workspace.serialize(doc, files)), { ...doc, assets: [{ path: "assets/file.bin", contents: "AP8=" }] });

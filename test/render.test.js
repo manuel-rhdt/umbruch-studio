@@ -47,6 +47,8 @@ function pdfText(pdf) {
 const isPdf = (pdf) => Buffer.from(pdf).subarray(0, 5).toString() === "%PDF-";
 const page = (body, head = "") => `<!DOCTYPE html><html lang="en"><head><title>t</title>${head}</head><body>${body}</body></html>`;
 
+const { library, settingsOf, customCss, build, htmlPage } = require("./library-helpers.js");
+
 test("renders a document to a PDF without noise in the log", needsWasm, async () => {
   const { pdf, error, log } = await render(page("<h1>Hello</h1><p>World</p>"));
   assert.equal(error, undefined);
@@ -56,9 +58,8 @@ test("renders a document to a PDF without noise in the log", needsWasm, async ()
 
 test("Markdown footnotes reach the native footnote area and fenced code keeps its colors in PDF", needsWasm, async () => {
   const markdown = require("../public/markdown.js");
-  const styles = require("../public/styles.js");
   const source = 'Text[^note] after the reference.\n\n[^note]: The page note.\n\n```js\nconst tag = "example"; // comment\n```\n';
-  const { pdf, error, log } = await render(styles.buildDocument(markdown.render(source), "", {}, "Native footnotes and code"));
+  const { pdf, error, log } = await render(htmlPage(markdown.render(source), "blank", {}, "Native footnotes and code").html);
   assert.equal(error, undefined);
   assert.equal(log, "");
   const text = pdfText(pdf);
@@ -70,12 +71,7 @@ test("Markdown footnotes reach the native footnote area and fenced code keeps it
 });
 
 test("renders the example document with math", needsWasm, async () => {
-  global.window = {};
-  require("../public/example.js");
-  require("../public/default-template.js");
-  const markdown = require("../public/markdown.js");
-  const styles = require("../public/styles.js");
-  const html = styles.buildDocument(markdown.render(global.window.HELIUM_EXAMPLE), globalThis.HELIUM_DEFAULT_TEMPLATE, {}, "Example");
+  const { html } = await build(library.examples.default.source);
   const { pdf, error, pages } = await render(html);
   assert.equal(error, undefined);
   assert.ok(isPdf(pdf));
@@ -83,13 +79,9 @@ test("renders the example document with math", needsWasm, async () => {
   assert.ok(pdf.length < 1024 * 1024, "the PDF is small because fonts are subset");
 });
 
-test("renders every font of the default template, without warnings about its style sheet", needsWasm, async () => {
-  require("../public/default-template.js");
-  const styles = require("../public/styles.js");
-  const template = globalThis.HELIUM_DEFAULT_TEMPLATE;
-  const font = styles.parseTemplate(template).sections.flatMap((s) => s.settings).find((s) => s.id === "font");
-  for (const { value } of font.options) {
-    const html = styles.buildDocument("<p>Some <strong>bold</strong> and <em>italic</em> text.</p>", template, { "font": value }, "t");
+test("renders every font of the default style, without warnings about its style sheet", needsWasm, async () => {
+  for (const { value } of settingsOf("default").find((s) => s.id === "font").options) {
+    const { html } = htmlPage("<p>Some <strong>bold</strong> and <em>italic</em> text.</p>", "default", { font: value });
     const { pdf, error, log } = await render(html);
     assert.equal(error, undefined, value);
     assert.ok(isPdf(pdf), value);
@@ -98,47 +90,45 @@ test("renders every font of the default template, without warnings about its sty
 });
 
 test("the document font setting selects the requested built-in face", needsWasm, async () => {
-  require("../public/default-template.js");
-  const styles = require("../public/styles.js");
   for (const [value, expected] of [
     ['"TeX Gyre Termes", serif', /TeXGyreTermes-Regular/],
     ['"TeX Gyre Heros", sans-serif', /TeXGyreHeros-Regular/],
     ['"TeX Gyre Cursor", monospace', /TeXGyreCursor-Regular/],
   ]) {
-    const html = styles.buildDocument("<p>A paragraph of ordinary text.</p>", globalThis.HELIUM_DEFAULT_TEMPLATE, { "font": value }, "t");
-    const { pdf, error } = await render(html);
+    const { pdf, error } = await render(htmlPage("<p>A paragraph of ordinary text.</p>", "default", { font: value }).html);
     assert.equal(error, undefined);
     assert.match(pdfText(pdf), expected, value);
   }
 });
 
-test("the example of every template renders without warnings", needsWasm, async () => {
-  global.window ??= {};
-  require("../public/example.js");
-  require("../public/default-template.js");
-  for (const file of ["letter", "article", "report", "book", "slides", "sheet", "blank"]) require(`../public/templates/${file}.js`);
+test("the example of every style renders without warnings", needsWasm, async () => {
   const assets = require("../public/workspace-assets.js");
-  const pipeline = require("../public/pipeline.js");
-  const { citationLoaders } = require("../scripts/helium.js");
-  for (const template of globalThis.HELIUM_TEMPLATES) {
-    const files = new Map((await assets.fromTexts(template.files)).map((file) => [file.path, file]));
-    const doc = await pipeline.build({ source: template.example ?? global.window.HELIUM_EXAMPLE, name: template.name,
-      template: template.css, templateHtml: template.html, customCss: template.exampleCss, files }, { citationLoaders });
-    assert.deepEqual(doc.errors, [], template.id);
-    assert.deepEqual(doc.references.filter(({ found }) => !found), [], template.id);
-    assert.deepEqual([...files.keys()].sort(), doc.references.map(({ path }) => path).sort(), `${template.id}: no file without a use`);
+  const { citationLoaders } = require("../scripts/umbruch-studio.js");
+  for (const { id } of library.styles) {
+    const { source, customCss: css, assets: texts } = library.examples[id];
+    const files = new Map((await assets.fromTexts(texts)).map((file) => [file.path, file]));
+    const doc = await build(source, css, { files }, { citationLoaders });
+    assert.deepEqual(doc.errors, [], id);
+    assert.deepEqual(doc.references.filter(({ found }) => !found), [], id);
+    assert.deepEqual([...files.keys()].sort(), doc.references.map(({ path }) => path).sort(), `${id}: no file without a use`);
     const { pdf, error, log } = await render(doc.html);
-    assert.equal(error, undefined, template.id);
-    assert.ok(isPdf(pdf), template.id);
-    assert.equal(log, "", template.id);
+    assert.equal(error, undefined, id);
+    assert.ok(isPdf(pdf), id);
+    assert.equal(log, "", id);
+  }
+});
+
+test("any document renders with every style, without warnings", needsWasm, async () => {
+  const source = "---\ntitle: T\nsubtitle: S\nauthor: [A, { name: B, affiliation: C, email: b@e.org, orcid: 1 }]\ndate: D\ndue: E\nsubject: F\ncourse: G\nabstract: H\nfrom: { name: I, address: [J, K] }\nto: [L, M]\nversion: 3\ntags: [x, y]\n---\n\n## A\n\nText\n";
+  for (const { id } of library.styles) {
+    const { error, log } = await render((await build(source, customCss(id))).html);
+    assert.deepEqual([error, log], [undefined, ""], id);
   }
 });
 
 test("a block with a class of one's own has no empty line above its content, and a labelled one keeps its label", needsWasm, async () => {
-  const pipeline = require("../public/pipeline.js");
-  const { css: template, html: templateHtml } = globalThis.HELIUM_TEMPLATES.find(({ id }) => id === "blank");
   const height = async (source, selector) => {
-    const { html } = await pipeline.build({ source, name: "t", template, templateHtml });
+    const { html } = await build(source, customCss("blank"));
     await renderer(); // (it starts the module)
     const { Server } = await import(pathToFileURL(path.join(pkg, "umbruch_wasm.js")).href);
     return new Server().layout(html, { select: { selector } }).elements[0].fragments[0];
@@ -149,11 +139,10 @@ test("a block with a class of one's own has no empty line above its content, and
   assert.ok((await height("::: theorem\n- item\n:::\n", ".theorem")).height > list.height * 1.8);
 });
 
-test("the colours of the text and the links are options of every template", needsWasm, async () => {
-  const pipeline = require("../public/pipeline.js");
-  for (const { id, css: template, html: templateHtml } of globalThis.HELIUM_TEMPLATES) {
-    const colours = async (customCss) => {
-      const { html } = await pipeline.build({ source: "Text and [link](https://example.org).", name: "t", template, templateHtml, customCss });
+test("the colours of the text and the links are options of every style", needsWasm, async () => {
+  for (const { id } of library.styles) {
+    const colours = async (own) => {
+      const { html } = await build("Text and [link](https://example.org).", `${customCss(id)}${own}`);
       return new Set(pdfText((await render(html)).pdf).match(/\b[\d.]+ [\d.]+ [\d.]+ rg\b/g));
     };
     const before = await colours("");
@@ -162,14 +151,9 @@ test("the colours of the text and the links are options of every template", need
   }
 });
 
-test("template page-size options reach every page of the rendered PDF", needsWasm, async () => {
-  require("../public/default-template.js");
-  for (const file of ["letter", "article", "report", "book", "slides", "sheet", "blank"]) require(`../public/templates/${file}.js`);
-  const styles = require("../public/styles.js");
+test("page-size options reach every page of the rendered PDF", needsWasm, async () => {
   for (const id of ["default", "article", "report"]) {
-    const template = globalThis.HELIUM_TEMPLATES.find((t) => t.id === id);
-    const html = styles.buildDocument("<header><h1 class=\"title\">Title</h1></header><main><p>Text.</p></main>",
-      template.css, { "page-size": "letter" }, "t");
+    const { html } = htmlPage("<header><h1 class=\"title\">Title</h1></header><main><p>Text.</p></main>", id, { "page-size": "letter" });
     const { pdf, error, log } = await render(html);
     assert.equal(error, undefined, id);
     assert.equal(log, "", id);
@@ -180,12 +164,9 @@ test("template page-size options reach every page of the rendered PDF", needsWas
 });
 
 test("page numbers follow the setting", needsWasm, async () => {
-  require("../public/default-template.js");
-  const styles = require("../public/styles.js");
-  const template = globalThis.HELIUM_DEFAULT_TEMPLATE;
   const body = `<p>${"word ".repeat(1500)}</p>`;
-  const numbered = await render(styles.buildDocument(body, template, {}, "t"));
-  const plain = await render(styles.buildDocument(body, template, { "page-numbers": "page-numbers-none" }, "t"));
+  const numbered = await render(htmlPage(body, "default").html);
+  const plain = await render(htmlPage(body, "default", { "page-numbers": "page-numbers-none" }).html);
   assert.ok(numbered.pages >= 2);
   assert.equal(numbered.log, "");
   assert.ok(Buffer.from(numbered.pdf).length > Buffer.from(plain.pdf).length, "the numbered PDF draws more");
@@ -244,41 +225,15 @@ test("a Google font is embedded with its regular, bold, italic and bold italic f
   for (const face of ["Lato-Regular", "Lato-Bold", "Lato-Italic", "Lato-BoldItalic"]) assert.match(text, new RegExp(`BaseFont\\s*/[A-Z]+\\+${face}\\b`));
 });
 
-test("the rules of a style group reach the renderer, also for the :is() selector of the environments", needsWasm, async () => {
-  const styles = require("../public/styles.js");
-  const markdown = require("../public/markdown.js");
-  require("../public/templates/blocks.js");
-  const template = `/* @settings
-name: Theorems
-id: env
-use: text-style
-selector: ":is(.theorem, .lemma), :is(.theorem, .lemma) :is(p, li)"
-*/
-body { font-family: "TeX Gyre Termes", serif; }
-${globalThis.HELIUM_BLOCKS_CSS}`;
-  const html = (values) =>
-    styles.buildDocument(markdown.render("::: {.theorem}\nA claim.\n:::\n"), template, values, "t", "en");
-  const fonts = async (values) => {
-    const { pdf, error, log } = await render(html(values));
-    assert.equal(error, undefined);
-    assert.equal(log, "");
-    return pdfText(pdf);
+test("the options of the text change the layout", needsWasm, async () => {
+  const body = `<main><p>${"Internationalization of electroencephalographic instrumentation notwithstanding. ".repeat(30)}</p></main>`;
+  const base = await render(htmlPage(body, "default").html);
+  const other = (id) => { // a value that is not the default
+    const setting = settingsOf("default").find((s) => s.id === id);
+    return setting.options ? setting.options.find(({ value }) => value !== setting.default).value : typeof setting.default === "boolean" ? !setting.default : setting.max;
   };
-  const plain = await fonts({});
-  assert.match(plain, /TeXGyreTermes-Italic/, "theorems are italic by default");
-  assert.doesNotMatch(plain, /TeXGyreCursor/);
-  const changed = await fonts({ "env-style": "normal", "env-font": '"TeX Gyre Cursor", monospace' });
-  assert.match(changed, /TeXGyreCursor-Regular/, "the group's font applies to the paragraph of the environment");
-  assert.doesNotMatch(changed, /TeXGyreTermes-Italic/, "and its style replaces the italic of the environment");
-});
-
-test("word spacing, justification and a font from the group change the layout", needsWasm, async () => {
-  const styles = require("../public/styles.js");
-  const body = `<p>${"Internationalization of electroencephalographic instrumentation notwithstanding. ".repeat(30)}</p>`;
-  const make = (values) => render(styles.buildDocument(body, "/* @settings\nname: Body\nid: body\nuse: text-style\nselector: body\n*/", values, "t", "en"));
-  const base = await make({});
-  for (const values of [{ "body-align": "justify" }, { "body-word-spacing": 0.5 }, { "body-letter-spacing": 0.1 }, { "body-hyphens": "auto" }, { "body-line-height": 2 }]) {
-    const result = await make(values);
+  for (const values of ["align", "line-height", "size", "hyphenate", "margin-left"].map((id) => ({ [id]: other(id) }))) {
+    const result = await render(htmlPage(body, "default", values).html);
     assert.equal(result.error, undefined);
     assert.equal(result.log, "", JSON.stringify(values));
     assert.notDeepEqual(Buffer.from(result.pdf), Buffer.from(base.pdf), `${JSON.stringify(values)} has an effect`);
@@ -286,13 +241,10 @@ test("word spacing, justification and a font from the group change the layout", 
 });
 
 // The text of the pages as the engine laid it out, generated numbers and labels included
-async function textOf(source, templateId, styleValues = {}, files = new Map()) {
+async function textOf(source, id, values = {}, files = new Map()) {
   await renderer();
   const { CpuViewer } = await import(pathToFileURL(path.join(pkg, "umbruch_wasm.js")).href);
-  require("../public/default-template.js");
-  for (const name of ["letter", "article", "report", "book", "slides", "sheet", "blank"]) require(`../public/templates/${name}.js`);
-  const { css, html: templateHtml } = globalThis.HELIUM_TEMPLATES.find(({ id }) => id === templateId);
-  const { html } = await require("../public/pipeline.js").build({ source, name: "t", template: css, templateHtml, styleValues, files }, { citationLoaders: require("../scripts/helium.js").citationLoaders });
+  const { html } = await build(source, customCss(id, values), { files }, { citationLoaders: require("../scripts/umbruch-studio.js").citationLoaders });
   const viewer = new CpuViewer();
   const pages = viewer.load(html);
   const runs = Array.from({ length: pages }, (_, i) => viewer.text(i)).flat();
@@ -332,10 +284,8 @@ test("a section with the class unnumbered has no number and does not count", nee
 });
 
 test("slides: one for every section, for a line --- and for a divider", needsWasm, async () => {
-  require("../public/templates/slides.js");
-  const { css, html: templateHtml } = globalThis.HELIUM_TEMPLATES.find(({ id }) => id === "slides");
-  const pages = async (source, styleValues = {}) => {
-    const { html } = await require("../public/pipeline.js").build({ source, name: "t", template: css, templateHtml, styleValues });
+  const pages = async (source, values = {}) => {
+    const { html } = await build(source, customCss("slides", values));
     const { pdf, pages: count, log } = await render(html);
     assert.equal(log, "");
     const boxes = [...pdfText(pdf).matchAll(/\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/g)];
@@ -425,8 +375,7 @@ test("a word on the page leads to its place in the source, and back", needsWasm,
   const { lines } = require("../public/text-layer.js");
   const long = "The first line of a text that goes on until it needs an incomprehensibilities of hyphenation, and then the first word again. ".repeat(6);
   const source = `---\ntitle: On waves\nauthor: Ada Example\n---\n\n# Intro\n\n${long}\n\nThe energy $E = mc^2$ of the wave[^n] is the energy of the field, see @eq-w.\n\n$$ \\omega = c k $$ {#eq-w}\n\n- one wave\n- two **waves**\n\n[^n]: Only a note on the medium.\n`;
-  const { css, html: templateHtml } = globalThis.HELIUM_TEMPLATES.find(({ id }) => id === "article");
-  const { html } = await require("../public/pipeline.js").build({ source, name: "t", template: css, templateHtml, styleValues: {} }, { sourceLines: true });
+  const { html } = await build(source, customCss("article"), {}, { sourceLines: true });
   const viewer = new CpuViewer();
   const pages = viewer.load(html);
   const blocks = sync.sourceBlocks(viewer.query("[data-src-line]", ["data-src-line", "data-src-end"], false));

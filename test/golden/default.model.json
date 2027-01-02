@@ -3,7 +3,7 @@
     "title": "A Short Note on the Gaussian Integral",
     "author": "Your Name",
     "date": "28 November 2026",
-    "abstract": "This document is written in Markdown with TeX math and typeset by *Umbruch*, an HTML and CSS\nlayout engine written in Rust. Edit the text on the left, change the look in the **Style**\npanel, or pick another template there.\n"
+    "abstract": "This document is written in Markdown with TeX math and typeset by *Umbruch*, an HTML and CSS\nlayout engine written in Rust. Edit the text on the left, change the look in the **Style**\npanel, or pick another style there.\n"
   },
   "ids": {
     "eq-gauss": "div",

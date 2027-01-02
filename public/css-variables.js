@@ -1,5 +1,5 @@
 // The custom properties in the `:root` rules of a style sheet, `:root { --size: 12pt; }`, read and changed in its text.
-// The options of a template are kept there, in the custom CSS of the document: the sidebar changes these lines and
+// The options of a style are kept there, in the custom CSS of the document: the sidebar changes these lines and
 // nothing else. Rules inside of another one (`@media`) and comments are left alone.
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
@@ -33,6 +33,28 @@
   }
 
   const plain = (text) => text.replace(/\/\*[^]*?(?:\*\/|$)/g, " ").trim();
+
+  // The rules at the top, before which only comments, @charset and each other can be:
+  // { rules: [{ start, end, path, conditions }], end }, `end` being where the last one ends
+  function importRules(css) {
+    const found = [];
+    let i = 0;
+    let end = 0;
+    for (;;) {
+      while (i < css.length && (/\s/.test(css[i]) || css.startsWith("/*", i))) i = css[i] === "/" ? skip(css, i) : i + 1;
+      const at = /^@(import|charset)(?=[\s"'(]|$)/i.exec(css.slice(i, i + 20));
+      if (!at) return { rules: found, end };
+      const start = i;
+      i += at[0].length;
+      while (i < css.length && css[i] !== ";" && css[i] !== "}" && css[i] !== "{") i = Math.max(skip(css, i), i + 1);
+      const text = css.slice(start + at[0].length, i);
+      end = i = css[i] === ";" ? i + 1 : i;
+      const [, , quoted, , inUrl, conditions] = /^\s*(?:(["'])(.*?)\1|url\(\s*(["']?)(.*?)\3\s*\))([^]*)$/i.exec(text) ?? [];
+      const path = quoted ?? inUrl;
+      if (/import/i.test(at[1]) && path) found.push({ start, end, path, conditions: conditions.replace(/\/\*[^]*?\*\//g, " ").trim() });
+      else if (/import/i.test(at[1])) return { rules: found, end: found.at(-1)?.end ?? 0 }; // not finished
+    }
+  }
 
   // The `:root` rules: [{ start, open, close, end, declarations: [{ name, value, start, valueStart, valueEnd, end }] }].
   // `open` is after the `{` and `close` is at the `}`. A rule that is not closed yet goes to the end.
@@ -90,7 +112,7 @@
   }
 
   // The style sheet with `--name: value`, or without it if the value is null. A new line goes to the end of the first
-  // `:root` rule, which is made at the top if there is none. A rule that gets empty is taken out.
+  // `:root` rule, which is made below the @import rules if there is none. A rule that gets empty is taken out.
   function write(css, name, value) {
     const rules = rootRules(css);
     const found = rules.flatMap((rule) => rule.declarations.filter((entry) => entry.name === name).map((entry) => ({ ...entry, rule })));
@@ -100,7 +122,11 @@
         return css.slice(0, valueStart) + value + css.slice(valueEnd);
       }
       const line = `--${name}: ${value};`;
-      if (!rules.length) return `:root {\n  ${line}\n}\n${css.trim() ? `\n${css}` : ""}`;
+      if (!rules.length) {
+        const { end } = importRules(css);
+        const [before, after] = [css.slice(0, end), css.slice(end).replace(/^\s*\n/, "")];
+        return `${before}${before ? "\n\n" : ""}:root {\n  ${line}\n}\n${after.trim() ? `\n${after}` : ""}`;
+      }
       const { open, close, declarations } = rules[0];
       const body = css.slice(open, close);
       const last = declarations.at(-1);
@@ -121,5 +147,5 @@
     return css;
   }
 
-  return { read, write };
+  return { read, write, importRules };
 });

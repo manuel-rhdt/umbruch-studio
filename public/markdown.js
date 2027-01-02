@@ -839,14 +839,14 @@
   // `options.frontMatter` is a splitFrontMatter() result made earlier (the page needs the front matter to
   // prepare the citations, see citations.js), and `options.citations` the prepared citations.
   // The bibliography is in the block `::: {#refs}`, or else the last element of body_html.
-  // Everything after it (the template and its style sheet) takes only these three.
+  // Everything after it (structure.js and the style sheet) takes only these three.
   // `options.sourceLines` marks the blocks with the lines they came from (see `source_lines`).
   function renderBody(source, options = {}) {
     const { meta, body, errors } = options.frontMatter ?? splitFrontMatter(source);
     const env = { sourceLines: Boolean(options.sourceLines), resolveImage: options.resolveImage, citations: options.citations, isText: true, hasTitle: Boolean(scalar(meta.title)) };
     const tokens = md.parse(body, env);
     // An abstract with citations is part of the text for their order (it comes first) and is rendered here, with
-    // the ids of the text known; templateVariables takes the HTML from the model. Without citations it is
+    // the ids of the text known; pageVariables takes the HTML from the model. Without citations it is
     // rendered there like any other field.
     let abstractTokens;
     let abstractEnv;
@@ -874,7 +874,7 @@
     if (env.macros.sources.length) model.macros = env.macros.sources;
     const fieldMath = () => ({ macros: macroSet(model.macros), mathErrors: env.mathErrors, mathPlace: "front matter" });
     if (abstractTokens) model.rendered = { abstract: md.renderer.render(abstractTokens, md.options, Object.assign(abstractEnv, fieldMath())) };
-    if (JSON.stringify(model.meta).includes("$")) templateVariables({ body_html: "", model }, fieldMath()); // for its errors
+    if (JSON.stringify(model.meta).includes("$")) pageVariables({ body_html: "", model }, fieldMath()); // for its errors
     return { body_html: main + bibliography, model, errors: [...errors, ...missing, ...(references?.errors ?? []), ...env.mathErrors] };
   }
 
@@ -937,7 +937,7 @@
   const hasCitation = (tokens) => tokens.some((token) => token.type === "citation" || (token.children && hasCitation(token.children)));
 
   // The model must survive JSON unchanged, so a date that YAML parsed (`date: 2026-12-05`) becomes the
-  // string a template would show for it (JSON would turn the Date into a full timestamp).
+  // string the page would show for it (JSON would turn the Date into a full timestamp).
   function plainData(value) {
     if (value instanceof Date) return value.toISOString().slice(0, 10);
     if (Array.isArray(value)) return value.map(plainData);
@@ -948,12 +948,12 @@
   // Markdown in a field: a text of several lines (written with `|`) is block Markdown, and one line is inline.
   const parseValue = (text, env) => (text.includes("\n") ? md.parse(text, env) : md.parseInline(text.trim(), env));
 
-  // The variables of template.html (template.js) for a { body_html, model }: every field of the front matter under
+  // The parts of the page (structure.js) for a { body_html, model }: every field of the front matter under
   // its own name, `body`, and `toc`, the table of contents. Texts become HTML (see parseValue), lists and maps keep their shape with every item
-  // treated the same way, and booleans stay booleans (`$if(draft)$`). The one exception is `author`, which is a list
+  // treated the same way, and booleans stay booleans. The one exception is `author`, which is a list
   // of maps for a bare name as well. The variables are made from the model alone, so a field can refer to the text
   // (e.g. "see @tbl-results").
-  function templateVariables({ body_html, model }, options = {}) {
+  function pageVariables({ body_html, model }, options = {}) {
     const env = { knownIds: new Map(Object.entries(model.ids ?? {})), macros: macroSet(model.macros), ...options };
     const prepare = (value) => {
       if (Array.isArray(value)) return value.map(prepare).filter((v) => v !== undefined);
@@ -979,7 +979,7 @@
     return variables;
   }
 
-  // The text alone, without a template: { html, meta, errors }
+  // The text alone, without the title block: { html, meta, errors }
   function renderDocument(source, options = {}) {
     const { body_html, model, errors } = renderBody(source, options);
     return { html: `<main>\n${body_html}</main>\n`, meta: model.meta, errors };
@@ -1099,5 +1099,5 @@
     return result;
   }
 
-  return { FRONT_MATTER, render: (source) => md.render(source), renderBody, templateVariables, renderDocument, splitFrontMatter, plainText, headings, renderMath, webImages, rewriteImages };
+  return { FRONT_MATTER, render: (source) => md.render(source), renderBody, pageVariables, renderDocument, splitFrontMatter, plainText, headings, renderMath, webImages, rewriteImages };
 });

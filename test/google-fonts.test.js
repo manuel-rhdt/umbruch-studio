@@ -29,12 +29,12 @@ settings:
     title: Font
     type: variable-select
     fonts: true
-    default: '"Lato", sans-serif'
     options:
       - label: Gyre
         value: '"TeX Gyre Termes", serif'
-*/`;
-  const { sections, errors } = HeliumStyles.parseTemplate(css);
+*/
+:root { --font: "Lato", sans-serif; }`;
+  const { sections, errors } = HeliumStyles.parseSettings(css);
   assert.deepEqual(errors, []);
   const [font] = sections[0].settings;
   assert.equal(font.default, '"Lato", sans-serif');
@@ -59,10 +59,8 @@ test("font discovery handles empty strings, comments and either kind of quotes",
   assert.deepEqual(HeliumFonts.familiesIn(css).map((family) => family.family), ["Lato", "Cardo"]);
 });
 
-test("the actual default template discovers the selected document font", async () => {
-  require("../public/default-template.js");
-  const html = HeliumStyles.buildDocument("<p>A paragraph.</p>", globalThis.HELIUM_DEFAULT_TEMPLATE,
-    { "font": '"Lato", sans-serif' }, "test");
+test("the default style discovers the selected document font", async () => {
+  const { html } = require("./library-helpers.js").htmlPage("<p>A paragraph.</p>", "default", { font: '"Lato", sans-serif' });
   const { html: embedded, warnings } = await HeliumFonts.embed(html, { fetch: okFetch() });
   assert.deepEqual(warnings, []);
   assert.equal((embedded.match(/@font-face/g) || []).length, 4);

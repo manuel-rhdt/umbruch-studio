@@ -1,35 +1,38 @@
-// Style templates: a template is a style sheet whose `/* @settings ... */` comments declare the
-// settings that the Style sidebar shows. The format is a subset of the one of Obsidian's Style Settings
-// plugin (https://github.com/mgmeyers/obsidian-style-settings): each comment is a YAML document with a
-// `name`, an `id`, optionally `collapsed: true`, and a list of `settings`:
+// A style is a style sheet. Two kinds of comments in it, both YAML, are for the Studio:
 //
-//   variable-number        number, written as the custom property --<id> with `format` as its unit
-//                          (`default`, `min`, `max`, `step`, `format`)
+//   /* @style                            what the chooser and the Document panel show
+//   name: Book
+//   description: Chapters on left and right pages.
+//   fields: [title, author, date]        the fields of the front matter that the style shows
+//   */
+//
+//   /* @settings ... */                  the options that the Style panel shows, in the format of Obsidian's Style
+//                                        Settings plugin (https://github.com/mgmeyers/obsidian-style-settings), or a
+//                                        subset of it: a `name`, an `id` and a list of `settings`
+//
+//   variable-number        a number with `format` as its unit (`min`, `max`, `step`, `format`)
 //   variable-number-slider the same, shown as a slider
-//   variable-select        one of `options` (strings, or { label, value }), written as --<id>;
+//   variable-select        one of `options` (strings, or { label, value });
 //                          with `fonts: true` the Google Fonts families of google-fonts.js are added
-//   variable-color         a #rrggbb colour, written as --<id>
-//   variable-text          free text, written as --<id> (in quotes with `quotes: true`)
-//   class-toggle           a checkbox that puts the class <id> on <body>
-//   class-select           one of `options`, whose value is a class put on <body>
-//                          (`allowEmpty: true` adds a "None" choice)
+//   variable-color         a #rrggbb colour
+//   variable-text          free text (in quotes with `quotes: true`)
+//   class-toggle           yes or no; with yes, <body> has the class <id>
+//   class-select           one of `options`, whose value is a class for <body>, written without the <id>- it can begin
+//                          with (`allowEmpty: true` adds "none")
 //   heading, info-text     a subheading (`title`) and a note (`description`) in the sidebar
 //
-// A block may also say `use: text-style` to get a whole range of settings and their CSS rule (see
-// style-groups.js). Number and colour settings with `optional: true` may be unset (null): they then
-// write nothing.
+// Every setting has an `id` and a `title`, and may have a `description` (a tooltip). It is the custom property --<id>,
+// and its default is the value that the style gives it, `:root { --size: 11pt; }`. A number or colour with
+// `optional: true` need not have one. The custom CSS of the document follows and holds the values that were changed:
+// the sidebar writes them there.
 //
-// Every setting has an `id` and a `title`, and may have a `description` (a tooltip).
-//
-// The defaults of all settings are added after the template as one `:root` block. The custom CSS of the document
-// follows and holds the values that were changed, `:root { --size: 12pt; }`: the sidebar writes them there. A class is
-// written there too, as `--numbered: no` and `--page-numbers: left`. CSS has container style queries to choose rules
-// by such a value; umbruch does not know them yet, so they are read here and the class is put on <body>.
-// In @page rules the values are filled into the text of the template.
+// CSS has container style queries to choose rules by a custom property, which the newest umbruch knows too; the classes
+// on <body> do the same for older ones. In @page rules the values are filled into the text, because the `content` of
+// a margin box cannot have var() in umbruch.
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) module.exports = factory(require("js-yaml"), require("./google-fonts.js"), require("./style-groups.js"), require("./css-variables.js"));
-  else root.HeliumStyles = factory(root.jsyaml, root.HeliumFonts, root.HeliumStyleGroups, root.HeliumCssVariables);
-})(typeof self !== "undefined" ? self : this, function (yaml, fonts, groups, cssVariables) {
+  if (typeof module === "object" && module.exports) module.exports = factory(require("js-yaml"), require("./google-fonts.js"), require("./css-variables.js"));
+  else root.HeliumStyles = factory(root.jsyaml, root.HeliumFonts, root.HeliumCssVariables);
+})(typeof self !== "undefined" ? self : this, function (yaml, fonts, cssVariables) {
   "use strict";
 
   const VALUE_TYPES = new Set([
@@ -57,8 +60,9 @@
       .filter((option, i, all) => all.findIndex((other) => other.value === option.value) === i);
   }
 
-  // Checks one setting of a @settings block; returns the cleaned-up setting or an error message.
-  function checkSetting(raw) {
+  // Checks one setting of a @settings block; returns the cleaned-up setting or an error message. `declared` are the
+  // custom properties of the style, which have the defaults.
+  function checkSetting(raw, declared) {
     if (!raw || typeof raw !== "object") return "a setting is not a mapping";
     const type = raw.type;
     const title = raw.title == null ? "" : String(raw.title);
@@ -66,7 +70,7 @@
     if (DECORATION_TYPES.has(type)) return { type, title, description, level: raw.level };
     if (!VALUE_TYPES.has(type)) return `"${raw.id ?? title}": unsupported type "${type}"`;
     if (typeof raw.id !== "string" || !ID.test(raw.id)) return `"${title}": the id must be a CSS identifier`;
-    const setting = { type, id: raw.id, title: title || raw.id, description, group: Boolean(raw.group) };
+    const setting = { type, id: raw.id, title: title || raw.id, description };
 
     switch (type) {
       case "variable-number":
@@ -76,9 +80,6 @@
         setting.step = isNumber(raw.step) && raw.step > 0 ? raw.step : 1;
         setting.format = raw.format == null ? "" : String(raw.format);
         setting.optional = Boolean(raw.optional);
-        if (setting.optional && (raw.default == null || raw.default === "")) setting.default = null;
-        else if (!isNumber(raw.default)) return `"${setting.id}": the default must be a number`;
-        else setting.default = Math.min(setting.max, Math.max(setting.min, raw.default));
         break;
       case "variable-select":
       case "class-select":
@@ -89,28 +90,43 @@
           if (raw.allowEmpty && !setting.options.some((o) => o.value === "")) setting.options.unshift({ value: "", label: "None" });
         }
         if (!setting.options.length) return `"${setting.id}": no options`;
-        setting.default = setting.options.some((o) => o.value === String(raw.default ?? ""))
-          ? String(raw.default)
-          : setting.options[0].value;
         break;
       case "variable-color":
         setting.optional = Boolean(raw.optional);
-        setting.default = /^#[0-9a-f]{6}$/i.test(raw.default) ? raw.default.toLowerCase() : setting.optional ? null : "#000000";
         break;
       case "variable-text":
         setting.quotes = Boolean(raw.quotes);
-        setting.default = raw.default == null ? "" : String(raw.default);
-        break;
-      case "class-toggle":
-        setting.default = Boolean(raw.default);
         break;
     }
-    return setting;
+    if (!Object.hasOwn(declared, setting.id)) {
+      if (!setting.optional) return `"${setting.id}": the style does not set --${setting.id} in :root`;
+      setting.default = null;
+      return setting;
+    }
+    setting.default = fromCss(setting, declared[setting.id]);
+    return setting.default === undefined ? `"${setting.id}": ${declared[setting.id]} is not one of its values` : setting;
   }
 
-  // Reads the @settings comments of a template: { sections, errors }. A block or setting with an
+  // What a style says about itself: { name, description, fields }, each only if it does
+  function describe(css) {
+    const about = {};
+    for (const [, text] of String(css).matchAll(/\/\*\s*@style\b([\s\S]*?)\*\//g)) {
+      let data;
+      try {
+        data = yaml.load(text);
+      } catch {
+        continue; // the style works without it
+      }
+      for (const key of ["name", "description"]) if (data?.[key] != null) about[key] = String(data[key]);
+      if (Array.isArray(data?.fields)) about.fields = data.fields.map(String);
+    }
+    return about;
+  }
+
+  // Reads the @settings comments of a style: { sections, errors }. A block or setting with an
   // error is left out, and the rest is still used.
-  function parseTemplate(css) {
+  function parseSettings(css) {
+    const declared = cssVariables.read(String(css));
     const sections = [];
     const errors = [];
     const ids = new Set();
@@ -133,17 +149,8 @@
         collapsed: Boolean(data.collapsed),
         settings: [],
       };
-      let raws = Array.isArray(data.settings) ? data.settings : [];
-      if (data.use !== undefined) {
-        const expanded = groups ? groups.expand(String(data.use), data, section.id) : "style groups are not loaded";
-        if (typeof expanded === "string") errors.push(`${section.name}: ${expanded}`);
-        else {
-          raws = [...expanded.settings.map((setting) => ({ ...setting, group: true })), ...raws];
-          section.group = expanded.group;
-        }
-      }
-      for (const raw of raws) {
-        const setting = checkSetting(raw);
+      for (const raw of Array.isArray(data.settings) ? data.settings : []) {
+        const setting = checkSetting(raw, declared);
         if (typeof setting === "string") errors.push(`${section.name}: ${setting}`);
         else if (setting.id && ids.has(setting.id)) errors.push(`${section.name}: "${setting.id}" is declared twice`);
         else {
@@ -157,10 +164,6 @@
   }
 
   const valueSettings = (sections) => sections.flatMap((section) => section.settings.filter((s) => s.id));
-
-  function defaults(sections) {
-    return Object.fromEntries(valueSettings(sections).map((setting) => [setting.id, setting.default]));
-  }
 
   // A valid value for the setting, or undefined.
   function check(setting, value) {
@@ -181,17 +184,6 @@
         return typeof value === "boolean" ? value : undefined;
     }
     return undefined;
-  }
-
-  // The values the template's settings have: the saved ones where they are valid, else the defaults.
-  function resolve(sections, saved) {
-    const result = defaults(sections);
-    if (!saved || typeof saved !== "object") return result;
-    for (const setting of valueSettings(sections)) {
-      const value = check(setting, saved[setting.id]);
-      if (value !== undefined) result[setting.id] = value;
-    }
-    return result;
   }
 
   const cssString = (text) => `"${text.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\a ")}"`;
@@ -260,22 +252,18 @@
   // The custom CSS without the values of any setting
   const resetCss = (sections, css) => valueSettings(sections).reduce((text, { id }) => cssVariables.write(text, id, null), css);
 
-  // Documents used to have the values on their own, in `styleValues`: this puts them into the custom CSS.
-  function adoptValues(doc) {
-    const { styleValues, ...rest } = doc;
-    if (!styleValues) return doc;
-    const { sections } = parseTemplate(doc.template);
-    const { texts } = readCss(sections, doc.customCss ?? "");
-    let customCss = doc.customCss ?? "";
-    for (const setting of valueSettings(sections)) {
+  // Documents used to have the values on their own, `styleValues`: this puts them into the custom CSS.
+  function adoptValues(styleCss, styleValues, customCss) {
+    const { sections } = parseSettings(styleCss);
+    const { texts } = readCss(sections, customCss);
+    return valueSettings(sections).reduce((css, setting) => {
       const value = check(setting, styleValues[setting.id]);
-      if (value !== undefined && !Object.hasOwn(texts, setting.id)) customCss = writeCss(customCss, setting, value);
-    }
-    return { ...rest, customCss };
+      return value === undefined || Object.hasOwn(texts, setting.id) ? css : writeCss(css, setting, value);
+    }, customCss);
   }
 
   // The settings in the order of the sidebar: { own, common }. The options that are about any document come under the
-  // same names and in the same order for every template that has them. The others belong to the template.
+  // same names and in the same order for every style that has them. The others belong to the style.
   const COMMON = {
     Page: ["page-size", "margin-top", "margin-bottom", "margin-left", "margin-right", "page-numbers"],
     Text: ["font", "size", "line-height", "align", "hyphenate", "indent", "paragraph-spacing", "accent", "text-color", "link-color", "link-underline"],
@@ -318,50 +306,24 @@
     return out + css.slice(at);
   }
 
-  // The style sheet and the classes of <body> for a template, the values of its settings and the custom CSS, whose
-  // values count more: { css, classes, errors }
-  function build(template, values, customCss = "") {
-    const { sections } = parseTemplate(template);
-    const custom = readCss(sections, customCss);
-    const resolved = { ...resolve(sections, values), ...custom.values };
-    const variables = {};
+  // The whole style sheet and the classes of <body>, from the style and the custom CSS after it: { css, classes, errors }
+  function build(style, customCss = "") {
+    const settings = valueSettings(parseSettings(style).sections);
+    const custom = readCss([{ settings }], customCss);
     const classes = [];
-    const errors = valueSettings(sections)
-      .filter(({ type, id }) => /^class-/.test(type) && Object.hasOwn(custom.texts, id) && !Object.hasOwn(custom.values, id))
-      .map((setting) => {
-        const possible = setting.type === "class-toggle" ? ["yes", "no"] : setting.options.map(({ value }) => cssValue(setting, value));
-        return `custom.css: --${setting.id}: ${custom.texts[setting.id].slice(0, 60)} is not possible; it can be ${possible.join(", ")}`;
-      });
-    for (const setting of valueSettings(sections)) {
-      const value = resolved[setting.id];
-      if (setting.type === "class-toggle") {
-        if (value) classes.push(setting.id);
-      } else if (setting.type === "class-select") {
-        if (value) classes.push(value);
-      } else if (value !== null && !(setting.group && value === "inherit")) {
-        variables[setting.id] = cssValue(setting, value);
+    const errors = [];
+    for (const setting of settings.filter(({ type }) => /^class-/.test(type))) {
+      const { id, type } = setting;
+      const value = custom.values[id] ?? setting.default;
+      if (value) classes.push(type === "class-toggle" ? id : value);
+      if (Object.hasOwn(custom.texts, id) && !Object.hasOwn(custom.values, id)) {
+        const possible = type === "class-toggle" ? ["yes", "no"] : setting.options.map((option) => cssValue(setting, option.value));
+        errors.push(`custom.css: --${id}: ${custom.texts[id].slice(0, 60)} is not possible; it can be ${possible.join(", ")}`);
       }
     }
-    // the rules of the style groups: the declarations of the settings that have a value
-    const settingById = new Map(valueSettings(sections).map((setting) => [setting.id, setting]));
-    const groupRules = sections
-      .filter((section) => section.group)
-      .map((section) => {
-        const lines = section.group.entries
-          .filter(({ id }) => Object.hasOwn(custom.texts, id) || (resolved[id] !== null && resolved[id] !== "inherit"))
-          .map(({ id, prop }) => `  ${prop}: ${custom.texts[id] ?? cssValue(settingById.get(id), resolved[id])};`);
-        return lines.length ? `/* ${section.name} */\n${section.group.selector} {\n${lines.join("\n")}\n}\n` : "";
-      })
-      .filter(Boolean);
-    const declarations = Object.entries(variables).map(([name, value]) => `  --${name}: ${value};`);
-    // the @settings comments are for the sidebar; the document does not need them
-    const sheet = String(template).replace(/\/\*\s*@settings\b[\s\S]*?\*\/\n?/g, "");
-    const css = `${fillPageRules(sheet, { ...variables, ...custom.declared }).trimStart().trimEnd()}\n${
-      groupRules.length ? `\n${groupRules.join("\n")}` : ""
-    }${
-      declarations.length ? `\n/* the values of the settings */\n:root {\n${declarations.join("\n")}\n}\n` : ""
-    }`;
-    return { css, classes, errors };
+    // the comments for the Studio are not needed in the document
+    const sheet = `${String(style).replace(/\/\*\s*@(?:settings|style)\b[\s\S]*?\*\/\n*/g, "").trim()}\n${customCss.trim() ? `\n${customCss.trim()}\n` : ""}`;
+    return { css: fillPageRules(sheet, cssVariables.read(sheet)), classes, errors };
   }
 
   const escapeHtml = (text) =>
@@ -413,12 +375,12 @@ body main section.bibliography.bibliography > h2 { counter-increment: none; }
 body main section.bibliography.bibliography > h2::before { content: none; }
 `;
 
-  function documentParts(bodyHtml, template, values, title, lang, stylesheetHref, extraCss = "") {
-    const { css, classes, errors } = build(template, values, extraCss);
+  function documentParts(bodyHtml, style, customCss, title, lang, stylesheetHref) {
+    const { css, classes, errors } = build(style, customCss);
     const defaults = (bodyHtml.includes('class="footnote"') ? footnoteCss : "") +
       (bodyHtml.includes('class="syntax-') ? syntaxCss : "") +
       (bodyHtml.includes('class="csl-bib-body') ? cslCss : "");
-    const stylesheet = defaults + css + extraCss;
+    const stylesheet = defaults + css;
     // Keep an inline option for the WASM renderer, which has no local stylesheet files.
     const styleTag = stylesheetHref ? `<link rel="stylesheet" href="${escapeHtml(stylesheetHref)}">`
       : `<style>\n${stylesheet.replace(/<\/(style)/gi, "<\\/$1")}</style>`;
@@ -436,9 +398,5 @@ ${bodyHtml}</body>
     return { html, css: stylesheet, errors };
   }
 
-  function buildDocument(bodyHtml, template, values, title, lang) {
-    return documentParts(bodyHtml, template, values, title, lang).html;
-  }
-
-  return { parseTemplate, defaults, resolve, check, readCss, writeCss, resetCss, adoptValues, arrange, cssValue, build, fillPageRules, buildDocument, documentParts };
+  return { describe, parseSettings, check, readCss, writeCss, resetCss, adoptValues, arrange, cssValue, build, fillPageRules, documentParts };
 });

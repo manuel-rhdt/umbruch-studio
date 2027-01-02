@@ -124,7 +124,7 @@ jobs:
             echo "/$1: PDF rendered ($(wc -c < smoke.pdf) bytes)"
           }
           check "" '<!doctype html><html lang="en"><title>Smoke test</title><p>Smoke test'
-          check "markdown?template=article" '# Smoke test $x^2$'
+          check "markdown?style=article" '# Smoke test $x^2$'
           # something is missing: no PDF, and the reason
           status="$(curl -sS -o smoke.json -w '%{http_code}' "https://umbruch-pdf.manuel-rhdt.workers.dev/" --data-binary '<img alt="" src="missing.png">')"
           cat smoke.json

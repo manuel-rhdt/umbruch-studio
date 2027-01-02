@@ -1,0 +1,282 @@
+/* @style
+name: Default
+description: A plain document in one column, with options for the page, the text and the headings.
+fields: [title, subtitle, author, date, abstract]
+*/
+@import "blocks.css";
+
+/* @settings
+name: Page
+id: page
+settings:
+  - id: page-size
+    title: Page size
+    type: variable-select
+    options:
+      - { label: A4, value: A4 }
+      - { label: US Letter, value: letter }
+      - { label: A5, value: A5 }
+  - id: margin-top
+    title: Top margin
+    type: variable-number
+    min: 0
+    max: 60
+    format: mm
+  - id: margin-bottom
+    title: Bottom margin
+    type: variable-number
+    min: 0
+    max: 60
+    format: mm
+  - id: margin-left
+    title: Left margin
+    type: variable-number
+    min: 0
+    max: 60
+    format: mm
+  - id: margin-right
+    title: Right margin
+    type: variable-number
+    min: 0
+    max: 60
+    format: mm
+  - id: page-numbers
+    title: Page numbers
+    type: class-select
+    options:
+      - { label: None, value: page-numbers-none }
+      - { label: Bottom left, value: page-numbers-left }
+      - { label: Bottom center, value: page-numbers-center }
+      - { label: Bottom right, value: page-numbers-right }
+*/
+
+/* @settings
+name: Text
+id: text
+settings:
+  - id: font
+    title: Font
+    type: variable-select
+    fonts: true
+    options:
+      - { label: TeX Gyre Termes (serif), value: '"TeX Gyre Termes", serif' }
+      - { label: TeX Gyre Heros (sans), value: '"TeX Gyre Heros", sans-serif' }
+      - { label: TeX Gyre Cursor (mono), value: '"TeX Gyre Cursor", monospace' }
+  - id: size
+    title: Font size
+    type: variable-number
+    min: 8
+    max: 14
+    step: 0.5
+    format: pt
+  - id: line-height
+    title: Line height
+    type: variable-number
+    min: 1
+    max: 2
+    step: 0.05
+  - id: align
+    title: Alignment
+    type: variable-select
+    options:
+      - { label: Left, value: left }
+      - { label: Justified, value: justify }
+  - id: hyphenate
+    title: Hyphenation
+    type: class-toggle
+  - id: indent
+    title: Indent paragraphs instead of spacing
+    type: class-toggle
+  - id: paragraph-spacing
+    title: Paragraph spacing
+    type: variable-number
+    min: 0
+    max: 2
+    step: 0.05
+    format: em
+  - id: text-color
+    title: Text color
+    type: variable-color
+  - id: link-color
+    title: Link color
+    type: variable-color
+    optional: true
+  - id: link-underline
+    title: Underline links
+    type: class-toggle
+*/
+
+/* @settings
+name: Headings
+id: headings
+settings:
+  - id: numbered
+    title: Number the sections
+    type: class-toggle
+  - id: heading-font
+    title: Font
+    type: variable-select
+    fonts: true
+    options:
+      - { label: Same as the text, value: var(--font) }
+      - { label: TeX Gyre Termes (serif), value: '"TeX Gyre Termes", serif' }
+      - { label: TeX Gyre Heros (sans), value: '"TeX Gyre Heros", sans-serif' }
+  - id: heading-color
+    title: Color
+    type: variable-color
+  - id: title-size
+    title: Title size
+    type: variable-number
+    min: 1
+    max: 4
+    step: 0.05
+  - id: section-size
+    title: Section size
+    type: variable-number
+    min: 0.8
+    max: 3
+    step: 0.05
+  - id: subsection-size
+    title: Subsection size
+    type: variable-number
+    min: 0.8
+    max: 3
+    step: 0.05
+*/
+
+/* @settings
+name: Code
+id: code
+collapsed: true
+settings:
+  - id: code-font
+    title: Font
+    type: variable-select
+    fonts: true
+    options:
+      - { label: TeX Gyre Cursor (mono), value: '"TeX Gyre Cursor", monospace' }
+  - id: code-size
+    title: Size
+    type: variable-number
+    min: 0.5
+    max: 1.5
+    step: 0.02
+    format: em
+  - id: code-background
+    title: Block background
+    type: variable-color
+*/
+
+/* The values of the options. A document changes them in its custom.css, after the line that imports this file. */
+:root {
+  --page-size: A4;
+  --margin-top: 25mm;
+  --margin-bottom: 25mm;
+  --margin-left: 25mm;
+  --margin-right: 25mm;
+  --page-numbers: center;
+  --font: "TeX Gyre Termes", serif;
+  --size: 11pt;
+  --line-height: 1.45;
+  --align: left;
+  --hyphenate: no;
+  --indent: no;
+  --paragraph-spacing: 0.75em;
+  --text-color: #111111;
+  --link-color: #0645ad;
+  --link-underline: yes;
+  --numbered: no;
+  --heading-font: var(--font);
+  --heading-color: #111111;
+  --title-size: 2;
+  --section-size: 1.45;
+  --subsection-size: 1.2;
+  --code-font: "TeX Gyre Cursor", monospace;
+  --code-size: 0.86em;
+  --code-background: #f3f4f6;
+}
+
+@page {
+  size: var(--page-size);
+  margin: var(--margin-top) var(--margin-right) var(--margin-bottom) var(--margin-left);
+}
+body.page-numbers-left { page: numbered-left; }
+@page numbered-left { @bottom-left { content: counter(page); font-family: var(--font); font-size: 9pt; color: #555555; } }
+body.page-numbers-center { page: numbered-center; }
+@page numbered-center { @bottom-center { content: counter(page); font-family: var(--font); font-size: 9pt; color: #555555; } }
+body.page-numbers-right { page: numbered-right; }
+@page numbered-right { @bottom-right { content: counter(page); font-family: var(--font); font-size: 9pt; color: #555555; } }
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  font-size: var(--size);
+  line-height: var(--line-height);
+  color: var(--text-color);
+  text-align: var(--align);
+}
+body.hyphenate { hyphens: auto; }
+p { margin-top: 0; margin-bottom: var(--paragraph-spacing); }
+body.indent main p { margin-bottom: 0; }
+body.indent main p + p { text-indent: 1.2em; }
+strong, b { font-weight: bold; }
+em, i { font-style: italic; }
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--heading-font);
+  font-weight: bold;
+  color: var(--heading-color);
+  line-height: 1.2;
+  text-align: left;
+  hyphens: manual;
+  margin-top: 1em;
+  margin-bottom: 0.4em;
+}
+/* relative to the size of the body text: umbruch resolves em against the size that a heading has from its
+   built-in style sheet (2em for h1), not against the parent's, so em would compound here */
+h1 { font-size: calc(var(--size) * var(--title-size)); }
+h2 { font-size: calc(var(--size) * var(--section-size)); }
+h3 { font-size: calc(var(--size) * var(--subsection-size)); }
+h4 { font-size: calc(var(--size) * 1.15); }
+h5 { font-size: var(--size); }
+h6 { font-size: calc(var(--size) * 0.9); }
+
+body.numbered main h2:not(.unnumbered)::before { content: var(--section) " "; }
+body.numbered main h3:not(.unnumbered)::before { content: var(--section) "." counter(subsection) " "; }
+body.numbered main h4:not(.unnumbered)::before { content: var(--section) "." counter(subsection) "." counter(subsubsection) " "; }
+
+ul, ol { margin-top: 0; margin-bottom: var(--paragraph-spacing); }
+
+a { color: var(--link-color); text-decoration: none; }
+a.xref, sup.footnote-ref a { color: inherit; }
+body.link-underline a:not(.xref) { text-decoration: underline; }
+body.link-underline sup.footnote-ref a { text-decoration: none; }
+
+blockquote {
+  color: #555555;
+  margin: 0 0 var(--paragraph-spacing) 0;
+  padding-left: 14pt;
+  border-left: 3pt solid #c8ccd4;
+}
+
+.codeblock {
+  line-height: 1.35;
+  background-color: var(--code-background);
+  padding: 0.8em;
+  margin: 0 0 var(--paragraph-spacing) 0;
+  text-align: left;
+}
+code, .codeblock { font-family: var(--code-font); font-size: var(--code-size); }
+math[display="block"] { margin-top: var(--paragraph-spacing); margin-bottom: var(--paragraph-spacing); }
+
+/* the title block */
+header { margin-bottom: 1.5em; }
+header .title { margin: 0 0 0.25em 0; line-height: 1.1; }
+header .subtitle { margin: 0 0 0.6em 0; font-size: calc(var(--size) * 1.2); }
+header .author { margin: 0 1.2em 0 0; }
+header .date { margin: 0.3em 0 0 0; color: #555555; }
+header .abstract {
+  margin: 1em 0 0 0;
+  padding-left: 14pt;
+  border-left: 3pt solid #c8ccd4;
+}

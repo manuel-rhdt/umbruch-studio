@@ -6,8 +6,12 @@
 
   const imageTypes = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", svg: "image/svg+xml" };
 
+  // a style sheet of the document's own, next to custom.css, which is the document's text and not a file
+  const isStyleFile = (path) => /^[^/\\\x00-\x1f.][^/\\\x00-\x1f]*\.css$/i.test(path) && !/^custom\.css$/i.test(path);
+
+  // the files that a document can have: those in assets/, and its styles
   function validPath(path) {
-    return typeof path === "string" && path.startsWith("assets/") && path.split("/").every((part) =>
+    return typeof path === "string" && (isStyleFile(path) || path.startsWith("assets/")) && path.split("/").every((part) =>
       part && part !== "." && part !== ".." && part.toLowerCase() !== ".git" && !/[\\\x00-\x1f]/.test(part));
   }
 
@@ -182,5 +186,5 @@
     return { put, get };
   }
 
-  return { validPath, imageType, href, imageUrl, decode, asset, fromTexts, create, downloadWebImages };
+  return { validPath, isStyleFile, imageType, href, imageUrl, decode, asset, fromTexts, create, downloadWebImages };
 });
