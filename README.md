@@ -57,7 +57,7 @@ The smaller steps are in the [to-do list of the pipeline](docs/pipeline.md#order
 
 The text and the files of a document stay in the browser. The page loads fonts and libraries from Google Fonts,
 jsDelivr and cdnjs, and loads more when a document needs them: the citation processor, the language files of a
-citation style, a Google font that you choose. Those requests tell the servers what is loaded, not what you write.
+citation style, a web font that you choose. Those requests tell the servers what is loaded, not what you write.
 Cloudflare hosts the site and counts visits.
 
 ## Using it
@@ -182,7 +182,7 @@ tab saved: it says so and offers to download its copy, reload or overwrite. Belo
   `custom.css` (the style, the options that were changed, and your rules), the style sheets that it imports, `settings.json`,
   `assets/` and a short `README.md`. **Import** opens it again and replaces the document.
 - **HTML and CSS (.zip)**: the document as umbruch gets it: `index.html`, `style.css` (with the values of the options
-  and embedded Google Fonts) and the images it uses. Browsers do not show the numbers of cross-references (see above).
+  and embedded web fonts) and the images it uses. Browsers do not show the numbers of cross-references (see above).
 - **Markdown (.md)**: the source alone.
 
 **Import** also reads a single `.md` file, `custom.css`, any other `.css` file as [a style](#a-style-of-your-own), and the `.json`
@@ -421,8 +421,8 @@ Compared with Style Settings, numbers may have `min`, `max` and `step`, colours 
 are not supported. A block or setting that cannot be read is listed in the sidebar and left out.
 
 The sidebar shows the options that many styles have under **Text and page**, in the same order for each. They have the same `id`
-in every style: `page-size`, `margin-top` (`-bottom`, `-left`, `-right`), `page-numbers`, `font`, `size`, `line-height`, `align`,
-`hyphenate`, `indent`, `paragraph-spacing`, `text-color`, `link-color`, `heading-font`, `title-size`, `numbered` and `accent`. So
+in every style: `page-size`, `margin-top` (`-bottom`, `-left`, `-right`), `page-numbers`, `font`, `heading-font`, `math-font`,
+`code-font`, `size`, `line-height`, `align`, `hyphenate`, `indent`, `paragraph-spacing`, `text-color`, `link-color`, `title-size`, `numbered` and `accent`. So
 the values that you changed stay when you choose another style.
 
 ### The styles of the Studio
@@ -482,7 +482,7 @@ preview of the Studio next to your own editor. `npx github:manuel-rhdt/umbruch-s
 command, and one in the folder with the same name is used instead. The command runs the same code as the page
 (`public/pipeline.js`), so the HTML is the same. Problems of the document and the warnings of umbruch go to standard error.
 
-The first run downloads umbruch as WebAssembly, in the version that `package.json` names, and checks it. This and the Google Fonts and
+The first run downloads umbruch as WebAssembly, in the version that `package.json` names, and checks it. This and the web fonts and
 languages for citations that a document asks for are kept in `~/.cache/umbruch-studio` (`UMBRUCH_STUDIO_CACHE` changes the
 place), so the network is not needed after that. The site runs a newer umbruch, built from its main branch, so small differences
 in the layout are possible until the next release. A build in `public/umbruch` is used instead if there is one.
@@ -495,23 +495,32 @@ Node.js there is the [PDF API](#pdf-api).
 
 ## Fonts
 
-The style sidebar offers the fonts built into umbruch: TeX Gyre Termes (Times-like serif), TeX Gyre Heros
-(Helvetica-like sans) and TeX Gyre Cursor (Courier-like mono). Math uses STIX Two Math. The WebAssembly build cannot
-read the fonts installed on the computer.
+Every style has four font options, for the text, the headings, the math and the code. They are `--font`, `--heading-font`,
+`--math-font` and `--code-font` in `blocks.css`, which also uses them, so a style of your own that imports it has them too.
 
-### Google Fonts
+Built into umbruch are TeX Gyre Termes (Times-like serif), TeX Gyre Heros (Helvetica-like sans), TeX Gyre Cursor
+(Courier-like mono), STIX Two Math and Latin Modern Math. The WebAssembly build cannot read the fonts installed on the
+computer.
 
-The font selects of the styles (`fonts: true` on a `variable-select`) also list the families of
-`public/google-fonts.js`: a curated list of text families that have static `.ttf` files in
-[google/fonts](https://github.com/google/fonts) (SIL Open Font License). When a compile finds one of them in the
-style sheet, the page fetches its regular, bold, italic and bold italic file from jsDelivr
-(`cdn.jsdelivr.net/gh/google/fonts`), keeps them in the browser's Cache API and adds them to the document as
-`@font-face` rules with `data:` URIs. Only the font file requests leave the machine, but they tell jsDelivr which
-families are used. If a file cannot be loaded (offline), the log says so and the generic family at the end of the
-font stack is used. The WOFF/WOFF2 files of the Google Fonts CSS API and variable fonts are not usable, because umbruch reads
-neither WOFF nor variation axes (it renders a variable font at its default instance), which is why the list is
-curated. To add a family, check which `<Prefix>-Regular|Bold|Italic|BoldItalic.ttf` files exist under
-`ofl/<family>/` and add a row. `REF` in the file is the commit of google/fonts.
+### Fonts from the web
+
+The font options also list the families of `public/web-fonts.js`: Computer Modern, the fonts of LaTeX, from the npm package
+`computer-modern`, and a selection of [Google Fonts](https://github.com/google/fonts), among them Noto Sans Math for formulas.
+All have the SIL Open Font License. When a compile finds one of them in the style sheet, the page fetches its files from
+jsDelivr, keeps them in the browser's Cache API and adds them to the document as `@font-face` rules with `data:` URIs. Only
+the font file requests leave the machine, but they tell jsDelivr which families are used. If a file cannot be loaded
+(offline), the log says so and the generic family at the end of the font stack is used. The comment at the top of the file
+says how to add a family.
+
+### A font of your own
+
+Put the file into `assets/` and name it in the custom CSS. A font for math needs the OpenType table `MATH`, or umbruch uses
+another one:
+
+```css
+@font-face { font-family: "Pagella Math"; src: url("assets/texgyrepagella-math.otf"); }
+:root { --math-font: "Pagella Math", math; }
+```
 
 ## Scripts without a built-in font
 

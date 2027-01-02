@@ -14,7 +14,7 @@ import workspace from "../../public/workspace.js";
 import assets from "../../public/workspace-assets.js";
 import imports from "../../public/css-imports.js";
 import library from "../../public/style-library.js";
-import googleFonts from "../../public/google-fonts.js";
+import webFonts from "../../public/web-fonts.js";
 import frontMatter from "../../public/front-matter.js";
 import { LoadError, problem, unique } from "./problems.js";
 import { embed, toBase64 } from "./resources.js";
@@ -88,7 +88,7 @@ async function markdownToHtml(files, { style, styles, load, csl }) {
       },
     },
   });
-  const fonts = await googleFonts.embed(html, { link: true });
+  const fonts = await webFonts.embed(html, { link: true });
   for (const path of sent.used) files.used.add(path);
   const unknown = markdownPreprocessing ? frontMatter.check(changes.source, shown).unused : [];
   return {

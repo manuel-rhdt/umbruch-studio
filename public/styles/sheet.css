@@ -73,14 +73,6 @@ settings:
 name: Text
 id: text
 settings:
-  - id: font
-    title: Font
-    type: variable-select
-    fonts: true
-    options:
-      - { label: TeX Gyre Termes (serif), value: '"TeX Gyre Termes", serif' }
-      - { label: TeX Gyre Heros (sans), value: '"TeX Gyre Heros", sans-serif' }
-      - { label: TeX Gyre Cursor (mono), value: '"TeX Gyre Cursor", monospace' }
   - id: size
     title: Font size
     type: variable-number
@@ -133,7 +125,6 @@ settings:
   --margin-left: 25mm;
   --margin-right: 25mm;
   --page-numbers: center;
-  --font: "TeX Gyre Termes", serif;
   --size: 11pt;
   --line-height: 1.35;
   --align: justify;
@@ -157,7 +148,6 @@ body.page-numbers-right { page: numbered-right; }
 
 body {
   margin: 0;
-  font-family: var(--font);
   font-size: var(--size);
   line-height: var(--line-height);
   color: var(--text-color);
@@ -179,7 +169,7 @@ header .due::before { content: var(--word-due) ": "; font-weight: bold; }
 
 /* the exercises have their own counter, not the one of the theorems, and the label is a line of its own */
 .exercise { counter-increment: exercise; margin: 0 0 var(--exercise-spacing) 0; }
-.exercise > :first-child > .head { display: block; margin-bottom: 0.3em; font-size: calc(var(--size) * 1.1); color: var(--accent); break-after: avoid; }
+.exercise > :first-child > .head { display: block; margin-bottom: 0.3em; font-family: var(--heading-font); font-size: calc(var(--size) * 1.1); color: var(--accent); break-after: avoid; }
 .exercise > :first-child > .head::before { content: var(--word-exercise) " " counter(exercise); }
 .exercise > :first-child > .head[title]::before { content: var(--word-exercise) " " counter(exercise) ". " attr(title); }
 a.xref-exr::after { content: var(--word-exercise) " " target-counter(attr(href), exercise); }
@@ -215,9 +205,8 @@ a.xref, sup.footnote-ref a { color: inherit; }
 blockquote { margin: 0 0 var(--paragraph-spacing) 0; padding-left: 4mm; border-left: 1.5pt solid #cccccc; color: #444444; }
 math[display="block"] { margin-top: 0.6em; margin-bottom: 0.6em; }
 
-code { font-family: "TeX Gyre Cursor", monospace; font-size: 0.9em; }
+code { font-size: 0.9em; }
 .codeblock {
-  font-family: "TeX Gyre Cursor", monospace;
   font-size: calc(var(--size) * 0.85);
   line-height: 1.3;
   margin: 0 0 0.8em 0;

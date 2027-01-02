@@ -54,14 +54,6 @@ settings:
 name: Text
 id: text
 settings:
-  - id: font
-    title: Font
-    type: variable-select
-    fonts: true
-    options:
-      - { label: TeX Gyre Termes (serif), value: '"TeX Gyre Termes", serif' }
-      - { label: TeX Gyre Heros (sans), value: '"TeX Gyre Heros", sans-serif' }
-      - { label: TeX Gyre Cursor (mono), value: '"TeX Gyre Cursor", monospace' }
   - id: size
     title: Font size
     type: variable-number
@@ -113,14 +105,6 @@ settings:
   - id: numbered
     title: Number the sections
     type: class-toggle
-  - id: heading-font
-    title: Font
-    type: variable-select
-    fonts: true
-    options:
-      - { label: Same as the text, value: var(--font) }
-      - { label: TeX Gyre Termes (serif), value: '"TeX Gyre Termes", serif' }
-      - { label: TeX Gyre Heros (sans), value: '"TeX Gyre Heros", sans-serif' }
   - id: heading-color
     title: Color
     type: variable-color
@@ -149,12 +133,6 @@ name: Code
 id: code
 collapsed: true
 settings:
-  - id: code-font
-    title: Font
-    type: variable-select
-    fonts: true
-    options:
-      - { label: TeX Gyre Cursor (mono), value: '"TeX Gyre Cursor", monospace' }
   - id: code-size
     title: Size
     type: variable-number
@@ -175,7 +153,6 @@ settings:
   --margin-left: 25mm;
   --margin-right: 25mm;
   --page-numbers: center;
-  --font: "TeX Gyre Termes", serif;
   --size: 11pt;
   --line-height: 1.45;
   --align: left;
@@ -186,12 +163,10 @@ settings:
   --link-color: #0645ad;
   --link-underline: yes;
   --numbered: no;
-  --heading-font: var(--font);
   --heading-color: #111111;
   --title-size: 2;
   --section-size: 1.45;
   --subsection-size: 1.2;
-  --code-font: "TeX Gyre Cursor", monospace;
   --code-size: 0.86em;
   --code-background: #f3f4f6;
 }
@@ -209,7 +184,6 @@ body.page-numbers-right { page: numbered-right; }
 
 body {
   margin: 0;
-  font-family: var(--font);
   font-size: var(--size);
   line-height: var(--line-height);
   color: var(--text-color);
@@ -223,7 +197,6 @@ strong, b { font-weight: bold; }
 em, i { font-style: italic; }
 
 h1, h2, h3, h4, h5, h6 {
-  font-family: var(--heading-font);
   font-weight: bold;
   color: var(--heading-color);
   line-height: 1.2;
@@ -266,7 +239,7 @@ blockquote {
   margin: 0 0 var(--paragraph-spacing) 0;
   text-align: left;
 }
-code, .codeblock { font-family: var(--code-font); font-size: var(--code-size); }
+code, .codeblock { font-size: var(--code-size); }
 math[display="block"] { margin-top: var(--paragraph-spacing); margin-bottom: var(--paragraph-spacing); }
 
 /* the title block */

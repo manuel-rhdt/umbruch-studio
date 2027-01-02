@@ -67,16 +67,6 @@ settings:
 name: Text
 id: text
 settings:
-  - id: font
-    title: Font
-    type: variable-select
-    fonts: true
-    options:
-      - label: TeX Gyre Termes (serif)
-        value: '"TeX Gyre Termes", serif'
-      - label: TeX Gyre Heros (sans)
-        value: '"TeX Gyre Heros", sans-serif'
-      - { label: TeX Gyre Cursor (mono), value: '"TeX Gyre Cursor", monospace' }
   - id: size
     title: Font size
     type: variable-number
@@ -133,14 +123,6 @@ settings:
   - id: chapters
     title: Each section on a new page
     type: class-toggle
-  - id: heading-font
-    title: Font
-    type: variable-select
-    fonts: true
-    options:
-      - { label: Same as the text, value: var(--font) }
-      - { label: TeX Gyre Heros (sans), value: '"TeX Gyre Heros", sans-serif' }
-      - { label: TeX Gyre Termes (serif), value: '"TeX Gyre Termes", serif' }
   - id: title-size
     title: Title size
     type: variable-number
@@ -160,7 +142,6 @@ settings:
   --running-header: string(section);
   --title-page: yes;
   --contents: no;
-  --font: "TeX Gyre Termes", serif;
   --size: 11pt;
   --line-height: 1.4;
   --align: justify;
@@ -211,7 +192,6 @@ body.title-page header { page: cover; break-after: page; padding-top: 70mm; }
 
 body {
   margin: 0;
-  font-family: var(--font);
   font-size: var(--size);
   line-height: var(--line-height);
   color: var(--text-color);
@@ -269,7 +249,6 @@ body.chapters main h2 { break-before: page; }
 body.chapters main > h2:first-child { break-before: auto; }
 
 h1, h2, h3, h4 {
-  font-family: var(--heading-font);
   font-weight: bold;
   color: var(--accent);
   text-align: left;
@@ -289,9 +268,8 @@ blockquote {
 }
 math[display="block"] { margin-top: 0.6em; margin-bottom: 0.6em; }
 
-code { font-family: "TeX Gyre Cursor", monospace; font-size: calc(var(--size) * 0.9); }
+code { font-size: calc(var(--size) * 0.9); }
 .codeblock {
-  font-family: "TeX Gyre Cursor", monospace;
   font-size: calc(var(--size) * 0.85);
   line-height: 1.3;
   margin: 0 0 0.8em 0;

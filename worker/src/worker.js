@@ -24,9 +24,9 @@ const MAX_BODY = 10 * 1024 * 1024;
 const MAX_WASM_MEMORY = 48 * 1024 * 1024; // it never shrinks, and a Worker has 128 MB for everything
 const MAX_PROBLEMS = 200; // in an answer
 
-// Files that never change: a commit of a repository, which is how the pipeline names its fonts and locales. Only they
-// are cached. Everything else is asked for each time, so that a PDF never has yesterday's chart.
-const PINNED = /^https:\/\/cdn\.jsdelivr\.net\/gh\/[^/]+\/[^/@]+@[\da-f]{40}\//;
+// Files that never change: a commit of a repository or a version of a package, which is how the pipeline names its fonts
+// and locales. Only they are cached. Everything else is asked for each time, so that a PDF never has yesterday's chart.
+const PINNED = /^https:\/\/cdn\.jsdelivr\.net\/(?:gh\/[^/]+\/[^/@]+@[\da-f]{40}|npm\/[^/@]+@\d+\.\d+\.\d+)\//;
 const cacheOf = (url) => (PINNED.test(url.href) ? { cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": 30 * 86400, "300-599": -1 } } } : { cache: "no-store" });
 
 const styles = new Map(Object.entries({

@@ -32,14 +32,6 @@ settings:
 name: Text
 id: text
 settings:
-  - id: font
-    title: Font
-    type: variable-select
-    fonts: true
-    options:
-      - { label: TeX Gyre Heros (sans), value: '"TeX Gyre Heros", sans-serif' }
-      - { label: TeX Gyre Termes (serif), value: '"TeX Gyre Termes", serif' }
-      - { label: TeX Gyre Cursor (mono), value: '"TeX Gyre Cursor", monospace' }
   - id: size
     title: Font size
     type: variable-number
@@ -82,14 +74,6 @@ settings:
   - id: numbered
     title: Number the slides' titles
     type: class-toggle
-  - id: heading-font
-    title: Font
-    type: variable-select
-    fonts: true
-    options:
-      - { label: Same as the text, value: var(--font) }
-      - { label: TeX Gyre Termes (serif), value: '"TeX Gyre Termes", serif' }
-      - { label: TeX Gyre Heros (sans), value: '"TeX Gyre Heros", sans-serif' }
   - id: title-size
     title: Title size
     type: variable-number
@@ -116,7 +100,6 @@ settings:
   --text-color: #1a1a1a;
   --paragraph-spacing: 0.6em;
   --numbered: no;
-  --heading-font: var(--font);
   --title-size: 2;
   --section-size: 1.4;
 }
@@ -132,7 +115,6 @@ body.page-numbers-right { page: numbered-right; }
 
 body {
   margin: 0;
-  font-family: var(--font);
   font-size: var(--size);
   line-height: var(--line-height);
   text-align: var(--align);
@@ -170,7 +152,6 @@ main hr { break-before: page; margin: 0; border: none; height: 0; }
 main h2.section { page: cover; break-after: page; padding-top: 27mm; font-size: calc(var(--size) * var(--title-size)); }
 
 h1, h2, h3, h4 {
-  font-family: var(--heading-font);
   font-weight: bold;
   line-height: 1.15;
   text-align: left;
@@ -195,9 +176,8 @@ a.xref, sup.footnote-ref a { color: inherit; }
 blockquote { margin: 0 0 var(--paragraph-spacing) 0; padding-left: 4mm; border-left: 1.5pt solid #cccccc; color: #444444; }
 math[display="block"] { margin-top: 0.6em; margin-bottom: 0.6em; }
 
-code { font-family: "TeX Gyre Cursor", monospace; font-size: 0.9em; }
+code { font-size: 0.9em; }
 .codeblock {
-  font-family: "TeX Gyre Cursor", monospace;
   font-size: calc(var(--size) * 0.75);
   line-height: 1.3;
   margin: 0 0 0.8em 0;

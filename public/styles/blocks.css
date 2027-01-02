@@ -1,4 +1,4 @@
-/* What all styles have in common: the title block, numbered environments, figures, equations, notes, references,
+/* What all styles have in common: the fonts, the title block, numbered environments, figures, equations, notes, references,
    footnotes, and what keeps any content on the page (test/stress.test.js tries it with every style). Every style
    imports this file. All selectors are in :where(), so they have no specificity: a style, or the custom CSS of a
    document, changes any of it with an ordinary rule. (Those that start with `html` are for an element in a block, such
@@ -7,6 +7,55 @@
    Numbered environments share one counter, `theorem`, as in many papers; figures, tables, equations and the sections
    (h2, h3, h4 in <main>) have their own. A cross-reference @kind-name shows the word of its kind and the number of its
    target, using target-counter(). */
+
+/* @settings
+name: Fonts
+id: fonts
+settings:
+  - id: font
+    title: Text
+    type: variable-select
+    fonts: true
+    options:
+      - { label: TeX Gyre Termes (serif), value: '"TeX Gyre Termes", serif' }
+      - { label: TeX Gyre Heros (sans), value: '"TeX Gyre Heros", sans-serif' }
+      - { label: TeX Gyre Cursor (mono), value: '"TeX Gyre Cursor", monospace' }
+  - id: heading-font
+    title: Headings
+    type: variable-select
+    fonts: true
+    options:
+      - { label: Same as the text, value: var(--font) }
+      - { label: TeX Gyre Termes (serif), value: '"TeX Gyre Termes", serif' }
+      - { label: TeX Gyre Heros (sans), value: '"TeX Gyre Heros", sans-serif' }
+      - { label: TeX Gyre Cursor (mono), value: '"TeX Gyre Cursor", monospace' }
+  - id: math-font
+    title: Math
+    type: variable-select
+    fonts: math
+    options:
+      - { label: STIX Two Math, value: '"STIX Two Math", math' }
+      - { label: Latin Modern Math, value: '"Latin Modern Math", math' }
+  - id: code-font
+    title: Code
+    type: variable-select
+    fonts: monospace
+    options:
+      - { label: TeX Gyre Cursor, value: '"TeX Gyre Cursor", monospace' }
+*/
+
+/* The fonts are options of every style. A style that wants others to begin with sets them in its own :root. */
+:root {
+  --font: "TeX Gyre Termes", serif;
+  --heading-font: var(--font);
+  --math-font: "STIX Two Math", math;
+  --code-font: "TeX Gyre Cursor", monospace;
+}
+:where(body) { font-family: var(--font); }
+:where(h1, h2, h3, h4, h5, h6) { font-family: var(--heading-font); }
+:where(math) { font-family: var(--math-font); }
+/* (code says what was typed: no arrow for -> and no ≠ for != in the fonts that have such ligatures) */
+:where(code, pre, kbd, samp, .codeblock) { font-family: var(--code-font); font-variant-ligatures: none; }
 
 /* The fields of the front matter that not every kind of document has, and the table of contents, are on the page only
    if the style shows them: header .due { display: block; }. A field that the Studio does not know, such as

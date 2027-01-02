@@ -101,6 +101,21 @@ test("the document font setting selects the requested built-in face", needsWasm,
   }
 });
 
+test("the fonts of the headings, the math and the code are options of every style", needsWasm, async () => {
+  const body = '<h2>Heading</h2><p>Text <code>a -&gt; b</code> <math display="inline"><mi>x</mi><mo>+</mo><mi>ℋ</mi></math></p>';
+  const fonts = async (id, values) => [...new Set(pdfText((await render(htmlPage(body, id, values).html)).pdf).match(/(?<=\/FontName\s*\/[A-Z]{6}\+)[\w-]+/g))].join(" ");
+  for (const { id } of library.styles) {
+    const before = await fonts(id, { font: '"TeX Gyre Termes", serif', "heading-font": "var(--font)" });
+    assert.match(before, /STIXTwoMath/, id);
+    assert.match(before, /TeXGyreCursor/, id);
+    assert.doesNotMatch(before, /Heros|LatinModern/, id);
+    const after = await fonts(id, { font: '"TeX Gyre Termes", serif', "heading-font": '"TeX Gyre Heros", sans-serif', "math-font": '"Latin Modern Math", math' });
+    assert.match(after, /TeXGyreHeros/, id);
+    assert.match(after, /LatinModernMath/, id);
+    assert.doesNotMatch(after, /STIX/, id);
+  }
+});
+
 test("the example of every style renders without warnings", needsWasm, async () => {
   const assets = require("../public/workspace-assets.js");
   const { citationLoaders } = require("../scripts/umbruch-studio.js");
@@ -215,7 +230,7 @@ test("the log lines are the ones the page parses", needsWasm, async () => {
 
 // Needs the network: the font files come from jsDelivr (skipped when they cannot be fetched).
 test("a Google font is embedded with its regular, bold, italic and bold italic faces", needsWasm, async (t) => {
-  const { embed } = require("../public/google-fonts.js");
+  const { embed } = require("../public/web-fonts.js");
   const source = page('<p>Regular <b>bold</b> <i>italic</i> <b><i>both</i></b></p>', '<style>body { font-family: "Lato", sans-serif; }</style>');
   const { html, warnings } = await embed(source);
   if (warnings.length) return t.skip(`Google Fonts are not reachable: ${warnings[0]}`);

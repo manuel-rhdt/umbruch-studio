@@ -46,14 +46,6 @@ settings:
 name: Text
 id: text
 settings:
-  - id: font
-    title: Font
-    type: variable-select
-    fonts: true
-    options:
-      - { label: TeX Gyre Termes (serif), value: '"TeX Gyre Termes", serif' }
-      - { label: TeX Gyre Heros (sans), value: '"TeX Gyre Heros", sans-serif' }
-      - { label: TeX Gyre Cursor (mono), value: '"TeX Gyre Cursor", monospace' }
   - id: size
     title: Font size
     type: variable-number
@@ -83,7 +75,6 @@ settings:
   --margin-bottom: 20mm;
   --margin-left: 20mm;
   --margin-right: 20mm;
-  --font: "TeX Gyre Termes", serif;
   --size: 11pt;
   --line-height: 1.35;
   --text-color: #000000;
@@ -95,7 +86,6 @@ settings:
 }
 body {
   margin: 0;
-  font-family: var(--font);
   font-size: var(--size);
   line-height: var(--line-height);
   color: var(--text-color);

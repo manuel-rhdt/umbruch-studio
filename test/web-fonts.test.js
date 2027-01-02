@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const HeliumFonts = require("../public/google-fonts.js");
+const HeliumFonts = require("../public/web-fonts.js");
 const HeliumStyles = require("../public/styles.js");
 
 const ttf = (extra = "") => new Uint8Array([0, 1, 0, 0, ...Buffer.from(extra)]);
@@ -14,13 +14,13 @@ test("every family has a generic family, a regular face and a unique name", () =
   const names = HeliumFonts.FAMILIES.map((f) => f.family);
   assert.equal(new Set(names).size, names.length);
   for (const f of HeliumFonts.FAMILIES) {
-    assert.match(f.generic, /^(serif|sans-serif|monospace)$/);
-    assert.ok(f.faces.startsWith("r"), f.family);
-    assert.match(f.dir, /^(ofl|apache)\//);
+    assert.match(f.generic, /^(serif|sans-serif|monospace|math)$/);
+    assert.equal(f.faces[0].name, "Regular", f.family);
+    for (const { url } of f.faces) assert.match(url, /^https:\/\/cdn\.jsdelivr\.net\/(gh\/google\/fonts@[\da-f]{40}\/ofl|npm\/computer-modern@\d+\.\d+\.\d+)\/[^\[\] ]+\.ttf$/);
   }
 });
 
-test("a font setting with `fonts: true` offers the Google families in a group", () => {
+test("a font setting with `fonts: true` offers the families in groups, and of one kind if it names it", () => {
   const css = `/* @settings
 name: Fonts
 id: f
@@ -39,7 +39,12 @@ settings:
   const [font] = sections[0].settings;
   assert.equal(font.default, '"Lato", sans-serif');
   assert.equal(font.options[0].group, undefined);
-  assert.equal(font.options[1].group, "Google Fonts");
+  assert.equal(font.options.find((o) => o.label === "Lato").group, "Google Fonts");
+  assert.ok(!font.options.some((o) => /math/i.test(o.value)), "a math font is not for text");
+  const code = HeliumStyles.parseSettings(css.replace("fonts: true", "fonts: monospace")).sections[0].settings;
+  assert.deepEqual(code, [], "Lato is not one of them");
+  assert.ok(HeliumFonts.options("monospace").every((o) => o.value.endsWith(", monospace")));
+  assert.deepEqual(HeliumFonts.options("math").map((o) => o.label), ["Noto Sans Math"]);
   assert.equal(HeliumStyles.check(font, '"Lato", sans-serif'), '"Lato", sans-serif');
 });
 
@@ -67,7 +72,13 @@ test("the default style discovers the selected document font", async () => {
   assert.match(embedded, /font-family: "Lato"; font-weight: 400; font-style: normal; src: url\(data:font\/ttf;base64,/);
 });
 
-test("a document without a Google font is returned unchanged and fetches nothing", async () => {
+test("a variable font has one file for all weights, and the rule says which", async () => {
+  const { html } = await HeliumFonts.embed(page('code { font-family: "JetBrains Mono", monospace; }'), { link: true });
+  assert.match(html, /font-family: "JetBrains Mono"; font-weight: 100 800; font-style: normal; src: url\([^)]*JetBrainsMono%5Bwght%5D\.ttf\)/);
+  assert.equal(html.match(/@font-face/g).length, 2);
+});
+
+test("a document without such a font is returned unchanged and fetches nothing", async () => {
   const doc = page('body { font-family: "TeX Gyre Termes", serif; }');
   const urls = [];
   const result = await HeliumFonts.embed(doc, { fetch: okFetch(urls) });
@@ -91,7 +102,7 @@ test("a failing family becomes a warning, a failing optional face is skipped", a
   assert.equal(html.match(/@font-face/g).length, 3, "Arvo has three of four faces, Carlito none");
   assert.ok(warnings.some((w) => /Carlito.*HTTP 404.*sans-serif is used instead/.test(w)), warnings.join("\n"));
   assert.ok(warnings.some((w) => /Arvo Bold/.test(w)));
-  assert.ok(warnings.every((w) => w.startsWith("[WARN google-fonts] ")));
+  assert.ok(warnings.every((w) => w.startsWith("[WARN web-fonts] ")));
 });
 
 test("something that is not a font file is rejected", async () => {

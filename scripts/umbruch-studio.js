@@ -37,10 +37,10 @@ function store(file, bytes) {
   fs.renameSync(`${file}.${process.pid}`, file);
 }
 
-// `fetch` with a cache on the disk for the addresses of the pipeline, which name a commit and never change
+// `fetch` with a cache on the disk for the addresses of the pipeline, which name a commit or a version and never change
 async function cachedFetch(url) {
   const file = path.join(cacheDir(), "web", crypto.createHash("sha256").update(url).digest("hex"));
-  const pinned = /^https:\/\/cdn\.jsdelivr\.net\/gh\/[^/]+\/[^/@]+@[\da-f]{40}\//.test(url);
+  const pinned = /^https:\/\/cdn\.jsdelivr\.net\/(?:gh\/[^/]+\/[^/@]+@[\da-f]{40}|npm\/[^/@]+@\d+\.\d+\.\d+)\//.test(url);
   if (pinned && fs.existsSync(file)) return new Response(fs.readFileSync(file));
   const response = await fetch(url).catch((error) => {
     throw new Error(`${url} could not be loaded (${error.cause?.message ?? error.message})`);
@@ -166,7 +166,7 @@ async function build(folder, out, stderr) {
     fs.writeFileSync(out, html);
     return { output: out, errors, log: "" };
   }
-  const fonts = await require(pub("google-fonts.js")).embed(html, { fetch: cachedFetch });
+  const fonts = await require(pub("web-fonts.js")).embed(html, { fetch: cachedFetch });
   for (const warning of fonts.warnings) stderr.write(`${warning}\n`);
   const result = await renderPdf(fonts.html, stderr);
   if (result.error) throw new Error(`umbruch: ${result.error}`);
