@@ -80,6 +80,8 @@ settings:
   --align: left;
   --return-address: yes;
   --fold-marks: yes;
+  --section-size: 1;
+  --subsection-size: 1;
 }
 
 /* DIN 5008: text from 25 mm on the left; the address field of form B starts 45 mm from the top and
@@ -171,4 +173,5 @@ body.fold-marks header::after {
   content: "";
 }
 
-h1, h2, h3 { font-size: var(--size); font-weight: bold; margin: 1em 0 0.3em 0; }
+h1, h2, h3 { font-weight: bold; margin: 1em 0 0.3em 0; }
+h1 { font-size: var(--size); }

@@ -143,13 +143,14 @@ test("every font option of the default style ends with a generic family", () => 
 test("options for the same thing have the same id in every style, so that they stay when it changes", () => {
   const settings = Object.fromEntries(library.styles.map(({ id }) => [id, Object.fromEntries(settingsOf(id).map((x) => [x.id, x]))]));
   const page = ["page-size", "margin-top", "margin-bottom", "margin-left", "margin-right", "page-numbers", "hyphenate", "indent", "numbered"];
-  const text = ["font", "heading-font", "math-font", "code-font", "size", "line-height", "align", "paragraph-spacing", "text-color", "link-color"];
+  const text = ["font", "heading-font", "math-font", "code-font", "code-size", "code-background", "heading-color", "section-size", "subsection-size", "size", "line-height", "align", "paragraph-spacing", "text-color", "link-color"];
   for (const [id, own] of Object.entries(settings)) {
     const without = { letter: page, slides: page.filter((name) => !["page-numbers", "numbered"].includes(name)), sheet: ["indent", "numbered"], book: ["page-numbers"],
       blank: ["page-numbers", "hyphenate", "indent", "numbered", "align", "paragraph-spacing"] }[id] ?? [];
     for (const name of [...page, ...text].filter((option) => !without.includes(option))) assert.ok(own[name], `${id}: ${name}`);
-    assert.ok(Object.keys(own).length <= 28, `${id} has ${Object.keys(own).length} options`);
+    assert.ok(Object.keys(own).length <= 30, `${id} has ${Object.keys(own).length} options`);
   }
+  for (const id of ["default", "article", "report"]) for (const name of ["title-size", "running-header", "contents"]) assert.ok(settings[id][name], `${id}: ${name}`);
   for (const own of Object.values(settings)) {
     for (const [name, setting] of Object.entries(own)) {
       for (const other of Object.values(settings).filter((o) => o[name])) {

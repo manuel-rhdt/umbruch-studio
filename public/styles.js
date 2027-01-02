@@ -267,7 +267,7 @@
   // same names and in the same order for every style that has them. The others belong to the style.
   const COMMON = {
     Fonts: ["font", "heading-font", "math-font", "code-font"],
-    Page: ["page-size", "margin-top", "margin-bottom", "margin-left", "margin-right", "page-numbers"],
+    Page: ["page-size", "margin-top", "margin-bottom", "margin-left", "margin-right", "page-numbers", "running-header", "contents"],
     Text: ["size", "line-height", "align", "hyphenate", "indent", "paragraph-spacing", "accent", "text-color", "link-color", "link-underline"],
     Headings: ["numbered", "heading-color", "title-size", "section-size", "subsection-size"],
     Code: ["code-size", "code-background"],

@@ -338,9 +338,38 @@ test("a book has a table of contents and numbers by chapter", needsWasm, async (
   assert.doesNotMatch(await textOf(CHAPTERS, "book", { contents: false }), /Contents/);
 });
 
-test("the report has a table of contents if the option is on", needsWasm, async () => {
-  assert.doesNotMatch(await textOf(CHAPTERS, "report"), /Contents/);
-  assert.match(await textOf(CHAPTERS, "report", { contents: true }), /Contents Pre .*1 Aa .*1\.1 Bb/);
+test("the default, the article and the report have a table of contents if the option is on", needsWasm, async () => {
+  for (const id of ["default", "article", "report"]) {
+    assert.doesNotMatch(await textOf(CHAPTERS, id), /Contents/, id);
+    assert.match(await textOf(CHAPTERS, id, { contents: true, numbered: true }), /Contents Pre .*1 Aa .*1\.1 Bb/, id);
+  }
+});
+
+test("a running header is on every page but the first", needsWasm, async () => {
+  const source = `---\ntitle: The Title\n---\n\n# First\n\n${"Words and words. ".repeat(900)}`;
+  const inMargins = async (id, header) => {
+    const { html } = await build(source, customCss(id, { "title-page": false, "running-header": header }));
+    const { pdf, pages } = await render(html);
+    return { pages, count: pdfText(pdf).match(/\/Artifact\b/g).length };
+  };
+  for (const id of ["default", "article", "report", "sheet"]) {
+    const { pages, count } = await inMargins(id, "none");
+    assert.ok(pages > 1, id);
+    for (const header of ["string(title)", "string(section)"]) assert.equal((await inMargins(id, header)).count, count + pages - 1, `${id}: ${header}`);
+  }
+});
+
+test("the sizes and the colour of headings and code are options of every style", needsWasm, async () => {
+  const body = "<h2>Heading</h2><h3>Smaller</h3><p>Text <code>x</code></p><div class=\"codeblock\"><div>y</div></div>";
+  const pdf = async (id, values = {}) => pdfText((await render(htmlPage(body, id, values).html)).pdf);
+  for (const { id } of library.styles) {
+    const plain = await pdf(id);
+    for (const values of [{ "section-size": 2.5 }, { "subsection-size": 2.5 }, { "code-size": 1.3 }]) assert.notEqual(await pdf(id, values), plain, `${id}: ${Object.keys(values)}`);
+    for (const name of ["heading-color", "code-background"]) {
+      assert.doesNotMatch(plain, /1 0 0 (rg|sc|scn)\b/, id);
+      assert.match(await pdf(id, { [name]: "#ff0000" }), /1 0 0 (rg|sc|scn)\b/, `${id}: ${name}`);
+    }
+  }
 });
 
 const APPENDICES = "---\ntitle: T\n---\n\n# Aa\n\nSee @sec-b, @sec-c, @eq-x, @thm-x, @sec-d.\n\n# Bb {.appendix #sec-b}\n\n# Cc {.appendix}\n\n## Sub {#sec-c}\n\n$$ x $$ {#eq-x}\n\n::: {.theorem #thm-x}\nX\n:::\n\n# Dd {#sec-d}\n";

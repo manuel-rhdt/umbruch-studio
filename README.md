@@ -421,9 +421,15 @@ Compared with Style Settings, numbers may have `min`, `max` and `step`, colours 
 are not supported. A block or setting that cannot be read is listed in the sidebar and left out.
 
 The sidebar shows the options that many styles have under **Text and page**, in the same order for each. They have the same `id`
-in every style: `page-size`, `margin-top` (`-bottom`, `-left`, `-right`), `page-numbers`, `font`, `heading-font`, `math-font`,
-`code-font`, `size`, `line-height`, `align`, `hyphenate`, `indent`, `paragraph-spacing`, `text-color`, `link-color`, `title-size`, `numbered` and `accent`. So
-the values that you changed stay when you choose another style.
+in every style, so the values that you changed stay when you choose another one:
+
+- in `blocks.css`, and so in every style: `font`, `heading-font`, `math-font`, `code-font`, `heading-color`, `section-size`,
+  `subsection-size`, `code-size` and `code-background`. The sizes of headings and code are relative to the text.
+- in the styles that have a use for them: `page-size`, `margin-top` (`-bottom`, `-left`, `-right`), `page-numbers`,
+  `running-header`, `contents` (the table of contents), `size`, `line-height`, `align`, `hyphenate`, `indent`,
+  `paragraph-spacing`, `text-color`, `link-color`, `title-size`, `numbered` and `accent`.
+
+The running header can be any `content` of CSS, also a text: `--running-header: "Draft of May";`.
 
 ### The styles of the Studio
 
@@ -437,7 +443,7 @@ replaces the current document, and asks before it does if that is not an example
 - **Article (two columns)** (`article.css`): the title block spans the page, the text is set in one to three columns.
 - **Report** (`report.css`): a title page (with the abstract as the summary), the sections are numbered
   (optionally each on a new page), and the running header shows the current section or the title.
-  A table of contents is an option.
+  A table of contents is an option, as in Default and Article.
 - **Book or thesis** (`book.css`): a title page, the abstract, the table of contents and chapters (the sections of the top level), with
   running headers, page numbers that begin with the text, and figures, equations and theorems numbered by chapter. With
   **Left and right pages** the margins are mirrored and every chapter starts on a right page. There are no parts

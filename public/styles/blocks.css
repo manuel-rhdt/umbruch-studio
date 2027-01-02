@@ -44,18 +44,74 @@ settings:
       - { label: TeX Gyre Cursor, value: '"TeX Gyre Cursor", monospace' }
 */
 
-/* The fonts are options of every style. A style that wants others to begin with sets them in its own :root. */
+/* @settings
+name: Headings
+id: headings
+settings:
+  - id: heading-color
+    title: Color
+    type: variable-color
+    optional: true
+  - id: section-size
+    title: Section size
+    description: Relative to the text. In a book these are the chapters, and in a talk the titles of the slides.
+    type: variable-number
+    min: 0.8
+    max: 3
+    step: 0.05
+  - id: subsection-size
+    title: Subsection size
+    description: Relative to the text.
+    type: variable-number
+    min: 0.8
+    max: 3
+    step: 0.05
+*/
+
+/* @settings
+name: Code
+id: code
+settings:
+  - id: code-size
+    title: Size
+    description: Relative to the text around it. Blocks of code are a little smaller than code in a line.
+    type: variable-number
+    min: 0.5
+    max: 1.5
+    step: 0.02
+    format: em
+  - id: code-background
+    title: Block background
+    type: variable-color
+    optional: true
+*/
+
+/* These are options of every style. A style that wants other values to begin with sets them in its own :root. Without a
+   --heading-color the headings have the colour that the style gives them. */
 :root {
   --font: "TeX Gyre Termes", serif;
   --heading-font: var(--font);
   --math-font: "STIX Two Math", math;
   --code-font: "TeX Gyre Cursor", monospace;
+  --title-size: 2;
+  --section-size: 1.5;
+  --subsection-size: 1.17;
+  --code-size: 0.9em;
 }
 :where(body) { font-family: var(--font); }
-:where(h1, h2, h3, h4, h5, h6) { font-family: var(--heading-font); }
+:where(h1, h2, h3, h4, h5, h6) { font-family: var(--heading-font); color: var(--heading-color, inherit); }
+:where(h1) { font-size: calc(1em * var(--title-size)); }
+:where(h2) { font-size: calc(1em * var(--section-size)); }
+:where(h3) { font-size: calc(1em * var(--subsection-size)); }
 :where(math) { font-family: var(--math-font); }
 /* (code says what was typed: no arrow for -> and no ≠ for != in the fonts that have such ligatures) */
 :where(code, pre, kbd, samp, .codeblock) { font-family: var(--code-font); font-variant-ligatures: none; }
+:where(code) { font-size: var(--code-size); }
+:where(.codeblock) { font-size: calc(var(--code-size) * 0.94); background-color: var(--code-background, transparent); }
+
+/* what a running header can show: @page { @top-right { content: string(title); } } */
+:where(header .title) { string-set: title content(text); }
+:where(main h2) { string-set: section content(before) " " content(text); }
 
 /* The fields of the front matter that not every kind of document has, and the table of contents, are on the page only
    if the style shows them: header .due { display: block; }. A field that the Studio does not know, such as
@@ -234,7 +290,11 @@ html :where(.table) table{ margin-left: auto; margin-right: auto; }
 :where(.columns) { display: flex; gap: 1.5em; }
 :where(.column) { flex: 1; }
 
-/* the table of contents */
+/* the table of contents, for a style with the option --contents */
+:where(body.contents .toc) { display: block; }
+:where(.toc-2) > .toc-entry { font-weight: bold; }
+:where(.toc-3) { margin-left: 1.6em; }
+:where(.toc-4) { display: none; }
 html :where(.toc) ul{ margin: 0; padding: 0; list-style: none; }
 :where(.toc-title)::before { content: var(--word-contents); }
 :where(.toc-entry) { text-align: left; }

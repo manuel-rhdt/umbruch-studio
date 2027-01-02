@@ -154,6 +154,9 @@ settings:
   --chapters: no;
   --heading-font: "TeX Gyre Heros", sans-serif;
   --title-size: 2.3;
+  --section-size: 1.45;
+  --subsection-size: 1.15;
+  --code-background: #f3f3f2;
 }
 
 @page {
@@ -176,8 +179,6 @@ body.page-numbers-right { page: numbered-right; }
 @page numbered-right { @bottom-right { content: counter(page); font-family: var(--heading-font); font-size: 8.5pt; color: #666666; } }
 /* the running header is the title or the first section that begins on the page, else the one that goes on there;
    the first page has none */
-header .title { string-set: title content(text); }
-main h2 { string-set: section content(before) " " content(text); }
 @page :first { @top-right { content: none; } }
 
 /* without a title there is no title block */
@@ -202,10 +203,9 @@ header .title {
   margin: 0 0 4mm 0;
   padding-bottom: 4mm;
   border-bottom: 1.5pt solid var(--accent);
-  font-size: calc(var(--size) * var(--title-size));
   line-height: 1.1;
   font-weight: bold;
-  color: var(--accent);
+  color: var(--heading-color, var(--accent));
 }
 header .subtitle { margin: 0 0 8mm 0; font-size: calc(var(--size) * 1.35); color: #222222; text-align: left; }
 header .authors { display: flex; flex-direction: column; margin: 0 0 1.5mm 0; font-size: calc(var(--size) * 1.1); color: #444444; }
@@ -219,7 +219,7 @@ header .abstract {
   background-color: #f3f3f2;
   font-family: var(--font);
 }
-header .abstract-title { float: none; margin-right: 0; font-family: var(--heading-font); font-weight: bold; color: var(--accent); margin-bottom: 1.5mm; }
+header .abstract-title { float: none; margin-right: 0; font-family: var(--heading-font); font-weight: bold; color: var(--heading-color, var(--accent)); margin-bottom: 1.5mm; }
 header .abstract-title::before { content: var(--word-summary); }
 header .abstract p { margin: 0 0 0.5em 0; text-align: var(--align); }
 
@@ -234,12 +234,9 @@ a { color: var(--link-color, var(--accent)); text-decoration: none; }
 a.xref, sup.footnote-ref a { color: inherit; }
 
 /* the table of contents: sections and subsections, on pages of their own */
-body.contents .toc { display: block; break-after: page; }
-.toc-title { margin: 0 0 1em 0; font-family: var(--heading-font); font-size: calc(var(--size) * 1.45); font-weight: bold; color: var(--accent); text-align: left; }
+.toc { break-after: page; }
+.toc-title { margin: 0 0 1em 0; font-family: var(--heading-font); font-size: calc(1em * var(--section-size)); font-weight: bold; color: var(--heading-color, var(--accent)); text-align: left; }
 .toc-2 { margin-bottom: 0.5em; }
-.toc-2 > .toc-entry { font-weight: bold; }
-.toc-3 { margin-left: 1.6em; }
-.toc-4 { display: none; }
 
 /* headings */
 body.numbered main h2:not(.unnumbered)::before { content: var(--section) "  "; }
@@ -250,14 +247,14 @@ body.chapters main > h2:first-child { break-before: auto; }
 
 h1, h2, h3, h4 {
   font-weight: bold;
-  color: var(--accent);
+  color: var(--heading-color, var(--accent));
   text-align: left;
   line-height: 1.2;
 }
 main h1 { font-size: calc(var(--size) * 1.8); margin: 1.2em 0 0.5em 0; }
-h2 { font-size: calc(var(--size) * 1.45); margin: 1.4em 0 0.5em 0; }
-h3 { font-size: calc(var(--size) * 1.15); margin: 1.1em 0 0.4em 0; }
-h4 { font-size: var(--size); margin: 1em 0 0.3em 0; color: #333333; }
+h2 { margin: 1.4em 0 0.5em 0; }
+h3 { margin: 1.1em 0 0.4em 0; }
+h4 { font-size: var(--size); margin: 1em 0 0.3em 0; color: var(--heading-color, #333333); }
 
 ul, ol { margin: 0 0 0.7em 0; padding-left: 1.5em; }
 blockquote {
@@ -268,13 +265,10 @@ blockquote {
 }
 math[display="block"] { margin-top: 0.6em; margin-bottom: 0.6em; }
 
-code { font-size: calc(var(--size) * 0.9); }
 .codeblock {
-  font-size: calc(var(--size) * 0.85);
   line-height: 1.3;
   margin: 0 0 0.8em 0;
   padding: 3mm;
-  background-color: #f3f3f2;
   border-left: 2pt solid var(--accent);
   text-align: left;
 }
