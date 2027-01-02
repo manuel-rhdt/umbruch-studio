@@ -41,7 +41,7 @@ test("options: every value of every style comes back from the CSS that is writte
   for (const { id } of library.styles) {
     const { sections } = styles.parseSettings(styleCss(id));
     for (const setting of settingsOf(id)) {
-      const values = setting.options?.slice(0, 40).map(({ value }) => value) ?? { "class-toggle": [true, false], "variable-color": ["#12ab34"], "variable-text": ['a "b"'] }[setting.type] ?? [setting.min, setting.max, 1.25];
+      const values = setting.options?.slice(0, 40).map(({ value }) => value) ?? { "class-toggle": [true, false], "variable-color": ["#12ab34"], "variable-text": ['a "b"'], "variable-length": ["1in", "calc(1mm + 1em)"] }[setting.type] ?? [setting.min, setting.max, 1.25];
       for (const value of values.filter((v) => v !== setting.default)) {
         const text = styles.writeCss("p {}", setting, value);
         assert.deepEqual(styles.readCss(sections, text).values, { [setting.id]: value }, `${id}: ${text}`);
@@ -61,8 +61,8 @@ test("options: the custom CSS sets the variables, the classes and the page", () 
 test("options: a value that is not one of the option is kept as text", () => {
   const { sections } = styles.parseSettings(styleCss("article"));
   const { values, texts } = styles.readCss(sections, ':root { --size: 1.2cm; --font: "Mine"; --margin-top: 0; --page-numbers: LEFT }');
-  assert.deepEqual(values, { "margin-top": 0, "page-numbers": "page-numbers-left" });
-  assert.deepEqual([texts.size, texts.font], ["1.2cm", '"Mine"']);
+  assert.deepEqual(values, { size: "1.2cm", "margin-top": "0", "page-numbers": "page-numbers-left" });
+  assert.equal(texts.font, '"Mine"');
 });
 
 test("options: all of them are reset, and the rest of the custom CSS stays", () => {

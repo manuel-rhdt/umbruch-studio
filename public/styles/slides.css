@@ -34,7 +34,7 @@ id: text
 settings:
   - id: size
     title: Font size
-    type: variable-number
+    type: variable-length
     min: 8
     max: 14
     step: 0.5
@@ -60,7 +60,7 @@ settings:
     optional: true
   - id: paragraph-spacing
     title: Paragraph spacing
-    type: variable-number
+    type: variable-length
     min: 0
     max: 2
     step: 0.05

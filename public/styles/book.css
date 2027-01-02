@@ -18,25 +18,25 @@ settings:
       - { label: A5, value: A5 }
   - id: margin-top
     title: Top margin
-    type: variable-number
+    type: variable-length
     min: 0
     max: 60
     format: mm
   - id: margin-bottom
     title: Bottom margin
-    type: variable-number
+    type: variable-length
     min: 0
     max: 60
     format: mm
   - id: margin-left
     title: Inner margin
-    type: variable-number
+    type: variable-length
     min: 0
     max: 60
     format: mm
   - id: margin-right
     title: Outer margin
-    type: variable-number
+    type: variable-length
     min: 0
     max: 60
     format: mm
@@ -55,7 +55,7 @@ id: text
 settings:
   - id: size
     title: Font size
-    type: variable-number
+    type: variable-length
     min: 8
     max: 14
     step: 0.5
@@ -87,7 +87,7 @@ settings:
     optional: true
   - id: paragraph-spacing
     title: Paragraph spacing
-    type: variable-number
+    type: variable-length
     min: 0
     max: 2
     step: 0.05
