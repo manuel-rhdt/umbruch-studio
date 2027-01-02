@@ -514,7 +514,7 @@ says how to add a family.
 
 ### A font of your own
 
-Put the file into `assets/` and name it in the custom CSS. A font for math needs the OpenType table `MATH`, or umbruch uses
+Put the file (OTF, TTF, WOFF or WOFF2) into `assets/` and name it in the custom CSS. A font for math needs the OpenType table `MATH`, or umbruch uses
 another one:
 
 ```css

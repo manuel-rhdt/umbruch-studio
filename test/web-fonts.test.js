@@ -78,6 +78,13 @@ test("a variable font has one file for all weights, and the rule says which", as
   assert.equal(html.match(/@font-face/g).length, 2);
 });
 
+test("a family that the document brings itself is not loaded", async () => {
+  const doc = page('@font-face { font-family: "Lato"; src: url(data:font/otf;base64,AAAA); } body { font-family: "Lato", sans-serif; }');
+  const urls = [];
+  assert.equal((await HeliumFonts.embed(doc, { fetch: okFetch(urls) })).html, doc);
+  assert.deepEqual(urls, []);
+});
+
 test("a document without such a font is returned unchanged and fetches nothing", async () => {
   const doc = page('body { font-family: "TeX Gyre Termes", serif; }');
   const urls = [];

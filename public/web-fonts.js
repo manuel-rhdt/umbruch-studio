@@ -177,7 +177,9 @@
   }
 
   async function stylesheetFonts(css, { fetch: fetchFn = globalThis.fetch, link = false } = {}) {
-    const wanted = familiesIn(css);
+    // (a font that the document brings itself is the one that it means)
+    const own = new Set([...css.matchAll(/@font-face\s*\{[^}]*?font-family:\s*["']?([^"';}]+)/g)].map((m) => m[1].trim()));
+    const wanted = familiesIn(css).filter(({ family }) => !own.has(family));
     if (!wanted.length) return { rules: [], warnings: [] };
     const cache = link ? undefined : await openCache();
     const source = async (address) => (link ? address : `data:font/ttf;base64,${await face(address, fetchFn, cache)}`);

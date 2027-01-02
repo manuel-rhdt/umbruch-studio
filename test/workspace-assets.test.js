@@ -138,3 +138,14 @@ test("blocked downloads and non-image responses leave their Markdown references 
   assert.equal(markdown.rewriteImages(source, references, result.paths),
     source.replace("https://example.test/ready.svg", "assets/ready.svg"));
 });
+
+test("custom CSS can load a font of assets/, and the text cannot show one as an image", async () => {
+  const { build } = require("./library-helpers.js");
+  const files = new Map([["assets/My Font.otf", { contents: "T1RUTw==" }]]);
+  const css = '@import "article.css";\n@font-face { font-family: "Mine"; src: url("assets/My%20Font.otf") format("opentype"); }\n';
+  const embedded = await build("![a](assets/My%20Font.otf)\n", css, { files });
+  assert.match(embedded.html, /src: url\("data:font\/otf;base64,T1RUTw=="\) format\("opentype"\)/);
+  assert.doesNotMatch(embedded.html, /<img[^>]*data:font/);
+  const linked = await build("Text\n", css, { files }, { linkFiles: true });
+  assert.match(linked.html, /src: url\("assets\/My%20Font\.otf"\)/);
+});

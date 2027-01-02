@@ -46,9 +46,9 @@
   const cleanPath = (entry) => (typeof entry === "string" ? entry.replace(/^\.\//, "") : "");
   const LOCAL = (src) => !/^(?:[a-z][a-z\d+.-]*:|\/\/|#)/i.test(src);
 
-  // The style sheet can name files of the document, by their path: `url(assets/logo.svg)`
+  // The style sheet can name files of the document, by their path: `url(assets/logo.svg)`, `url(assets/font.otf)`
   const CSS_URL = /(url\(\s*["']?)((?:\.\/)?assets\/[^"')\s]+)(["']?\s*\))/g;
-  function withImages(css, { files, errors, references, imageUrl }) {
+  function withFiles(css, { files, errors, references, styleUrl }) {
     return css.replace(CSS_URL, (whole, before, src, after) => {
       let path = src;
       try {
@@ -59,7 +59,7 @@
       const found = files.has(path);
       references.push({ path, kind: "custom.css", found });
       if (!found) errors.push(`custom.css: ${path} not found`);
-      const url = imageUrl(src);
+      const url = styleUrl(src);
       return url ? `${before}${url}${after}` : whole;
     });
   }
@@ -72,18 +72,17 @@
   // The problems of the document (front matter that is not valid YAML, citations) are returned as `errors`.
   async function build({ source, name, markdownPreprocessing = true, completeHtml = !markdownPreprocessing, customCss = "", files = new Map() }, options = {}) {
     if (!markdownPreprocessing && completeHtml) return { html: source, css: "", errors: [], references: [] };
-    const imageUrl = (src) => {
-      const url = assets.imageUrl(src, files);
-      return url && options.linkFiles ? assets.href(decodeURIComponent(src).replace(/^\.\//, "")) : url;
-    };
+    const address = (src, url) => (url && options.linkFiles ? assets.href(decodeURIComponent(src).replace(/^\.\//, "")) : url);
+    const imageUrl = (src) => address(src, assets.imageUrl(src, files));
+    const styleUrl = (src) => address(src, assets.styleUrl(src, files));
     const errors = [];
     const references = []; // every workspace file the document refers to, for the Files sidebar: { path, kind, found }
     const finish = (variables, title, lang) => {
-      const context = { files, errors, references, imageUrl };
+      const context = { files, errors, references, styleUrl };
       const resolved = sheets(customCss, files, options.styles);
       const { style, own } = resolved;
       errors.push(...resolved.errors);
-      const output = styles.documentParts(structure.page(variables), withImages(style, context), withImages(own, context), title, lang, options.stylesheetHref);
+      const output = styles.documentParts(structure.page(variables), withFiles(style, context), withFiles(own, context), title, lang, options.stylesheetHref);
       errors.push(...output.errors);
       return { ...output, errors, references: dedupe(references), style: shownBy(resolved) };
     };
