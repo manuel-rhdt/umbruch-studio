@@ -281,6 +281,11 @@ svg {
 .control select { max-width: 130px; }
 .control input[type="number"] { width: 64px; }
 .control input[type="text"] { width: 130px; }
+.control input.length-input { width: 84px; }
+.control:has(.length-error) { flex-wrap: wrap; }
+.length-error { flex-basis: 100%; color: var(--error); font-size: 12px; text-align: right; }
+.length-error:empty { display: none; }
+.control input[aria-invalid="true"] { border-color: var(--error); color: var(--error); }
 .control input[type="range"] { width: 100px; }
 .control input[type="checkbox"] { margin: 0; cursor: pointer; }
 .control input.unset { opacity: 0.35; }

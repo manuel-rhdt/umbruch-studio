@@ -616,6 +616,51 @@
         input.oninput = () => apply(input.value);
         show = (value, text) => (input.value = text ?? value);
         break;
+      case "variable-length": {
+        input = document.createElement("input");
+        Object.assign(input, { type: "text", className: "length-input", spellcheck: false, autocomplete: "off", autocapitalize: "off" });
+        const message = Object.assign(document.createElement("small"), { className: "length-error" });
+        message.setAttribute("role", "status");
+        row.append(message);
+        let current = ""; // what the CSS has
+        const mark = (error) => {
+          input.setAttribute("aria-invalid", Boolean(error));
+          message.textContent = error ?? "";
+        };
+        // While somebody types, only what is a length with its unit goes into the CSS (the 1 of `1in` is not 1mm).
+        // A number alone, and the mark for anything else, come at the end.
+        const take = () => {
+          const { value, error } = input.value.trim() || !setting.optional ? HeliumStyles.typedLength(setting, input.value, current) : { value: null };
+          if (error) return error;
+          mark();
+          current = value ?? "";
+          apply(value);
+        };
+        input.oninput = () => /[a-z)]\s*$/i.test(input.value) && take();
+        input.onblur = () => {
+          if (!input.value.trim() && !setting.optional) return showStyleValues();
+          const error = input.value === current ? null : take();
+          if (error) mark(error);
+          else showStyleValues();
+        };
+        input.onkeydown = (event) => {
+          if (event.key === "Enter") input.blur();
+          const direction = { ArrowUp: 1, ArrowDown: -1 }[event.key];
+          if (!direction) return;
+          event.preventDefault();
+          const value = HeliumStyles.stepLength(setting, HeliumStyles.typedLength(setting, input.value, current).value ?? current, direction);
+          if (value === undefined) return;
+          input.value = value;
+          take();
+        };
+        show = (value, text) => {
+          current = text ?? value ?? "";
+          input.value = current;
+          input.placeholder = setting.optional ? "—" : "";
+          mark(text === undefined ? null : "Not a length, such as 25mm or 1in");
+        };
+        break;
+      }
       default: {
         input = document.createElement("input");
         input.type = "number";

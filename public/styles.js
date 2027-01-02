@@ -12,6 +12,8 @@
 //
 //   variable-number        a number with `format` as its unit (`min`, `max`, `step`, `format`)
 //   variable-number-slider the same, shown as a slider
+//   variable-length        a length in any unit, such as 25mm, 1in or calc(10mm + 1em); `min`, `max` and `step` are in the
+//                          unit `format`, which a number without a unit gets as well
 //   variable-select        one of `options` (strings, or { label, value });
 //                          with `fonts: true` the families of web-fonts.js are added, with `fonts: monospace` or
 //                          `fonts: math` those of that kind
@@ -39,6 +41,7 @@
   const VALUE_TYPES = new Set([
     "variable-number",
     "variable-number-slider",
+    "variable-length",
     "variable-select",
     "variable-color",
     "variable-text",
@@ -61,6 +64,57 @@
       .filter((option, i, all) => all.findIndex((other) => other.value === option.value) === i);
   }
 
+  // Lengths. Of each unit: how many millimetres it is, if it is always the same, and a good step for the arrow keys
+  const UNITS = {
+    mm: [1, 1], cm: [10, 0.1], in: [25.4, 0.05], pc: [25.4 / 6, 0.25], pt: [25.4 / 72, 1], px: [25.4 / 96, 1],
+    em: [null, 0.05], rem: [null, 0.05], ex: [null, 0.1], ch: [null, 0.1], vw: [null, 1], vh: [null, 1],
+  };
+  const LENGTH = /^([+-]?(?:\d+\.?\d*|\.\d+))([a-z]*)$/i;
+  const rounded = (number) => Math.round(number * 10000) / 10000;
+
+  // calc() and the like, with its brackets closed; the browser knows whether the rest is right, and umbruch says it if not
+  function isMath(text) {
+    if (!/^(?:calc|min|max|clamp)\([\w\s.,+*/%()-]+\)$/i.test(text)) return false;
+    let depth = 0;
+    for (let i = 0; i < text.length; i++) {
+      if (text[i] === "(") depth++;
+      else if (text[i] === ")" && --depth === 0 && i < text.length - 1) return false;
+    }
+    return depth === 0 && (typeof CSS === "undefined" || !CSS.supports || CSS.supports("width", text));
+  }
+
+  // { number, unit } of a length, or undefined. Only 0 can be without a unit.
+  function parseLength(text) {
+    const [, number, unit] = LENGTH.exec(text) ?? [];
+    if (number === undefined || (unit ? !Object.hasOwn(UNITS, unit.toLowerCase()) : Number(number) !== 0)) return undefined;
+    return { number: Number(number), unit: unit.toLowerCase() };
+  }
+
+  // What somebody typed for a length: { value } as CSS, or { error }. A number without a unit gets that of `before`,
+  // the value until now. The limits are not known for a unit that depends on the font or the page, nor for calc().
+  function typedLength(setting, typed, before = "") {
+    const text = typed.trim();
+    if (isMath(text)) return { value: text };
+    const [, number, typedUnit] = LENGTH.exec(text.replace(/^([+-]?\d*),(\d+)/, "$1.$2").replace(/\s+(?=[a-z]+$)/i, "")) ?? [];
+    const unit = (typedUnit || parseLength(before)?.unit || setting.format).toLowerCase();
+    if (number === undefined || !Object.hasOwn(UNITS, unit)) return { error: "Not a length, such as 25mm or 1in" };
+    const [size] = UNITS[unit];
+    const [own] = UNITS[setting.format];
+    const factor = unit === setting.format ? 1 : size && own ? size / own : null;
+    const inRange = factor ? number * factor >= setting.min - 1e-6 && number * factor <= setting.max + 1e-6 : setting.min < 0 || number >= 0;
+    if (!inRange) return { error: setting.max === Infinity || !factor ? `At least ${setting.min}${setting.format}` : `From ${setting.min}${setting.format} to ${setting.max}${setting.format}` };
+    return { value: `${rounded(Number(number))}${unit}` };
+  }
+
+  // The length one step up (1) or down (-1), in its own unit, or undefined if there is none
+  function stepLength(setting, text, direction) {
+    const length = parseLength(text);
+    if (!length) return undefined;
+    const unit = length.unit || setting.format;
+    const step = (UNITS[unit][1] * setting.step) / UNITS[setting.format][1];
+    return typedLength(setting, `${rounded(length.number + direction * step)}${unit}`).value;
+  }
+
   // Checks one setting of a @settings block; returns the cleaned-up setting or an error message. `declared` are the
   // custom properties of the style, which have the defaults.
   function checkSetting(raw, declared) {
@@ -76,11 +130,13 @@
     switch (type) {
       case "variable-number":
       case "variable-number-slider":
+      case "variable-length":
         setting.min = isNumber(raw.min) ? raw.min : type === "variable-number-slider" ? 0 : -Infinity;
         setting.max = isNumber(raw.max) ? raw.max : type === "variable-number-slider" ? 100 : Infinity;
         setting.step = isNumber(raw.step) && raw.step > 0 ? raw.step : 1;
         setting.format = raw.format == null ? "" : String(raw.format);
         setting.optional = Boolean(raw.optional);
+        if (type === "variable-length" && !Object.hasOwn(UNITS, setting.format)) return `"${setting.id}": the format must be a unit such as mm`;
         break;
       case "variable-select":
       case "class-select":
@@ -173,6 +229,10 @@
       case "variable-number-slider":
         if (value === null && setting.optional) return null;
         return isNumber(value) ? Math.min(setting.max, Math.max(setting.min, value)) : undefined;
+      case "variable-length": // (a number is from an older document)
+        if (value === null && setting.optional) return null;
+        if (isNumber(value)) return cssValue(setting, Math.min(setting.max, Math.max(setting.min, value)));
+        return typeof value === "string" ? typedLength(setting, value).value : undefined;
       case "variable-select":
       case "class-select":
         return setting.options.some((o) => o.value === value) ? value : undefined;
@@ -194,7 +254,9 @@
     switch (setting.type) {
       case "variable-number":
       case "variable-number-slider":
-        return `${Math.round(value * 10000) / 10000}${setting.format}`;
+        return `${rounded(value)}${setting.format}`;
+      case "variable-length":
+        return isNumber(value) ? `${rounded(value)}${setting.format}` : value;
       case "variable-text":
         return setting.quotes ? cssString(value) : value;
       case "class-toggle":
@@ -216,6 +278,8 @@
         const [, number, unit] = /^([+-]?(?:\d+\.?\d*|\.\d+))([a-z%]*)$/i.exec(text) ?? [];
         return number !== undefined && (unit.toLowerCase() === setting.format.toLowerCase() || (!unit && Number(number) === 0)) ? Number(number) : undefined;
       }
+      case "variable-length":
+        return parseLength(text) || isMath(text) ? text : undefined;
       case "variable-color": {
         const hex = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(text) ? text.toLowerCase() : undefined;
         return hex?.length === 4 ? `#${[...hex.slice(1)].map((digit) => digit + digit).join("")}` : hex;
@@ -248,7 +312,7 @@
 
   // The custom CSS with another value of a setting. The default is not written.
   const writeCss = (css, setting, value) =>
-    cssVariables.write(css, setting.id, value === null || value === setting.default ? null : cssValue(setting, value));
+    cssVariables.write(css, setting.id, value === null || cssValue(setting, value) === cssValue(setting, setting.default) ? null : cssValue(setting, value));
 
   // The custom CSS without the values of any setting
   const resetCss = (sections, css) => valueSettings(sections).reduce((text, { id }) => cssVariables.write(text, id, null), css);
@@ -400,5 +464,5 @@ ${bodyHtml}</body>
     return { html, css: stylesheet, errors };
   }
 
-  return { describe, parseSettings, check, readCss, writeCss, resetCss, adoptValues, arrange, cssValue, build, fillPageRules, documentParts };
+  return { describe, parseSettings, typedLength, stepLength, check, readCss, writeCss, resetCss, adoptValues, arrange, cssValue, build, fillPageRules, documentParts };
 });

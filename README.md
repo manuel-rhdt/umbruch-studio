@@ -395,7 +395,7 @@ id: body
 settings:
   - id: size
     title: Font size
-    type: variable-number
+    type: variable-length
     min: 6
     max: 30
     step: 0.5
@@ -409,15 +409,18 @@ body { font-size: var(--size); }
 body.link-underline a { text-decoration: underline; }
 ```
 
-- `variable-number`, `variable-number-slider`, `variable-select`, `variable-color` and `variable-text` are used with `var()`.
+- `variable-length`, `variable-number`, `variable-number-slider`, `variable-select`, `variable-color` and `variable-text` are used with `var()`.
 - `class-toggle` and `class-select` decide which rules apply: they put a class on `<body>`. In the CSS their values are `yes` and
   `no`, or the class without `<id>-` in front (`--page-numbers`: `none`, `left`, `center`, `right`); anything else is an
   error in the log. They can only be set in `:root`, not for a part of the document.
+- The sidebar takes a `variable-length` in any unit: `25mm`, `1in`, `calc(10mm + 1em)`. A number without a unit keeps the one that
+  was there, and the arrow keys go up and down. `min`, `max` and `step` are in the unit `format`. A `variable-number` has no
+  other unit than its `format`.
 - `heading` and `info-text` only add text to the sidebar.
 
 Only the last value in a `:root` rule at the top level counts for the sidebar. A value that an option does not offer, such as
-`--size: 0.4cm`, works as well, and the sidebar shows it as it is. In `@page` rules the Studio fills in the values itself.
-Compared with Style Settings, numbers may have `min`, `max` and `step`, colours are `#rrggbb` only, and the other types
+a font that is not in the list, works as well, and the sidebar shows it as it is. In `@page` rules the Studio fills in the values itself.
+Compared with Style Settings, `variable-length` is new, numbers may have `min`, `max` and `step`, colours are `#rrggbb` only, and the other types
 are not supported. A block or setting that cannot be read is listed in the sidebar and left out.
 
 The sidebar shows the options that many styles have under **Text and page**, in the same order for each. They have the same `id`

@@ -47,13 +47,32 @@ settings:
 test("a value is checked against its setting", () => {
   const byId = Object.fromEntries(settingsOf("default").map((setting) => [setting.id, setting]));
   for (const [id, value, expected] of [
-    ["margin-top", 40, 40],
+    ["margin-top", 40, "40mm"],
+    ["margin-top", "1.5 in", "1.5in"],
     ["margin-left", "wide", undefined],
-    ["size", 999, 14], // the maximum
+    ["size", 999, "14pt"], // the maximum
     ["text-color", "red", undefined],
     ["align", "diagonal", undefined],
     ["page-numbers", "page-numbers-right", "page-numbers-right"],
   ]) assert.equal(styles.check(byId[id], value), expected, id);
+});
+
+test("a length is typed with any unit, and keeps the one it has", () => {
+  const byId = Object.fromEntries(settingsOf("article").map((setting) => [setting.id, setting]));
+  const typed = (id, text, before) => styles.typedLength(byId[id], text, before).value;
+  for (const [text, before, expected] of [
+    ["30", "20mm", "30mm"], ["1", "0.5in", "1in"], ["1", "calc(1mm + 1em)", "1mm"], ["0", "20mm", "0mm"],
+    ["2.5cm", "20mm", "2.5cm"], ["2,5 CM", "", "2.5cm"], [" 1in ", "", "1in"], ["2em", "", "2em"], ["calc(10mm + 1em)", "", "calc(10mm + 1em)"],
+    ["banana", "", undefined], ["25 mmm", "", undefined], ["25%", "", undefined], ["", "20mm", undefined], ["calc(10mm", "", undefined],
+    ["calc(1mm) red)", "", undefined], ["1mm; color: red", "", undefined], ["-1mm", "", undefined], ["-1em", "", undefined],
+    ["60mm", "", "60mm"], ["61mm", "", undefined], ["6cm", "", "6cm"], ["3in", "", undefined],
+  ]) assert.equal(typed("margin-top", text, before), expected, text);
+  assert.match(styles.typedLength(byId.size, "1in").error, /^From 8pt to 14pt$/);
+
+  const step = (id, text, direction = 1) => styles.stepLength(byId[id], text, direction);
+  assert.deepEqual([step("margin-top", "20mm"), step("margin-top", "2cm", -1), step("margin-top", "1in"), step("margin-top", "0")], ["21mm", "1.9cm", "1.05in", "1mm"]);
+  assert.deepEqual([step("size", "11pt"), step("paragraph-spacing", "0.6em"), step("size", "14pt"), step("margin-top", "0mm", -1)], ["11.5pt", "0.65em", undefined, undefined]);
+  assert.equal(step("margin-top", "calc(1mm + 1em)"), undefined);
 });
 
 test("broken settings are reported and the rest is kept", () => {
